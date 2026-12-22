@@ -4,9 +4,11 @@
 package io.github.afropsycho.bydtriptracker.vehicle
 
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.location.LocationManager
 import android.os.Build
 import android.provider.Settings
+import android.util.DisplayMetrics
 import io.github.afropsycho.bydtriptracker.BuildConfig
 import java.net.InetSocketAddress
 import java.lang.reflect.Method
@@ -56,6 +58,7 @@ object Probe {
             header(context, sb)
             deviceSection(context, sb)
             adbSection(context, sb, executor)
+            displaySection(context, sb)
             packagesSection(context, sb)
             servicesSection(sb)
             for (name in CANDIDATE_CLASSES) classSection(context, name, sb, executor)
@@ -106,6 +109,25 @@ object Probe {
                 false
             }
             sb.append("127.0.0.1:").append(port).append(" accepts connections: ").append(open).append('\n')
+        }
+        sb.append('\n')
+    }
+
+    /** Lists the screens an ordinary app can see. Read only. */
+    @Suppress("DEPRECATION")
+    private fun displaySection(context: Context, sb: StringBuilder) {
+        sb.append("== DISPLAYS (needed for the instrument cluster) ==\n")
+        try {
+            val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+            for (d in dm.displays) {
+                val m = DisplayMetrics()
+                d.getRealMetrics(m)
+                sb.append("id=").append(d.displayId).append(" name=").append(d.name)
+                    .append(" size=").append(m.widthPixels).append('x').append(m.heightPixels)
+                    .append(" dpi=").append(m.densityDpi).append(" flags=").append(d.flags).append('\n')
+            }
+        } catch (t: Throwable) {
+            sb.append("could not list: ").append(t.javaClass.simpleName).append('\n')
         }
         sb.append('\n')
     }
