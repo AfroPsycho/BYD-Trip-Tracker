@@ -8,7 +8,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.provider.Settings
 import io.github.afropsycho.bydtriptracker.BuildConfig
-import java.io.InetSocketAddress
+import java.net.InetSocketAddress
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.net.Socket
