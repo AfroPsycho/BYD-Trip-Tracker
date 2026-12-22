@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Copyright (C) 2026 AfroPsycho
+  Vibe coded by AfroPsycho with Claude (Anthropic).
+-->
+<resources>
+    <string name="credit_line">AfroPsycho tarafından Claude (Anthropic) ile vibe kodlandı.</string>
+
+    <!-- Gezinme -->
+    <string name="nav_live">Bu Yolculuk</string>
+    <string name="nav_trips">Yolculuklarım</string>
+    <string name="nav_stats">İstatistik</string>
+    <string name="nav_diag">Teşhis</string>
+    <string name="nav_settings">Ayarlar</string>
+    <string name="nav_about">Hakkında</string>
+
+    <!-- Bildirim -->
+    <string name="notif_channel">Yolculuk kaydı</string>
+    <string name="notif_text">Yolculuklar arka planda kaydediliyor</string>
+
+    <!-- Ortak etiketler -->
+    <string name="label_distance">Mesafe</string>
+    <string name="label_time">Süre</string>
+    <string name="label_avg_speed">Ort. hız</string>
+    <string name="label_max_speed">Maks. hız</string>
+    <string name="label_altitude">Rakım</string>
+    <string name="label_gps_accuracy">GPS doğruluğu</string>
+    <string name="label_ascent">Çıkış</string>
+    <string name="label_descent">İniş</string>
+    <string name="label_electric">Elektrik</string>
+    <string name="label_fuel">Yakıt</string>
+    <string name="label_regen">Geri kazanım</string>
+    <string name="label_kwh100">kWh / 100 km</string>
+    <string name="label_l100">L / 100 km</string>
+    <string name="label_max_power">Maks. güç</string>
+    <string name="label_cost">Maliyet</string>
+    <string name="label_trips">Yolculuk</string>
+
+    <!-- Düğmeler -->
+    <string name="btn_back">Geri</string>
+    <string name="btn_cancel">Vazgeç</string>
+    <string name="btn_close">Kapat</string>
+    <string name="btn_delete">Sil</string>
+    <string name="btn_dismiss">Şimdi değil</string>
+    <string name="btn_select">Seç</string>
+    <string name="btn_merge">Birleştir</string>
+    <string name="btn_merge_n">Birleştir (%1$d)</string>
+    <string name="btn_merge_anyway">Yine de birleştir</string>
+    <string name="btn_unmerge">Ayır (ilk yolculuklara döndür)</string>
+    <string name="btn_play">Oynat</string>
+    <string name="btn_pause">Durdur</string>
+    <string name="btn_start_trip">Yolculuğu şimdi başlat</string>
+    <string name="btn_finish_trip">Yolculuğu bitir</string>
+    <string name="btn_start_service">Kayıt servisini başlat</string>
+    <string name="btn_grant_permission">Konum izni ver</string>
+    <string name="btn_check_updates">Güncellemeleri denetle</string>
+
+    <!-- Canlı ekran -->
+    <string name="status_recording">Yolculuk kaydediliyor</string>
+    <string name="status_waiting">Aracın hareket etmesi bekleniyor</string>
+    <string name="status_no_gps">GPS sinyali bekleniyor</string>
+    <string name="status_no_permission">Konum izni yok</string>
+    <string name="status_stopped">Kayıt servisi çalışmıyor</string>
+    <string name="source_gps">Veri kaynağı: GPS</string>
+    <string name="source_vehicle">Veri kaynağı: GPS ve araç verisi</string>
+    <string name="hint_no_vehicle_data">Elektrik, yakıt ve geri kazanım için aracın veri bağlantısı gerekir ve bu sürümde henüz yok. Eklenebilmesi için Teşhis ekranını bir kez çalıştırın.</string>
+    <string name="hint_background_title">Arka planda kayıt için</string>
+    <string name="hint_background_body">BYD\'nin \"Disable background Apps\" (arka plan uygulamalarını devre dışı bırak) anahtarı KAPALI olmalı; yoksa uygulama ekranda değilken kayıt durur. BYD bu anahtarı her kurulum veya güncellemede sıfırlar; her güncellemeden sonra kontrol edin ve multimedya ünitesini bir kez yeniden başlatın.</string>
+
+    <!-- Yolculuk listesi -->
+    <string name="trips_empty">Henüz yolculuk yok. Araç hareket etmeye başlayınca otomatik kaydedilir.</string>
+    <string name="badge_parts">%1$d parça</string>
+    <string name="badge_recording">Kaydediliyor</string>
+    <string name="hint_select_to_merge">Birbirine ait yolculuklara dokunun, sonra Birleştir\'e basın.</string>
+    <string name="merge_suggestion_title">Bu yolculuklar tek bir yol gibi görünüyor</string>
+    <string name="merge_suggestion_body">%1$s–%2$s ve %3$s–%4$s yolculukları zaman ve konum olarak yakın (aradaki süre %5$s).</string>
+    <string name="merge_suggestion_more">%1$d öneri daha var</string>
+    <string name="merge_warning_title">Yolculuklar birleştirilsin mi?</string>
+    <string name="merge_warn_gap">İçlerinden ikisi arasında 24 saatten fazla var.</string>
+    <string name="merge_warn_far">Bir yolculuk, öncekinin bittiği yerden 2 km\'den uzakta başlıyor (vapur, çekici ya da eksik veri olabilir).</string>
+    <string name="merge_warn_overlap">Yolculuklardan ikisi zaman olarak üst üste biniyor.</string>
+    <string name="merge_warn_undo">İstediğiniz zaman tekrar ayırabilirsiniz.</string>
+
+    <!-- Detay ekranı -->
+    <string name="detail_no_data">Bu yolculukta kayıtlı nokta yok.</string>
+    <string name="mode_cursor">İmleç</string>
+    <string name="mode_range">Aralık</string>
+    <string name="show_breaks">Molalar</string>
+    <string name="chart_speed">Hız</string>
+    <string name="chart_altitude">Rakım</string>
+    <string name="chart_power">Güç</string>
+    <string name="chart_battery">Batarya</string>
+    <string name="chart_no_more">Araç rakım, güç veya batarya verisi verirse daha fazla grafik görünür.</string>
+    <string name="cursor_title">İmlecin olduğu an</string>
+    <string name="cursor_clock">Saat</string>
+    <string name="cursor_elapsed">Sürüş süresi</string>
+    <string name="cursor_driven">Gidilen yol</string>
+    <string name="cursor_on_break">Burada mola: %1$s, araç %2$s yer değiştirdi</string>
+    <string name="col_before">Başlangıçtan bu ana kadar</string>
+    <string name="col_after">Bu andan sona kadar</string>
+    <string name="col_total">Toplam</string>
+    <string name="col_range_before">Önce</string>
+    <string name="col_range_selected">Seçili</string>
+    <string name="col_range_after">Sonra</string>
+    <string name="breaks_title">Molalar (%1$d)</string>
+    <string name="break_moved">Molada araç konumu %1$s değişti</string>
+    <string name="export_chooser">Yolculuk dosyasını paylaş</string>
+    <string name="export_saved">Kaydedildi:</string>
+    <string name="delete_title">Bu yolculuk silinsin mi?</string>
+    <string name="delete_body">Rota ve tüm değerleri bu cihazdan silinir. Geri alınamaz.</string>
+
+    <!-- İstatistik -->
+    <string name="period_30d">Son 30 gün</string>
+    <string name="period_all">Tüm zamanlar</string>
+    <string name="records_title">Rekorlar</string>
+    <string name="record_longest">En uzun yolculuk</string>
+    <string name="record_fastest">En yüksek hız</string>
+    <string name="record_climb">En çok yokuş</string>
+    <string name="record_duration">En uzun süre</string>
+
+    <!-- Teşhis -->
+    <string name="diag_intro">Bu araç, bir uygulamanın hangi araç verilerini okumasına izin veriyor, onu denetler. Denediği sınıf adları topluluk notlarından alınmış adaylardır; sizin yazılımınızda farklı olabilir. Yalnızca okur, araçta hiçbir şeyi değiştirmez. Bir kez çalıştırıp raporu geliştiriciye gönderin; elektrik, yakıt ve geri kazanım desteği bu rapora göre eklenir.</string>
+    <string name="diag_run">Teşhisi çalıştır</string>
+    <string name="diag_share">Raporu paylaş</string>
+    <string name="diag_saved">Kaydedildi: %1$s</string>
+    <string name="diag_empty">Rapor burada görünür.</string>
+
+    <!-- Ayarlar -->
+    <string name="set_language">Dil</string>
+    <string name="lang_auto">Otomatik</string>
+    <string name="set_autostart">Multimedya açılınca kaydı başlat</string>
+    <string name="set_autostart_hint">İlk ekrandaki arka plan anahtarının kapalı olması gerekir.</string>
+    <string name="set_prices">Fiyatlar</string>
+    <string name="set_prices_hint">Elektrik veya yakıt verisi olduğunda yolculuk maliyetini göstermek için kullanılır. Boş bırakırsanız maliyet gösterilmez.</string>
+    <string name="set_price_kwh">TL / kWh</string>
+    <string name="set_price_litre">TL / litre</string>
+    <string name="set_recording">Kayıt ve birleştirme</string>
+    <string name="set_still_minutes">Durunca yolculuğu bitir (dk)</string>
+    <string name="set_merge_hours">Birleştirmeyi öner: süre (saat)</string>
+    <string name="set_merge_metres">…ve uzaklık (metre)</string>
+    <string name="set_map">Harita</string>
+    <string name="set_map_hint">Boş bırakırsanız standart OpenStreetMap karo sunucusu kullanılır. Kullanım politikası yoğun kullanımı yasakladığı için uygulamayı geniş kitleyle paylaşırsanız kendi karo sağlayıcınızı kullanın. Şablon örneği: https://example.com/{z}/{x}/{y}.png</string>
+    <string name="set_tile_url">Karo sunucusu adresi (isteğe bağlı)</string>
+    <string name="set_tile_attribution">O sunucu için kaynak yazısı</string>
+    <string name="set_map_restart">Harita değişiklikleri bir sonraki harita açılışında geçerli olur.</string>
+
+    <!-- Hakkında -->
+    <string name="about_version">Sürüm</string>
+    <string name="about_released">Yayın tarihi</string>
+    <string name="about_update_hint">İndirme sayfası için bir QR kod gösterir. Uygulamanın kendisi güncelleme aramak için asla internete bağlanmaz.</string>
+    <string name="about_authors">Yazarlar</string>
+    <string name="about_source">Kaynak kod</string>
+    <string name="about_license">GNU GPL sürüm 3 veya üzeri altında özgür yazılım.</string>
+    <string name="about_warranty">HİÇBİR GARANTİ YOKTUR. Lisans koşulları içinde kopyalayabilir, değiştirebilir ve paylaşabilirsiniz. Tam metin kaynak koddaki LICENSE dosyasındadır.</string>
+    <string name="about_libs">Kullanılanlar</string>
+    <string name="about_disclaimer">Bağımsız bir topluluk projesidir; BYD tarafından yapılmamıştır, onaylanmamıştır ve desteklenmez. Değerler GPS\'ten gelir ve aracın kendi göstergesinden farklı olabilir.</string>
+    <string name="about_privacy">Hesap, reklam veya analiz yok. Yolculuklar bu cihazda kalır. Tek ağ trafiği, kullandığınız harita sunucusundan gelen harita karolarıdır.</string>
+    <string name="qr_title">Güncellemeleri denetle</string>
+    <string name="qr_hint">Telefonunuzla okutup sürüm sayfasını açın ve sürüm numarasını karşılaştırın.</string>
+</resources>

@@ -1,0 +1,16 @@
+# Build output
+/build/
+**/build/
+.gradle/
+.kotlin/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Keys must never be committed
+*.jks
+*.keystore
+keystore.properties

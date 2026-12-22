@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 AfroPsycho
+// Vibe coded by AfroPsycho with Claude (Anthropic).
+package io.github.afropsycho.bydtriptracker.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+abstract class TripDao {
+    @Insert
+    abstract suspend fun insertJourney(j: JourneyEntity): Long
+
+    @Insert
+    abstract suspend fun insertSegment(s: SegmentEntity): Long
+
+    @Update
+    abstract suspend fun updateSegment(s: SegmentEntity)
+
+    @Insert
+    abstract suspend fun insertSamples(list: List<SampleEntity>)
+
+    @Query("SELECT * FROM journeys")
+    abstract fun observeJourneys(): Flow<List<JourneyEntity>>
+
+    @Query("SELECT * FROM segments ORDER BY startMs ASC")
+    abstract fun observeSegments(): Flow<List<SegmentEntity>>
+
+    @Query("SELECT * FROM segments WHERE journeyId = :journeyId ORDER BY startMs ASC")
+    abstract suspend fun segmentsOf(journeyId: Long): List<SegmentEntity>
+
+    @Query("SELECT * FROM samples WHERE segmentId = :segmentId ORDER BY tMs ASC")
+    abstract suspend fun samplesOf(segmentId: Long): List<SampleEntity>
+
+    @Query("SELECT * FROM segments WHERE open = 1 ORDER BY startMs DESC LIMIT 1")
+    abstract suspend fun openSegment(): SegmentEntity?
+
+    @Query("DELETE FROM samples WHERE segmentId = :segmentId AND tMs > :afterMs")
+    abstract suspend fun deleteSamplesAfter(segmentId: Long, afterMs: Long)
+
+    @Query("UPDATE segments SET journeyId = :to WHERE journeyId = :from")
+    abstract suspend fun moveSegments(from: Long, to: Long)
+
+    @Query("UPDATE segments SET journeyId = :to WHERE id = :segmentId")
+    abstract suspend fun moveSegment(segmentId: Long, to: Long)
+
+    @Query("DELETE FROM journeys WHERE id = :id")
+    abstract suspend fun deleteJourney(id: Long)
+
+    /** Puts every segment of [others] into [keep]. Nothing is deleted except the emptied journeys. */
+    @Transaction
+    open suspend fun mergeInto(keep: Long, others: List<Long>) {
+        for (o in others) {
+            if (o == keep) continue
+            moveSegments(o, keep)
+            deleteJourney(o)
+        }
+    }
+
+    /** Gives every segment but the first its own journey again. */
+    @Transaction
+    open suspend fun unmerge(journeyId: Long, nowMs: Long) {
+        val segs = segmentsOf(journeyId)
+        for (s in segs.drop(1)) {
+            val nj = insertJourney(JourneyEntity(createdMs = nowMs))
+            moveSegment(s.id, nj)
+        }
+    }
+}

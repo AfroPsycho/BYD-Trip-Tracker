@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 AfroPsycho
+// Vibe coded by AfroPsycho with Claude (Anthropic).
+package io.github.afropsycho.bydtriptracker.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.afropsycho.bydtriptracker.Prefs
+import io.github.afropsycho.bydtriptracker.R
+import io.github.afropsycho.bydtriptracker.recorder.RecordingService
+import java.util.Locale
+
+@Composable
+fun SettingsScreen(onLanguageChanged: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { Prefs(context) }
+    var language by remember { mutableStateOf(prefs.language) }
+    var autoStart by remember { mutableStateOf(prefs.autoStart) }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.nav_settings), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+
+        Panel(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.set_language), fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((code, label) in listOf("auto" to stringResource(R.string.lang_auto), "tr" to "Türkçe", "en" to "English")) {
+                    FilterChip(
+                        selected = language == code,
+                        onClick = {
+                            if (language != code) {
+                                language = code
+                                prefs.language = code
+                                onLanguageChanged()
+                            }
+                        },
+                        label = { Text(label) },
+                    )
+                }
+            }
+        }
+
+        Panel(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.set_autostart), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.set_autostart_hint), fontSize = 13.sp, color = AppColors.Muted)
+                }
+                Switch(checked = autoStart, onCheckedChange = { autoStart = it; prefs.autoStart = it })
+            }
+        }
+
+        Panel(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.set_prices), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.set_prices_hint), fontSize = 13.sp, color = AppColors.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NumberField(stringResource(R.string.set_price_kwh), prefs.electricPrice.toDouble(), Modifier.weight(1f)) {
+                    prefs.electricPrice = it.toFloat()
+                }
+                NumberField(stringResource(R.string.set_price_litre), prefs.fuelPrice.toDouble(), Modifier.weight(1f)) {
+                    prefs.fuelPrice = it.toFloat()
+                }
+            }
+        }
+
+        Panel(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.set_recording), fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NumberField(stringResource(R.string.set_still_minutes), prefs.endStillMinutes.toDouble(), Modifier.weight(1f)) {
+                    prefs.endStillMinutes = it.toInt().coerceIn(1, 120)
+                    RecordingService.start(context, RecordingService.ACTION_RELOAD_CONFIG)
+                }
+                NumberField(stringResource(R.string.set_merge_hours), prefs.mergeGapHours.toDouble(), Modifier.weight(1f)) {
+                    prefs.mergeGapHours = it.toInt().coerceIn(1, 72)
+                }
+                NumberField(stringResource(R.string.set_merge_metres), prefs.mergeDistanceM.toDouble(), Modifier.weight(1f)) {
+                    prefs.mergeDistanceM = it.toInt().coerceIn(50, 5000)
+                }
+            }
+        }
+
+        Panel(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.set_map), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.set_map_hint), fontSize = 13.sp, color = AppColors.Muted)
+            var tileUrl by remember { mutableStateOf(prefs.tileUrl) }
+            var attribution by remember { mutableStateOf(prefs.tileAttribution) }
+            OutlinedTextField(
+                value = tileUrl,
+                onValueChange = { tileUrl = it; prefs.tileUrl = it },
+                label = { Text(stringResource(R.string.set_tile_url)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = attribution,
+                onValueChange = { attribution = it; prefs.tileAttribution = it },
+                label = { Text(stringResource(R.string.set_tile_attribution)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(stringResource(R.string.set_map_restart), fontSize = 13.sp, color = AppColors.Muted)
+        }
+    }
+}
+
+/** A number box that saves as soon as the text is a valid number. */
+@Composable
+private fun NumberField(label: String, initial: Double, modifier: Modifier, onValue: (Double) -> Unit) {
+    var text by remember {
+        mutableStateOf(if (initial == 0.0) "" else String.format(Locale.ROOT, "%s", trim(initial)))
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { v ->
+            text = v
+            val n = v.replace(',', '.').toDoubleOrNull()
+            if (n != null && n >= 0) onValue(n) else if (v.isEmpty()) onValue(0.0)
+        },
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = modifier,
+    )
+}
+
+private fun trim(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
