@@ -126,6 +126,8 @@
     <string name="diag_share">Share report</string>
     <string name="diag_saved">Saved to: %1$s</string>
     <string name="diag_empty">The report appears here.</string>
+    <string name="diag2_run">Phase-2 diagnostics</string>
+    <string name="diag2_intro">Phase-2 tries to read vehicle data (fuel, battery %, speed, gear, power, 12 V) through a permissive context, checks the camera framework and the instrument-cluster display. Read only; it sends no command to the car. Run it parked. If asked, run it once with your current cluster/navigation app open and once after that app is removed and the car restarted.</string>
 
     <!-- Settings -->
     <string name="set_language">Language</string>

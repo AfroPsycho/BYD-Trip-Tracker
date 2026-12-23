@@ -23,6 +23,19 @@ Sorun görürseniz ekran görüntüsü ve ne yaptığınızı gönderin.
 
 Rapordaki `missing` satırları da değerlidir: o sınıf bu yazılımda yok demektir. `EXCEPTION SecurityException` izin gerektiğini gösterir; Faz 2'de bunun için aracın kendi ADB köprüsünden geçen yardımcı süreç yazılacaktır.
 
+## Faz 2 teşhisi (yalnızca okuma)
+
+Teşhis ekranında **Faz 2 teşhisi** düğmesi vardır. Bu test, ilk raporda izin hatası veren araç verilerini (yakıt, batarya yüzdesi, hız, vites, motor gücü, 12 V) *izin veren bir bağlam* hilesiyle okumayı dener; ayrıca kamera çerçevesini (`bmmcamera.jar`) ve kadran ekranını kontrol eder. **Yalnızca okur, araca hiçbir komut göndermez** (hiçbir `set`, hiçbir ADB komutu).
+
+Neden önemli: eğer bu yöntem gerçek sayılar döndürürse araç verisini **ADB'siz** okuyabiliriz. Hâlâ `SecurityException` veriyorsa, Faz 2'de ADB yardımcı süreci gerekir.
+
+Çalıştırma (hepsi **park halinde**):
+
+1. **Faz 2 teşhisi**'ne basın, raporu kaydedin/paylaşın (`byd-trip-tracker-diagnostics-phase2.txt`).
+2. Mevcut kadran/navigasyon uygulamanız (ör. SealNav) **açıkken** bir kez çalıştırın.
+3. O uygulamayı **kaldırıp aracı yeniden başlattıktan sonra** bir kez daha çalıştırın. Böylece kadran ekranını o uygulamanın mı açtığı kesinleşir.
+4. Her iki raporu da gönderin.
+
 ---
 
 ## English

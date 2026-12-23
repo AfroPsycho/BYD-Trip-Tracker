@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.vehicle.Probe
+import io.github.afropsycho.bydtriptracker.vehicle.Probe2
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,7 +48,31 @@ fun DiagnosticsScreen() {
     var running by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf("") }
     var savedPath by remember { mutableStateOf<String?>(null) }
+    var reportFile by remember { mutableStateOf("byd-trip-tracker-diagnostics.txt") }
     val chooser = stringResource(R.string.export_chooser)
+
+    // Runs a probe off the main thread, shows the text and saves it next to the app's files.
+    fun runProbe(fileName: String, probe: () -> String) {
+        if (running) return
+        running = true
+        reportFile = fileName
+        scope.launch {
+            val text = withContext(Dispatchers.IO) { probe() }
+            report = text
+            savedPath = withContext(Dispatchers.IO) {
+                try {
+                    val dir = context.getExternalFilesDir("diagnostics") ?: File(context.filesDir, "diagnostics")
+                    dir.mkdirs()
+                    val f = File(dir, fileName)
+                    f.writeText(text)
+                    f.absolutePath
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            running = false
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.nav_diag), fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -55,32 +80,19 @@ fun DiagnosticsScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             BigButton(stringResource(R.string.diag_run), {
-                if (running) return@BigButton
-                running = true
-                scope.launch {
-                    val text = withContext(Dispatchers.IO) { Probe.run(context) }
-                    report = text
-                    savedPath = withContext(Dispatchers.IO) {
-                        try {
-                            val dir = context.getExternalFilesDir("diagnostics") ?: File(context.filesDir, "diagnostics")
-                            dir.mkdirs()
-                            val f = File(dir, "byd-trip-tracker-diagnostics.txt")
-                            f.writeText(text)
-                            f.absolutePath
-                        } catch (_: Exception) {
-                            null
-                        }
-                    }
-                    running = false
-                }
+                runProbe("byd-trip-tracker-diagnostics.txt") { Probe.run(context) }
+            })
+            BigOutlinedButton(stringResource(R.string.diag2_run), {
+                runProbe("byd-trip-tracker-diagnostics-phase2.txt") { Probe2.run(context) }
             })
             if (report.isNotEmpty()) {
                 BigOutlinedButton(stringResource(R.string.diag_share), {
-                    FileShare.saveAndShare(context, "byd-trip-tracker-diagnostics.txt", "text/plain", report, chooser)
+                    FileShare.saveAndShare(context, reportFile, "text/plain", report, chooser)
                 })
             }
             if (running) CircularProgressIndicator()
         }
+        Text(stringResource(R.string.diag2_intro), fontSize = 13.sp, color = AppColors.Muted)
         savedPath?.let { Text(stringResource(R.string.diag_saved, it), fontSize = 13.sp, color = AppColors.Accent) }
 
         Column(

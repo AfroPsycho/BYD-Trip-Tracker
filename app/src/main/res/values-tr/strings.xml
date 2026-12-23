@@ -125,6 +125,8 @@
     <string name="diag_share">Raporu paylaş</string>
     <string name="diag_saved">Kaydedildi: %1$s</string>
     <string name="diag_empty">Rapor burada görünür.</string>
+    <string name="diag2_run">Faz 2 teşhisi</string>
+    <string name="diag2_intro">Faz 2, araç verilerini (yakıt, batarya yüzdesi, hız, vites, güç, 12 V) izin veren bir bağlam üzerinden okumayı dener; kamera çerçevesini ve kadran ekranını kontrol eder. Yalnızca okur, araca hiçbir komut göndermez. Park halinde çalıştırın. İstenirse bir kez mevcut kadran/navigasyon uygulamanız açıkken, bir kez de o uygulama kaldırılıp araç yeniden başlatıldıktan sonra çalıştırın.</string>
 
     <!-- Ayarlar -->
     <string name="set_language">Dil</string>
