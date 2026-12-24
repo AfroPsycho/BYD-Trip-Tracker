@@ -107,6 +107,17 @@ jobs:
           sha256sum "$OUT" | tee "$OUT.sha256"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
 
+      - name: Check that the voice is inside
+        run: |
+          unzip -l "${{ steps.apk.outputs.file }}" > contents.txt
+          ls -l "${{ steps.apk.outputs.file }}"
+          for f in assets/voice-tr/tr_TR-fettah-medium.onnx assets/voice-tr/tokens.txt assets/voice-tr/espeak-ng-data/tr_dict \
+            assets/voice-tr/espeak-ng-data/phondata assets/voice-tr/espeak-ng-data/phonindex assets/voice-tr/espeak-ng-data/phontab \
+            assets/voice-tr/espeak-ng-data/intonations assets/voice-tr/espeak-ng-data/lang/trk/tr lib/arm64-v8a/libsherpa-onnx-jni.so; do
+            grep -F " $f" contents.txt || { echo "::error::$f is missing from the APK"; exit 1; }
+          done
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "${{ steps.apk.outputs.file }}" | grep SHA-256
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.apk.outputs.file }}
