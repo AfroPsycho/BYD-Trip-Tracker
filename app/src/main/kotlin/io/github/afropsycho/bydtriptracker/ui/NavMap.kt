@@ -36,6 +36,7 @@ import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.nav.NavRoute
 import io.github.afropsycho.bydtriptracker.core.nav.Place
+import io.github.afropsycho.bydtriptracker.core.nav.RouteLine
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -60,6 +61,8 @@ import org.maplibre.geojson.Point
 data class CarPose(val lat: Double, val lon: Double, val headingDeg: Double, val speedKmh: Double)
 
 private const val ROUTE = "nav-route"
+private const val DRIVEN = "nav-driven"
+private const val DRIVEN_NOW = "nav-driven-now"
 private const val TARGET = "nav-target"
 private const val CAR = "nav-car"
 
@@ -78,16 +81,23 @@ private fun tomTomStyle(key: String) =
 /** The map with our own layers on it. */
 private class Layers(style: Style) {
     private val route = GeoJsonSource(ROUTE)
+    private val driven = GeoJsonSource(DRIVEN)
+    private val drivenNow = GeoJsonSource(DRIVEN_NOW)
     private val target = GeoJsonSource(TARGET)
     private val car = GeoJsonSource(CAR)
 
     init {
         style.addImage(CAR, arrowBitmap())
         style.addSource(route)
+        style.addSource(driven)
+        style.addSource(drivenNow)
         style.addSource(target)
         style.addSource(car)
-        style.addLayer(line("nav-route-edge", 15f, "#0B4F8A"))
-        style.addLayer(line("nav-route-line", 10f, "#2F9BFF"))
+        style.addLayer(line("nav-route-edge", ROUTE, 15f, "#0B4F8A"))
+        style.addLayer(line("nav-route-line", ROUTE, 10f, "#2F9BFF"))
+        // Over the blue, so that only the part ahead stays blue.
+        style.addLayer(line(DRIVEN, DRIVEN, 15f, "#A3ABB2"))
+        style.addLayer(line(DRIVEN_NOW, DRIVEN_NOW, 15f, "#A3ABB2"))
         style.addLayer(
             CircleLayer(TARGET, TARGET).withProperties(
                 PropertyFactory.circleRadius(11f),
@@ -107,7 +117,7 @@ private class Layers(style: Style) {
         )
     }
 
-    private fun line(id: String, width: Float, color: String) = LineLayer(id, ROUTE).withProperties(
+    private fun line(id: String, source: String, width: Float, color: String) = LineLayer(id, source).withProperties(
         PropertyFactory.lineWidth(width),
         PropertyFactory.lineColor(color),
         PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
@@ -121,6 +131,31 @@ private class Layers(style: Style) {
             route.setGeoJson(LineString.fromLngLats(r.lat.indices.map { Point.fromLngLat(r.lon[it], r.lat[it]) }))
         }
     }
+
+    private var drivenRoute: NavRoute? = null
+    private var drivenBefore: List<RouteLine> = emptyList()
+    private var drivenTo = 0.0
+
+    /**
+     * Greys out what lies behind the car. The long part is drawn again only every few kilometres,
+     * and the short rest of it with every position.
+     */
+    fun showDriven(r: NavRoute?, alongM: Double, before: List<RouteLine>) {
+        if (r !== drivenRoute || before !== drivenBefore || alongM < drivenTo || alongM - drivenTo > DRIVEN_STEP_M) {
+            drivenRoute = r
+            drivenBefore = before
+            drivenTo = if (r == null) 0.0 else alongM
+            val lines = if (r == null || alongM <= 0) before else before + r.part(0.0, alongM)
+            driven.setGeoJson(FeatureCollection.fromFeatures(lines.map { Feature.fromGeometry(lineString(it)) }))
+        }
+        if (r == null || alongM <= drivenTo) {
+            drivenNow.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
+        } else {
+            drivenNow.setGeoJson(lineString(r.part(drivenTo, alongM)))
+        }
+    }
+
+    private fun lineString(l: RouteLine) = LineString.fromLngLats(l.lat.indices.map { Point.fromLngLat(l.lon[it], l.lat[it]) })
 
     fun show(p: Place?) {
         if (p == null) {
@@ -166,6 +201,9 @@ private class Layers(style: Style) {
 fun NavMap(
     car: CarPose?,
     route: NavRoute?,
+    /** How much of [route] is behind the car, and what was driven of the routes before it. */
+    alongM: Double,
+    driven: List<RouteLine>,
     target: Place?,
     /** A search result to look at, when the map is not following the car. */
     lookAt: Place?,
@@ -239,6 +277,7 @@ fun NavMap(
     }
 
     LaunchedEffect(layers, route) { layers?.show(route) }
+    LaunchedEffect(layers, route, alongM, driven) { layers?.showDriven(route, alongM, driven) }
     LaunchedEffect(layers, target) { layers?.show(target) }
 
     LaunchedEffect(map, lookAt) {
@@ -316,6 +355,7 @@ fun NavMap(
 }
 
 private const val LOAD_WAIT_MS = 25_000L
+private const val DRIVEN_STEP_M = 2_000.0
 private const val LOAD_AGAIN_MS = 15_000L
 
 /** Closer in town, further out on the motorway. */

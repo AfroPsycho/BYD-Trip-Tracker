@@ -910,7 +910,7 @@ class CoreTest {
         val t = RouteTracker(route())
         val v = VoicePlan(Phrases(turkish = true))
         val said = ArrayList<Pair<Int, String>>()
-        for (m in 0..1990 step 10) v.next(t.onPosition(m * 72L, north(m.toDouble()), 29.0, 5.0, 50.0), 50.0)?.let { said.add(m to it) }
+        for (m in 0..1990 step 10) v.next(t.onPosition(m * 72L, north(m.toDouble()), 29.0, 5.0, 50.0), 50.0)?.let { said.add(m to it.text) }
         assertEquals(3, said.size)
         assertEquals("550 metre sonra sağa dönün, Atatürk Caddesi.", said[0].second)
         assertEquals("200 metre sonra sağa dönün, Atatürk Caddesi.", said[1].second)
@@ -923,9 +923,9 @@ class CoreTest {
         val en = Phrases(false)
         val r = RouteStep(0.0, 0.0, Maneuver.ROUNDABOUT, exit = 2)
         val l = RouteStep(0.0, 0.0, Maneuver.LEFT)
-        assertEquals("1,5 kilometre sonra dönel kavşakta ikinci çıkıştan çıkın. Ardından sola dönün.", tr.sentence(r, 1480.0, l))
-        assertEquals("At the roundabout take the second exit.", en.sentence(r, null, null))
-        assertEquals("In 1 kilometre, turn left.", en.sentence(l, 1010.0, null))
+        assertEquals("1,5 kilometre sonra dönel kavşakta ikinci çıkıştan çıkın. Ardından sola dönün.", tr.sentence(r, 1480.0, l).text)
+        assertEquals("At the roundabout take the second exit.", en.sentence(r, null, null).text)
+        assertEquals("In 1 kilometre, turn left.", en.sentence(l, 1010.0, null).text)
         assertEquals("80 metre", tr.spokenDistance(78.0))
     }
 
@@ -1021,5 +1021,83 @@ class CoreTest {
         } finally {
             java.util.Locale.setDefault(old)
         }
+    }
+
+    @Test
+    fun missedTurnIsSeenByDirectionWithinThreeSeconds() {
+        for (kmh in listOf(30.0, 50.0, 90.0)) {
+            val t = RouteTracker(route())
+            val v = kmh / 3.6
+            t.onPosition(0, north(2000.0 - v), 29.0, 5.0, kmh, 0.0)
+            var off = -1
+            var frozen = false
+            for (s in 1..8) {
+                val p = t.onPosition(s * 1000L, north(2000.0 + v * (s - 0.5)), 29.0, 5.0, kmh, 0.0)
+                if (v * (s - 0.5) > 14.5 && p.onLine) frozen = true
+                if (off < 0 && p.offRoute) off = s
+            }
+            // The corner is passed at half a second.
+            assertTrue("$kmh km/h noticed at $off", off in 1..(if (kmh < 40) 5 else 3))
+            assertFalse(frozen)
+        }
+    }
+
+    @Test
+    fun takingTheTurnIsNotLeavingTheRoute() {
+        val t = RouteTracker(route())
+        // A wide right turn: the direction lags behind the road and the corner is cut.
+        val drive = listOf(
+            Triple(1960.0, 0.0, 0.0), Triple(1980.0, 1.0, 5.0), Triple(1992.0, 6.0, 40.0),
+            Triple(1996.0, 16.0, 75.0), Triple(1998.0, 28.0, 88.0), Triple(2000.0, 42.0, 90.0),
+        )
+        for ((i, d) in drive.withIndex()) {
+            val p = t.onPosition(i * 1000L, north(d.first), east(d.second), 5.0, 40.0, d.third)
+            assertFalse("at $i", p.offRoute)
+            assertTrue("at $i", p.onLine)
+        }
+    }
+
+    @Test
+    fun routeMayBeginAheadOfTheCar() {
+        val t = RouteTracker(route(), slackM = 60.0)
+        assertTrue(t.fits(north(-50.0), 29.0, 5.0, 60.0, 0.0))
+        assertFalse(t.fits(north(-50.0), 29.0, 5.0, 60.0, 180.0))
+        assertFalse(t.fits(north(500.0), east(200.0), 5.0, 60.0, 90.0))
+        assertFalse(t.onPosition(0, north(-50.0), 29.0, 5.0, 60.0, 0.0).offRoute)
+        assertFalse(t.onPosition(1000, north(-34.0), 29.0, 5.0, 60.0, 0.0).offRoute)
+        assertFalse(t.onPosition(2000, north(-17.0), 29.0, 5.0, 60.0, 0.0).offRoute)
+        val p = t.onPosition(3000, north(10.0), 29.0, 5.0, 60.0, 0.0)
+        assertTrue(p.onLine)
+        assertEquals(10.0, p.alongM, 1.0)
+    }
+
+    @Test
+    fun drivenPartOfTheRoute() {
+        val r = route()
+        val a = r.part(0.0, 250.0)
+        assertEquals(4, a.lat.size)
+        assertEquals(north(250.0), a.lat.last(), 1e-6)
+        assertEquals(29.0, r.part(2500.0, 2500.0).lon[0], 0.01)
+    }
+
+    @Test
+    fun whatIsPreparedIsWhatIsSaid() {
+        val t = RouteTracker(route())
+        val v = VoicePlan(Phrases(turkish = true))
+        val prepared = HashSet<String>()
+        val said = ArrayList<String>()
+        for (m in 0..1990 step 10) {
+            val p = t.onPosition(m * 72L, north(m.toDouble()), 29.0, 5.0, 50.0, 0.0)
+            v.next(p, 50.0)?.let { said.add(it.text) }
+            v.upcoming(p, 50.0)?.let { prepared.add(it.text) }
+        }
+        assertEquals(3, said.size)
+        assertTrue("$prepared / $said", prepared.containsAll(said))
+    }
+
+    @Test
+    fun shortRoadNamesAreSpokenInFull() {
+        val s = Phrases(true).sentence(RouteStep(0.0, 0.0, Maneuver.RIGHT, "Bağdat Cd."), 200.0, RouteStep(0.0, 0.0, Maneuver.LEFT))
+        assertEquals(listOf("200 metre sonra sağa dönün,", "Bağdat Caddesi.", "Ardından sola dönün."), s.parts)
     }
 }

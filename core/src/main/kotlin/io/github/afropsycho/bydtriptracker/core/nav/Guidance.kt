@@ -6,6 +6,11 @@ package io.github.afropsycho.bydtriptracker.core.nav
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/** Something to say, in pieces that make sense one after the other, so that the first can be heard while the next is prepared. */
+data class Spoken(val parts: List<String>) {
+    val text: String get() = parts.joinToString(" ")
+}
+
 /** Turns instructions into sentences, for the voice and the screen. The words do not depend on the route service. */
 class Phrases(private val turkish: Boolean) {
 
@@ -55,20 +60,27 @@ class Phrases(private val turkish: Boolean) {
     val rerouting: String get() = if (turkish) "Rota yeniden hesaplanıyor." else "Finding a new route."
 
     /** "300 metre sonra sağa dönün, Atatürk Caddesi. Ardından sola dönün." [distanceM] null: do it now. */
-    fun sentence(step: RouteStep, distanceM: Double?, then: RouteStep?): String {
+    fun sentence(step: RouteStep, distanceM: Double?, then: RouteStep?): Spoken {
+        val parts = ArrayList<String>()
+        val road = if (step.maneuver == Maneuver.ARRIVE) "" else spokenRoad(step.road)
         val sb = StringBuilder()
         if (distanceM != null) {
             val d = spokenDistance(distanceM)
             sb.append(if (turkish) "$d sonra " else "In $d, ")
         }
-        sb.append(action(step))
-        if (step.road.isNotBlank() && step.maneuver != Maneuver.ARRIVE) sb.append(", ").append(step.road)
-        sb.append('.')
+        sb.append(action(step)).append(if (road.isEmpty()) '.' else ',')
+        parts.add(sb.substring(0, 1).uppercase(if (turkish) TR else Locale.ENGLISH) + sb.substring(1))
+        if (road.isNotEmpty()) parts.add("$road.")
         if (then != null && then.maneuver != Maneuver.ARRIVE) {
-            sb.append(if (turkish) " Ardından " else " Then ").append(action(then)).append('.')
+            parts.add((if (turkish) "Ardından " else "Then ") + action(then) + ".")
         }
-        val first = sb.substring(0, 1).uppercase(if (turkish) TR else Locale.ENGLISH)
-        return first + sb.substring(1)
+        return Spoken(parts)
+    }
+
+    /** Short forms on maps are written, not spoken. */
+    private fun spokenRoad(road: String): String {
+        if (!turkish) return road.trim()
+        return road.trim().split(" ").joinToString(" ") { SHORT[it.trimEnd('.').lowercase(TR)] ?: it }
     }
 
     fun spokenDistance(m: Double): String {
@@ -88,6 +100,10 @@ class Phrases(private val turkish: Boolean) {
 
     private companion object {
         val TR: Locale = Locale("tr", "TR")
+        val SHORT = mapOf(
+            "cd" to "Caddesi", "cad" to "Caddesi", "sk" to "Sokak", "sok" to "Sokak",
+            "blv" to "Bulvarı", "bulv" to "Bulvarı", "mah" to "Mahallesi", "mh" to "Mahallesi",
+        )
         val TR_ORDER = listOf("birinci", "ikinci", "üçüncü", "dördüncü", "beşinci", "altıncı", "yedinci", "sekizinci")
         val EN_ORDER = listOf("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth")
     }
@@ -105,30 +121,52 @@ class VoicePlan(private val phrases: Phrases) {
     private var said = Stage.NONE
 
     /** What to say now, or null. Call it for every new [Progress]. */
-    fun next(p: Progress, speedKmh: Double): String? {
+    fun next(p: Progress, speedKmh: Double): Spoken? {
         val s = p.next ?: return null
-        if (p.offRoute || p.arrived) return null
+        if (p.offRoute || p.arrived || !p.onLine) return null
         if (s != step) {
             step = s
             said = Stage.NONE
         }
-        val v = speedKmh / 3.6
-        val now = (v * 4).coerceIn(25.0, 100.0)
-        val near = (v * 14).coerceIn(120.0, 500.0)
-        val far = (v * 40).coerceIn(400.0, 1_500.0)
-        val stage = when {
-            p.nextInM <= now -> Stage.NOW
-            p.nextInM <= near -> Stage.NEAR
-            p.nextInM <= far -> Stage.FAR
-            else -> return null
-        }
+        val stage = Stage.values().lastOrNull { it != Stage.NONE && p.nextInM <= startsAt(it, speedKmh) } ?: return null
         if (stage <= said) return null
         val before = said
         said = stage
+        if (silent(s, stage, before)) return null
+        return words(s, stage, p.nextInM, p.then)
+    }
+
+    /** What will most likely be said within the next seconds, so that it can be prepared. */
+    fun upcoming(p: Progress, speedKmh: Double): Spoken? {
+        val s = p.next ?: return null
+        if (p.offRoute || p.arrived) return null
+        val done = if (s == step) said else Stage.NONE
+        val stage = Stage.values().firstOrNull { it > done } ?: return null
+        val at = startsAt(stage, speedKmh)
+        if (p.nextInM <= at || p.nextInM > at + speedKmh / 3.6 * PREPARE_S || silent(s, stage, done)) return null
+        return words(s, stage, at, p.then)
+    }
+
+    private fun startsAt(stage: Stage, speedKmh: Double): Double {
+        val v = speedKmh / 3.6
+        return when (stage) {
+            Stage.NONE -> Double.MAX_VALUE
+            Stage.FAR -> (v * 40).coerceIn(400.0, 1_500.0)
+            Stage.NEAR -> (v * 14).coerceIn(120.0, 500.0)
+            Stage.NOW -> (v * 4).coerceIn(25.0, 100.0)
+        }
+    }
+
+    private fun silent(s: RouteStep, stage: Stage, before: Stage): Boolean =
         // "You have arrived" is said on arrival; saying it twice within seconds is only noise.
-        if (stage == Stage.NOW && s.maneuver == Maneuver.ARRIVE) return null
-        // Straight on needs one hint, not three.
-        if (s.maneuver == Maneuver.STRAIGHT && before != Stage.NONE) return null
-        return phrases.sentence(s, if (stage == Stage.NOW) null else p.nextInM, if (stage == Stage.FAR) null else p.then)
+        stage == Stage.NOW && s.maneuver == Maneuver.ARRIVE ||
+            // Straight on needs one hint, not three.
+            s.maneuver == Maneuver.STRAIGHT && before != Stage.NONE
+
+    private fun words(s: RouteStep, stage: Stage, inM: Double, then: RouteStep?): Spoken =
+        phrases.sentence(s, if (stage == Stage.NOW) null else inM, if (stage == Stage.FAR) null else then)
+
+    private companion object {
+        const val PREPARE_S = 8.0
     }
 }

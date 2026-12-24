@@ -15,11 +15,15 @@ import io.github.afropsycho.bydtriptracker.core.nav.Place
 import io.github.afropsycho.bydtriptracker.core.nav.ServiceRequest
 import io.github.afropsycho.bydtriptracker.core.nav.Suggestion
 import io.github.afropsycho.bydtriptracker.core.nav.TomTom
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -95,9 +99,20 @@ class MapServices(context: Context) {
         { open(OpenServices.reverse(lat, lon)) { OpenServices.parseReverse(it) } },
     ).value ?: ""
 
-    suspend fun route(from: Origin, to: Place): Answer<NavRoute> {
+    /** [hurry]: the car is driving without a route, so the other service is asked when TomTom takes long. */
+    suspend fun route(from: Origin, to: Place, hurry: Boolean = false): Answer<NavRoute> {
         val a = withFallback(
-            { tomTom(Quota.ROUTE, { TomTom.route(it, from, to) }) { TomTom.parseRoute(it, to) } },
+            {
+                val ask: suspend () -> Answer<NavRoute> =
+                    { tomTom(Quota.ROUTE, { TomTom.route(it, from, to) }) { TomTom.parseRoute(it, to) } }
+                if (hurry) {
+                    // A blocked connection cannot be interrupted, so it is left behind rather than waited for.
+                    val answer = background.async { ask() }
+                    withTimeoutOrNull(HURRY_MS) { answer.await() } ?: Answer(null, NavProblem.SERVICE)
+                } else {
+                    ask()
+                }
+            },
             { open(OpenServices.route(from, to)) { OpenServices.parseRoute(it, to) } },
         )
         return if (a.value == null && a.problem == null) Answer(null, NavProblem.NO_ROUTE) else a
@@ -166,6 +181,8 @@ class MapServices(context: Context) {
 
     private companion object {
         const val OPEN_GAP_MS = 1_100L
+        const val HURRY_MS = 3_500L
+        val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val openLock = Mutex()
         var lastOpenMs = 0L
     }

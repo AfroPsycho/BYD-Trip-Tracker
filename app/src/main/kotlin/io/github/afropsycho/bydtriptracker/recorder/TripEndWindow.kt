@@ -42,6 +42,12 @@ class TripEndWindow(private val context: Context) {
     private var valuesRow: LinearLayout? = null
     private var mergeButton: Button? = null
     private var merged = false
+    private var buttonsRow: View? = null
+    private var askRow: LinearLayout? = null
+    private var noteView: TextView? = null
+
+    /** A question is open: the window waits for the answer. */
+    private var asking = false
 
     /** The trip "Details" opens: the drive, or the merged trip after merging. */
     private var journeyId = -1L
@@ -86,13 +92,17 @@ class TripEndWindow(private val context: Context) {
         }
         box.addView(frame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (metrics.heightPixels * 0.42).toInt()))
 
-        val buttons = LinearLayout(context).apply { gravity = Gravity.END }
+        val buttons = LinearLayout(context).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        buttonsRow = buttons
+        buttons.addView(text("", 17f, Color.rgb(61, 220, 151), bold = true).also { noteView = it })
         merged = false
         if (canMerge) {
             mergeButton = button(R.string.btn_merge_previous) {
-                // Off until the answer is there, so a second tap does nothing.
-                mergeButton?.isEnabled = false
-                if (merged) onSplit() else onMerge()
+                ask(if (merged) R.string.confirm_split else R.string.confirm_merge) {
+                    // Off until it is done, so a second tap does nothing.
+                    mergeButton?.isEnabled = false
+                    if (merged) onSplit() else onMerge()
+                }
             }.also { buttons.addView(it) }
         }
         buttons.addView(button(R.string.btn_details) {
@@ -102,6 +112,12 @@ class TripEndWindow(private val context: Context) {
         })
         buttons.addView(button(R.string.btn_close) { hide() })
         box.addView(buttons)
+        val question = LinearLayout(context).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        askRow = question
+        box.addView(question)
 
         val params = WindowManager.LayoutParams(
             (metrics.widthPixels * 0.94).toInt(),
@@ -130,7 +146,37 @@ class TripEndWindow(private val context: Context) {
         fill(content)
         mergeButton?.setText(if (merged) R.string.btn_split else R.string.btn_merge_previous)
         mergeButton?.isEnabled = true
+        noteView?.let { note ->
+            note.setText(if (merged) R.string.merge_done else R.string.split_done)
+            note.postDelayed({ note.text = "" }, NOTE_MS)
+        }
         hideLater()
+    }
+
+    /** Puts a question in the place of the buttons. */
+    private fun ask(question: Int, onYes: () -> Unit) {
+        val row = askRow ?: return
+        fun done() {
+            asking = false
+            row.visibility = View.GONE
+            buttonsRow?.visibility = View.VISIBLE
+            hideLater()
+        }
+        row.removeAllViews()
+        row.addView(text(context.getString(question), 18f, Color.WHITE, bold = true).apply { setPadding(0, 0, dp(16), 0) })
+        val yes = button(R.string.btn_yes) {
+            done()
+            onYes()
+        }
+        // The tap that opened the question must not answer it as well.
+        yes.isEnabled = false
+        yes.postDelayed({ yes.isEnabled = true }, GUARD_MS)
+        row.addView(yes)
+        row.addView(button(R.string.btn_no) { done() })
+        buttonsRow?.visibility = View.GONE
+        row.visibility = View.VISIBLE
+        asking = true
+        handler.removeCallbacksAndMessages(null)
     }
 
     private fun fill(content: Content) {
@@ -154,8 +200,14 @@ class TripEndWindow(private val context: Context) {
         }
     }
 
+    val isShown: Boolean get() = view != null
+
     fun hide() {
         handler.removeCallbacksAndMessages(null)
+        asking = false
+        buttonsRow = null
+        askRow = null
+        noteView = null
         mergeButton = null
         titleView = null
         valuesRow = null
@@ -176,6 +228,7 @@ class TripEndWindow(private val context: Context) {
 
     private fun hideLater() {
         handler.removeCallbacksAndMessages(null)
+        if (asking) return
         handler.postDelayed({ hide() }, SHOWN_MS)
     }
 
@@ -207,5 +260,7 @@ class TripEndWindow(private val context: Context) {
     private companion object {
         val SOFT = Color.rgb(200, 212, 221)
         const val SHOWN_MS = 30_000L
+        const val NOTE_MS = 4_000L
+        const val GUARD_MS = 600L
     }
 }

@@ -45,7 +45,6 @@
     <string name="btn_select">Select</string>
     <string name="btn_merge">Merge</string>
     <string name="btn_merge_n">Merge (%1$d)</string>
-    <string name="btn_merge_anyway">Merge anyway</string>
     <string name="btn_unmerge">Split into the original trips</string>
     <string name="btn_play">Play</string>
     <string name="btn_pause">Pause</string>
@@ -75,7 +74,6 @@
     <string name="merge_suggestion_title">These trips look like one journey</string>
     <string name="merge_suggestion_body">Trips %1$s–%2$s and %3$s–%4$s are close in time and place (%5$s apart).</string>
     <string name="merge_suggestion_more">%1$d more suggestions</string>
-    <string name="merge_warning_title">Merge these trips?</string>
     <string name="merge_warn_gap">There is more than 24 hours between two of them.</string>
     <string name="merge_warn_far">One trip starts more than 2 km from where the previous one ended (ferry, tow truck or missing data?).</string>
     <string name="merge_warn_overlap">Two of the trips overlap in time.</string>
@@ -255,4 +253,15 @@
     <string name="set_nav_usage">TomTom this month: routes %1$s, suggestions %2$s, place details %3$s. At 90 %% the app switches to the open services.</string>
     <string name="set_tomtom_map">Use TomTom\'s own map (needs the key)</string>
     <string name="nav_no_key">No TomTom key: the open services are used, without suggestions while typing and without traffic. You can add one under Settings → Navigation.</string>
+
+    <!-- 0.4.1 -->
+    <string name="btn_yes">Yes</string>
+    <string name="btn_no">Cancel</string>
+    <string name="confirm_merge">Are you sure you want to merge?</string>
+    <string name="confirm_split">Are you sure you want to split?</string>
+    <string name="merge_done">Merged</string>
+    <string name="split_done">Split</string>
+    <string name="set_voice_time">The voice started after %1$s seconds.</string>
+    <string name="set_reroutes">Leaving the route (times only, no positions)</string>
+    <string name="set_reroute_line">%1$s: noticed in %2$s s, new route in %3$s s, requests: %4$d (%5$s)</string>
 </resources>

@@ -37,6 +37,8 @@ private val LICENSES = listOf(
     "Kotlin and kotlinx.coroutines — Apache-2.0",
     "osmdroid — Apache-2.0",
     "MapLibre Native — BSD-2-Clause",
+    "Turkish voice: Piper \"fettah\", recordings by Nabu Casa — CC0",
+    "sherpa-onnx — Apache-2.0, ONNX Runtime — MIT, espeak-ng — GPL-3.0-or-later",
     "ZXing core — Apache-2.0",
     "Map data © OpenStreetMap contributors — ODbL",
     "Navigation map: OpenFreeMap © OpenMapTiles",

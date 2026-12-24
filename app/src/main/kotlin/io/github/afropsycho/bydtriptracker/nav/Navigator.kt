@@ -15,7 +15,9 @@ import io.github.afropsycho.bydtriptracker.core.nav.Origin
 import io.github.afropsycho.bydtriptracker.core.nav.Phrases
 import io.github.afropsycho.bydtriptracker.core.nav.Place
 import io.github.afropsycho.bydtriptracker.core.nav.Progress
+import io.github.afropsycho.bydtriptracker.core.nav.RouteLine
 import io.github.afropsycho.bydtriptracker.core.nav.RouteTracker
+import io.github.afropsycho.bydtriptracker.core.nav.Spoken
 import io.github.afropsycho.bydtriptracker.core.nav.VoicePlan
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,10 @@ data class NavState(
     val destination: Place? = null,
     val route: NavRoute? = null,
     val progress: Progress? = null,
+    /** What was driven of the routes before this one. */
+    val driven: List<RouteLine> = emptyList(),
+    /** Where the car really is, on the route or not. */
+    val fix: Fix? = null,
     /** The first route is being looked for. */
     val calculating: Boolean = false,
     /** The car left the route and a new one is being looked for. */
@@ -43,6 +49,9 @@ data class NavState(
     /** Guidance has just ended at this place. */
     val arrivedAt: Place? = null,
 )
+
+/** A position from GPS. */
+data class Fix(val lat: Double, val lon: Double, val headingDeg: Double?)
 
 /**
  * Guidance to one destination. It is fed by the recording service, so it goes on while another app
@@ -68,6 +77,11 @@ object Navigator {
     private var failures = 0
     private var saidRerouting = false
 
+    /** When the car was last found to have left the route, 0 when it is on it, and the requests since. */
+    private var leftMs = 0L
+    private var noticedMs = 0L
+    private var requests = 0
+
     fun start(context: Context, to: Place) {
         val c = context.applicationContext
         end()
@@ -79,6 +93,7 @@ object Navigator {
         phrases = Phrases(locale.language == "tr")
         voice = Voice(c, if (locale.language == "tr") locale else Locale.US)
         failures = 0
+        leftMs = 0
         val from = origin()
         if (from == null) {
             _state.value = NavState(destination = to, problem = NavProblem.NO_POSITION)
@@ -117,15 +132,29 @@ object Navigator {
     /** Where the car is; its direction only while it moves, because standing still it is random. */
     private fun origin(): Origin? {
         val f = lastFix ?: return null
-        val heading = if (f.hasBearing() && f.speed * 3.6 >= 10) f.bearing.toDouble() else null
-        return Origin(f.latitude, f.longitude, heading)
+        return Origin(f.latitude, f.longitude, heading(f))
+    }
+
+    private fun heading(f: Location): Double? = if (f.hasBearing() && f.speed * 3.6 >= 10) f.bearing.toDouble() else null
+
+    /** A little ahead of the car, where it will be when the answer comes. */
+    private fun originAhead(): Origin? {
+        val f = lastFix ?: return null
+        val heading = heading(f) ?: return origin()
+        val ahead = (f.speed * AHEAD_S).coerceIn(10.0, MAX_AHEAD_M)
+        val rad = Math.toRadians(heading)
+        val lat = f.latitude + ahead * Math.cos(rad) / M_PER_DEG
+        val lon = f.longitude + ahead * Math.sin(rad) / (M_PER_DEG * Math.cos(Math.toRadians(f.latitude)))
+        return Origin(lat, lon, heading)
     }
 
     /** [refresh]: only to follow the traffic. The route in use stays when no better one comes. */
     private fun request(map: MapServices, from: Origin, to: Place, refresh: Boolean = false) {
-        lastRequestMs = SystemClock.elapsedRealtime()
+        val rerouting = leftMs > 0
+        if (rerouting) requests++
         job = scope.launch {
-            val a = map.route(from, to)
+            val a = map.route(from, to, hurry = rerouting)
+            lastRequestMs = SystemClock.elapsedRealtime()
             if (refresh && !a.tomTom) return@launch
             val route = a.value
             val old = _state.value
@@ -136,12 +165,35 @@ object Navigator {
                 return@launch
             }
             failures = 0
+            val next = RouteTracker(route, slackM = MAX_AHEAD_M)
+            val f = lastFix
+            if (rerouting && requests < MAX_REQUESTS && f != null) {
+                val accuracy = if (f.hasAccuracy()) f.accuracy.toDouble() else 10.0
+                // The car has turned off again meanwhile: this route is out of date before it was shown.
+                if (!next.fits(f.latitude, f.longitude, accuracy, f.speed * 3.6, heading(f))) return@launch
+            }
+            if (rerouting) {
+                app?.let {
+                    RerouteLog(it).add(
+                        RerouteLog.Entry(System.currentTimeMillis(), noticedMs, SystemClock.elapsedRealtime() - leftMs, requests, a.tomTom),
+                    )
+                }
+            }
+            leftMs = 0
             saidRerouting = false
-            tracker = RouteTracker(route)
+            tracker = next
             plan = VoicePlan(phrases)
-            _state.value = NavState(destination = to, route = route, problem = a.problem, traffic = a.tomTom)
-            lastFix?.let { follow(it) }
+            _state.value = NavState(
+                destination = to, route = route, problem = a.problem, traffic = a.tomTom, driven = drivenSoFar(old), fix = old.fix,
+            )
+            if (f != null) follow(f)
         }
+    }
+
+    private fun drivenSoFar(s: NavState): List<RouteLine> {
+        val r = s.route ?: return s.driven
+        val along = s.progress?.alongM ?: 0.0
+        return if (along < 1) s.driven else s.driven + r.part(0.0, along)
     }
 
     fun onLocation(l: Location) {
@@ -158,7 +210,7 @@ object Navigator {
     private fun follow(l: Location) {
         val t = tracker ?: return
         val kmh = l.speed * 3.6
-        show(t.onPosition(SystemClock.elapsedRealtime(), l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy.toDouble() else 10.0, kmh), kmh)
+        show(t.onPosition(SystemClock.elapsedRealtime(), l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy.toDouble() else 10.0, kmh, heading(l)), kmh, l)
     }
 
     /** Called twice a second. [carKmh] is null when the car does not tell its speed. */
@@ -174,7 +226,7 @@ object Navigator {
         if (t != null && lastFixMs > 0 && silent > FIX_LATE_MS) {
             // A tunnel. The car's own speed carries the guidance on; the last GPS speed only for a while.
             val kmh = carKmh ?: if (silent < GUESS_MS) (lastFix?.speed ?: 0f) * 3.6 else 0.0
-            show(t.advance(kmh / 3.6 * passed / 1000.0), kmh)
+            show(t.advance(kmh / 3.6 * passed / 1000.0), kmh, null)
         }
 
         // Parked close by, where the road does not go any further.
@@ -189,20 +241,22 @@ object Navigator {
         val since = now - lastRequestMs
         val state = _state.value
         val p = state.progress
-        val wait = RETRY_MS shl failures.coerceAtMost(3)
+        // At once the first time, two seconds after a failure, then ever slower.
+        val wait = if (failures == 0) 0L else RETRY_MS shl (failures - 1).coerceAtMost(4)
         when {
             t == null -> if (state.problem != NavProblem.NO_ROUTE && since > wait) {
                 val from = origin() ?: return
                 _state.value = state.copy(calculating = true)
                 request(map, from, to)
             }
-            p != null && p.offRoute -> if (since > wait && silent < FIX_LATE_MS) request(map, origin() ?: return, to)
+            p != null && p.offRoute -> if (since >= wait && silent < FIX_LATE_MS) request(map, originAhead() ?: return, to)
             p != null && state.traffic && since > TRAFFIC_MS && p.remainingS > 600 && p.nextInM > 2_000 && silent < FIX_LATE_MS ->
-                request(map, origin() ?: return, to, refresh = true)
+                request(map, originAhead() ?: return, to, refresh = true)
         }
     }
 
-    private fun show(p: Progress, kmh: Double) {
+    /** [at] is null in a tunnel, where the place on the route is all there is. */
+    private fun show(p: Progress, kmh: Double, at: Location?) {
         val s = _state.value
         val to = s.destination ?: return
         if (p.arrived) {
@@ -211,13 +265,31 @@ object Navigator {
         }
         // Back on the route: a failed search for a new one no longer matters.
         val problem = s.problem?.takeIf { p.offRoute || it == NavProblem.BAD_KEY || it == NavProblem.LIMIT }
-        _state.value = s.copy(progress = p, rerouting = p.offRoute, problem = problem)
+        val fix = at?.let { Fix(it.latitude, it.longitude, heading(it)) } ?: if (p.onLine) null else s.fix
+        _state.value = s.copy(progress = p, rerouting = p.offRoute, problem = problem, fix = fix)
         if (p.offRoute) {
-            if (!saidRerouting) say(phrases.rerouting)
+            if (leftMs == 0L) {
+                leftMs = SystemClock.elapsedRealtime()
+                noticedMs = p.noticedAfterMs
+                requests = 0
+                failures = 0
+            }
+            if (!saidRerouting) say(Spoken(listOf(phrases.rerouting)))
             saidRerouting = true
+            // Without waiting for the next tick.
+            val map = services
+            if (job?.isActive != true && failures == 0 && map != null) originAhead()?.let { request(map, it, to) }
         } else {
             saidRerouting = false
-            plan?.next(p, kmh)?.let { say(it) }
+            leftMs = 0
+            val plan = plan ?: return
+            plan.next(p, kmh)?.let { say(it) }
+            plan.upcoming(p, kmh)?.let {
+                if (it != prepared && app?.let { c -> Prefs(c).navMuted } != true) {
+                    prepared = it
+                    voice?.prepare(it)
+                }
+            }
         }
     }
 
@@ -226,11 +298,13 @@ object Navigator {
         job = null
         tracker = null
         plan = null
-        say(phrases.arrived)
+        say(Spoken(listOf(phrases.arrived)))
         _state.value = NavState(arrivedAt = to)
     }
 
-    private fun say(text: String) {
+    private var prepared: Spoken? = null
+
+    private fun say(text: Spoken) {
         val c = app ?: return
         if (!Prefs(c).navMuted) voice?.say(text)
     }
@@ -239,7 +313,13 @@ object Navigator {
     private const val FIX_LATE_MS = 2_500L
     private const val GUESS_MS = 60_000L
     private const val PARKED_M = 150.0
-    private const val RETRY_MS = 6_000L
+    private const val RETRY_MS = 2_000L
+    private const val AHEAD_S = 2.0
+    private const val MAX_AHEAD_M = 60.0
+    private const val M_PER_DEG = 111_195.0
+
+    /** After this many answers that no longer fitted, the next one is shown as it is. */
+    private const val MAX_REQUESTS = 4
 
     /** Not more often than every five minutes, as agreed for the free amount; ten is enough. */
     private const val TRAFFIC_MS = 600_000L

@@ -51,6 +51,32 @@ class NavRoute(
 
     val lengthM: Double get() = cumM[cumM.size - 1]
 
+    /** The line between two distances from the start, for drawing. */
+    fun part(fromM: Double, toM: Double): RouteLine {
+        val from = fromM.coerceIn(0.0, lengthM)
+        val to = toM.coerceIn(from, lengthM)
+        val la = ArrayList<Double>()
+        val lo = ArrayList<Double>()
+        fun add(p: Pair<Double, Double>) {
+            la.add(p.first)
+            lo.add(p.second)
+        }
+        add(pointAt(from))
+        for (i in cumM.indices) if (cumM[i] > from && cumM[i] < to) add(lat[i] to lon[i])
+        add(pointAt(to))
+        return RouteLine(la.toDoubleArray(), lo.toDoubleArray())
+    }
+
+    /** The place [atM] metres from the start. */
+    fun pointAt(atM: Double): Pair<Double, Double> {
+        var k = cumM.binarySearch(atM)
+        if (k < 0) k = (-k - 2).coerceIn(0, cumM.size - 1)
+        val e = (k + 1).coerceAtMost(cumM.size - 1)
+        val span = cumM[e] - cumM[k]
+        val u = if (span <= 0) 0.0 else ((atM - cumM[k]) / span).coerceIn(0.0, 1.0)
+        return (lat[k] + (lat[e] - lat[k]) * u) to (lon[k] + (lon[e] - lon[k]) * u)
+    }
+
     /** Planned driving time from the start to [atM], between the known times of the instructions. */
     fun timeAt(atM: Double): Double {
         var m0 = 0.0
@@ -68,6 +94,9 @@ class NavRoute(
         return if (rest <= 0) durationS else s0 + (durationS - s0) * ((atM - m0) / rest).coerceIn(0.0, 1.0)
     }
 }
+
+/** A piece of a line on the map. */
+class RouteLine(val lat: DoubleArray, val lon: DoubleArray)
 
 /** Decodes the compact line format that OSRM, Valhalla and GraphHopper answer with. */
 object Polyline {

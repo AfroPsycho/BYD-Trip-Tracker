@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import io.github.afropsycho.bydtriptracker.core.nav.Spoken
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,10 +30,12 @@ enum class VoiceStatus {
     NO_ENGINE,
 }
 
-/** Speaks through the head unit's own speech engine and turns the music down meanwhile. Main thread only. */
-class Voice(context: Context, private val locale: Locale) {
+/**
+ * Speaks and turns the music down meanwhile. Turkish has its own voice inside the app; for English,
+ * and should that voice not start, the head unit's speech engine is used. Main thread only.
+ */
+class Voice(private val context: Context, private val locale: Locale) {
 
-    private val main = Handler(Looper.getMainLooper())
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -42,28 +45,112 @@ class Voice(context: Context, private val locale: Locale) {
         .setAudioAttributes(attributes)
         .build()
 
-    /** Said as soon as the engine has started. */
-    private var waiting: String? = null
+    private var own: BuiltInSpeech? = null
+    private var system: SystemSpeech? = null
+
+    /** Said as soon as the voice has started. */
+    private var waiting: Spoken? = null
+    private var closed = false
+
+    init {
+        _status.value = VoiceStatus.UNKNOWN
+        if (locale.language == "tr") {
+            own = BuiltInSpeech(
+                context, attributes,
+                onStarted = { ok ->
+                    if (ok) {
+                        started(VoiceStatus.READY)
+                    } else {
+                        own?.close()
+                        own = null
+                        useSystem()
+                    }
+                },
+                onFinished = ::release,
+            )
+        } else {
+            useSystem()
+        }
+    }
+
+    private fun useSystem() {
+        if (!closed) system = SystemSpeech(context, locale, attributes, ::started, ::release)
+    }
+
+    private fun started(status: VoiceStatus) {
+        if (closed) return
+        _status.value = status
+        val first = waiting
+        waiting = null
+        if (status == VoiceStatus.READY && first != null) say(first)
+    }
+
+    /** A new sentence replaces the one being spoken: the older one is out of date by then. */
+    fun say(s: Spoken) {
+        if (closed) return
+        if (_status.value != VoiceStatus.READY) {
+            waiting = s
+            return
+        }
+        audio.requestAudioFocus(focus)
+        own?.say(s) ?: system?.say(s.text)
+    }
+
+    fun say(text: String) = say(Spoken(listOf(text)))
+
+    /** Gets a sentence ready that will probably be needed soon. */
+    fun prepare(s: Spoken) {
+        if (!closed && _status.value == VoiceStatus.READY) own?.prepare(s)
+    }
+
+    fun silence() {
+        waiting = null
+        own?.silence()
+        system?.silence()
+        release()
+    }
+
+    private fun release() {
+        audio.abandonAudioFocusRequest(focus)
+    }
+
+    fun close() {
+        silence()
+        closed = true
+        own?.close()
+        system?.close()
+    }
+
+    companion object {
+        private val _status = MutableStateFlow(VoiceStatus.UNKNOWN)
+        val status: StateFlow<VoiceStatus> = _status.asStateFlow()
+    }
+}
+
+/** The speech engine of the head unit. */
+private class SystemSpeech(
+    context: Context,
+    private val locale: Locale,
+    private val attributes: AudioAttributes,
+    private val onStarted: (VoiceStatus) -> Unit,
+    private val onFinished: () -> Unit,
+) {
+    private val main = Handler(Looper.getMainLooper())
     private var ready = false
     private var closed = false
     private var last = 0
 
-    private val tts: TextToSpeech
-
-    init {
-        _status.value = VoiceStatus.UNKNOWN
-        // The answer may come before the constructor returns, so it is looked at afterwards.
-        tts = TextToSpeech(context.applicationContext) { result -> main.post { started(result) } }
-    }
+    // The answer may come before the constructor returns, so it is looked at afterwards.
+    private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { result -> main.post { started(result) } }
 
     private fun started(result: Int) {
         if (closed) return
         if (result != TextToSpeech.SUCCESS) {
-            _status.value = VoiceStatus.NO_ENGINE
+            onStarted(VoiceStatus.NO_ENGINE)
             return
         }
         if (tts.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) {
-            _status.value = VoiceStatus.NO_LANGUAGE
+            onStarted(VoiceStatus.NO_LANGUAGE)
             return
         }
         tts.setAudioAttributes(attributes)
@@ -77,43 +164,25 @@ class Voice(context: Context, private val locale: Locale) {
             override fun onStop(id: String?, interrupted: Boolean) = finished(id)
         })
         ready = true
-        _status.value = VoiceStatus.READY
-        waiting?.let { say(it) }
-        waiting = null
+        onStarted(VoiceStatus.READY)
     }
 
-    /** A new sentence replaces the one being spoken: the older one is out of date by then. */
     fun say(text: String) {
-        if (closed) return
-        if (!ready) {
-            waiting = text
-            return
-        }
+        if (!ready) return
         last++
-        audio.requestAudioFocus(focus)
-        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), last.toString()) != TextToSpeech.SUCCESS) {
-            audio.abandonAudioFocusRequest(focus)
-        }
+        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), last.toString()) != TextToSpeech.SUCCESS) onFinished()
     }
 
     private fun finished(id: String?) {
-        main.post { if (id == last.toString()) audio.abandonAudioFocusRequest(focus) }
+        main.post { if (id == last.toString()) onFinished() }
     }
 
     fun silence() {
-        waiting = null
         if (ready) tts.stop()
-        audio.abandonAudioFocusRequest(focus)
     }
 
     fun close() {
-        silence()
         closed = true
         tts.shutdown()
-    }
-
-    companion object {
-        private val _status = MutableStateFlow(VoiceStatus.UNKNOWN)
-        val status: StateFlow<VoiceStatus> = _status.asStateFlow()
     }
 }

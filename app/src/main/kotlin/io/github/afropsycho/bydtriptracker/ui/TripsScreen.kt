@@ -3,6 +3,7 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -67,13 +68,7 @@ fun TripsScreen(repo: Repository, onOpen: (Long) -> Unit) {
         val items = journeys.filter { it.id in ids && !it.isOpen }
         if (items.size < 2) return
         val warnings = Merge.warningsFor(items.map { it.brief })
-        if (warnings.isEmpty()) {
-            scope.launch { repo.merge(items) }
-            selecting = false
-            selected = emptySet()
-        } else {
-            pendingMerge = items to warnings
-        }
+        pendingMerge = items to warnings
     }
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -183,7 +178,7 @@ fun TripsScreen(repo: Repository, onOpen: (Long) -> Unit) {
     pendingMerge?.let { (items, warnings) ->
         AlertDialog(
             onDismissRequest = { pendingMerge = null },
-            title = { Text(stringResource(R.string.merge_warning_title)) },
+            title = { Text(stringResource(R.string.confirm_merge)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (w in warnings) {
@@ -202,13 +197,16 @@ fun TripsScreen(repo: Repository, onOpen: (Long) -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch { repo.merge(items) }
+                    scope.launch {
+                        repo.merge(items)
+                        Toast.makeText(context, R.string.merge_done, Toast.LENGTH_LONG).show()
+                    }
                     pendingMerge = null
                     selecting = false
                     selected = emptySet()
-                }) { Text(stringResource(R.string.btn_merge_anyway)) }
+                }) { Text(stringResource(R.string.btn_yes)) }
             },
-            dismissButton = { TextButton(onClick = { pendingMerge = null }) { Text(stringResource(R.string.btn_cancel)) } },
+            dismissButton = { TextButton(onClick = { pendingMerge = null }) { Text(stringResource(R.string.btn_no)) } },
         )
     }
 }

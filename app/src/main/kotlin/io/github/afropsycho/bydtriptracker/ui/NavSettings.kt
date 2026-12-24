@@ -30,9 +30,11 @@ import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.nav.Maneuver
 import io.github.afropsycho.bydtriptracker.core.nav.Phrases
 import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
+import io.github.afropsycho.bydtriptracker.nav.BuiltInSpeech
 import io.github.afropsycho.bydtriptracker.nav.MapServices
 import io.github.afropsycho.bydtriptracker.nav.NavProblem
 import io.github.afropsycho.bydtriptracker.nav.Quota
+import io.github.afropsycho.bydtriptracker.nav.RerouteLog
 import io.github.afropsycho.bydtriptracker.nav.UsageCounter
 import io.github.afropsycho.bydtriptracker.nav.Voice
 import kotlinx.coroutines.launch
@@ -53,6 +55,8 @@ fun NavSettingsPanel() {
     var used by remember { mutableStateOf(Quota.values().map { usage.used(it) }) }
     val voiceStatus by Voice.status.collectAsStateWithLifecycle()
     val voice = remember { arrayOfNulls<Voice>(1) }
+    val startedAfter by BuiltInSpeech.startedAfterMs.collectAsStateWithLifecycle()
+    val reroutes = remember { RerouteLog(context).entries }
     var voiceTried by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { voice[0]?.close() } }
 
@@ -97,7 +101,12 @@ fun NavSettingsPanel() {
             checked && problem == null -> Text(stringResource(R.string.set_tomtom_ok), fontSize = 14.sp, color = AppColors.Accent)
         }
         problem?.let { ProblemText(it, helped = false) }
-        if (voiceTried) VoiceWarning(voiceStatus)
+        if (voiceTried) {
+            VoiceWarning(voiceStatus)
+            startedAfter?.let {
+                Text(stringResource(R.string.set_voice_time, Fmt.num(it / 1000.0)), fontSize = 14.sp, color = AppColors.Muted)
+            }
+        }
         Text(
             stringResource(
                 R.string.set_nav_usage,
@@ -107,6 +116,18 @@ fun NavSettingsPanel() {
             ),
             fontSize = 13.sp, color = AppColors.Muted,
         )
+        if (reroutes.isNotEmpty()) {
+            Text(stringResource(R.string.set_reroutes), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            for (e in reroutes.take(8)) {
+                Text(
+                    stringResource(
+                        R.string.set_reroute_line, Fmt.dateTime(e.atMs), Fmt.num(e.noticedMs / 1000.0), Fmt.num(e.answeredMs / 1000.0),
+                        e.requests, if (e.tomTom) "TomTom" else "Valhalla",
+                    ),
+                    fontSize = 13.sp, color = AppColors.Muted,
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.set_tomtom_map), Modifier.weight(1f), fontSize = 15.sp)
             Switch(checked = tomTomMap, onCheckedChange = { tomTomMap = it; prefs.tomTomMap = it })

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 AfroPsycho
+import java.net.URI
+import java.security.MessageDigest
 import java.time.LocalDate
 
 plugins {
@@ -15,6 +17,66 @@ val appVersionName: String = providers.gradleProperty("versionName")
 val appVersionCode: Int = providers.gradleProperty("versionCode")
     .orElse(providers.gradleProperty("appVersionCode")).get().toInt()
 val buildDate: String = providers.environmentVariable("BUILD_DATE").orElse(LocalDate.now().toString()).get()
+
+// The voice and the engine that runs it are too big for the repository. They are fetched when the
+// app is built, and only used when they are exactly the files that were tested.
+abstract class FetchFile : DefaultTask() {
+    @get:Input
+    abstract val url: Property<String>
+
+    @get:Input
+    abstract val sha256: Property<String>
+
+    @get:OutputFile
+    abstract val file: RegularFileProperty
+
+    @TaskAction
+    fun fetch() {
+        val out = file.get().asFile
+        out.parentFile.mkdirs()
+        URI(url.get()).toURL().openStream().use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+        val digest = MessageDigest.getInstance("SHA-256")
+        out.inputStream().use { i ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val n = i.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        val sum = digest.digest().joinToString("") { "%02x".format(it) }
+        if (sum != sha256.get()) {
+            out.delete()
+            throw GradleException("${url.get()} is not the expected file: $sum")
+        }
+    }
+}
+
+val sherpaReleases = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+val fetchSpeechEngine by tasks.registering(FetchFile::class) {
+    url.set("$sherpaReleases/v1.12.40/sherpa-onnx-static-link-onnxruntime-1.12.40.aar")
+    sha256.set("f6c225258b8528ab7537ff92fbb452df4c68d31632c19f45c8ddb9b56eea238d")
+    file.set(layout.buildDirectory.file("fetched/sherpa-onnx.aar"))
+}
+val fetchVoice by tasks.registering(FetchFile::class) {
+    url.set("$sherpaReleases/tts-models/vits-piper-tr_TR-fettah-medium.tar.bz2")
+    sha256.set("314a9910616fb17be882c77f0bcf76796a1914d4d606f3c984f9094cb9abf1e5")
+    file.set(layout.buildDirectory.file("fetched/voice-tr.tar.bz2"))
+}
+val voiceAssets = layout.buildDirectory.dir("voice-assets")
+val unpackVoice by tasks.registering(Sync::class) {
+    from(tarTree(resources.bzip2(fetchVoice.flatMap { it.file }))) {
+        // Of the pronunciation rules, only those for Turkish and for English words in between.
+        include("*/*.onnx", "*/tokens.txt", "*/MODEL_CARD")
+        include("*/espeak-ng-data/phon*", "*/espeak-ng-data/intonations")
+        include("*/espeak-ng-data/tr_dict", "*/espeak-ng-data/en_dict")
+        include("*/espeak-ng-data/lang/trk/tr", "*/espeak-ng-data/lang/gmw/en*")
+        exclude("**/phondata-manifest")
+        eachFile { path = "voice-tr/" + path.substringAfter("/") }
+        includeEmptyDirs = false
+    }
+    into(voiceAssets)
+}
 
 android {
     namespace = "io.github.afropsycho.bydtriptracker"
@@ -46,6 +108,10 @@ android {
             }
         }
     }
+
+    sourceSets["main"].assets.srcDir(voiceAssets)
+    // Read straight from the APK, which starts the voice faster.
+    androidResources { noCompress += "onnx" }
 
     buildTypes {
         release {
@@ -80,8 +146,12 @@ android {
 
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES")
+        // Packed native code: a smaller download for a car on mobile data.
+        jniLibs.useLegacyPackaging = true
     }
 }
+
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(unpackVoice) }
 
 dependencies {
     implementation(project(":core"))
@@ -106,6 +176,8 @@ dependencies {
     implementation("org.osmdroid:osmdroid-android:6.1.18")
     // The navigation map. The OpenGL variant, because Vulkan is not dependable on Android 10 head units.
     implementation("org.maplibre.gl:android-sdk-opengl:11.13.5")
+    // The Turkish voice: sherpa-onnx with ONNX Runtime and espeak-ng inside.
+    implementation(files(fetchSpeechEngine.flatMap { it.file }))
     implementation("com.google.zxing:core:3.5.3")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

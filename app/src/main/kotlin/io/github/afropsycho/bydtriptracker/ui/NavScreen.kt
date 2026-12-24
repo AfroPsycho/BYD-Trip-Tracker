@@ -78,11 +78,14 @@ fun NavScreen() {
     var addressJob by remember { mutableStateOf<Job?>(null) }
 
     val progress = nav.progress
+    val fix = nav.fix
     val lat = live.lat
     val lon = live.lon
     val guiding = nav.route != null
     val car = when {
-        progress != null && !progress.offRoute -> CarPose(progress.lat, progress.lon, live.headingDeg ?: 0.0, live.speedKmh)
+        // On the route the car is drawn on its line; as soon as it does not fit, where GPS says.
+        progress != null && progress.onLine -> CarPose(progress.lat, progress.lon, live.headingDeg ?: 0.0, live.speedKmh)
+        fix != null -> CarPose(fix.lat, fix.lon, fix.headingDeg ?: live.headingDeg ?: 0.0, live.speedKmh)
         lat != null && lon != null -> CarPose(lat, lon, live.headingDeg ?: 0.0, live.speedKmh)
         else -> null
     }
@@ -120,6 +123,8 @@ fun NavScreen() {
             NavMap(
                 car = car,
                 route = nav.route,
+                alongM = progress?.alongM ?: 0.0,
+                driven = nav.driven,
                 target = nav.destination ?: chosen,
                 lookAt = lookAt,
                 guiding = guiding,
@@ -399,7 +404,7 @@ private fun NextTurn(step: RouteStep, inM: Double, then: RouteStep?, phrases: Ph
             ManeuverArrow(step.maneuver, AppColors.Accent, Modifier.size(104.dp))
             Text(navDistance(inM), fontSize = 44.sp, fontWeight = FontWeight.Bold)
         }
-        Text(phrases.sentence(step, null, null).substringBefore(", ").trimEnd('.'), fontSize = 19.sp)
+        Text(phrases.sentence(step, null, null).parts[0].trimEnd('.', ','), fontSize = 19.sp)
         if (step.road.isNotEmpty()) {
             Text(step.road, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

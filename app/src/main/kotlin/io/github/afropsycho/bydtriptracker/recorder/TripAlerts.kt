@@ -11,6 +11,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import io.github.afropsycho.bydtriptracker.MainActivity
 import io.github.afropsycho.bydtriptracker.Prefs
@@ -101,8 +102,8 @@ class TripAlerts(
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
-                .addAction(0, context.getString(R.string.btn_merge), answer(REQ_MERGE, earlier.id, later.id, true))
-                .addAction(0, context.getString(R.string.btn_dismiss), answer(REQ_APART, earlier.id, later.id, false))
+                .addAction(0, context.getString(R.string.btn_merge), question(earlier.id, later.id))
+                .addAction(0, context.getString(R.string.btn_dismiss), keepApart(earlier.id, later.id))
                 .build(),
         )
     }
@@ -116,6 +117,7 @@ class TripAlerts(
             // The later trip is now part of the first one, so its own summary leads nowhere.
             if (done) nm.cancel(ID_SUMMARY)
             if (offer?.laterId == secondId) showInWindow(if (done) firstId else secondId, merged = done)
+            if (done) main.post { if (!window.isShown) Toast.makeText(context, R.string.merge_done, Toast.LENGTH_LONG).show() }
         } else {
             prefs.dismissMerge(firstId, secondId)
         }
@@ -162,15 +164,23 @@ class TripAlerts(
         .putExtra(MainActivity.EXTRA_JOURNEY, journeyId)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
-    private fun mergeIntent(firstId: Long, secondId: Long, merge: Boolean) =
-        Intent(context, RecordingService::class.java)
-            .setAction(if (merge) RecordingService.ACTION_MERGE else RecordingService.ACTION_KEEP_APART)
+    /** Asks before merging, over whatever is on screen. */
+    private fun question(firstId: Long, secondId: Long): PendingIntent = PendingIntent.getActivity(
+        context, REQ_MERGE,
+        Intent(context, ConfirmMergeActivity::class.java)
             .putExtra(RecordingService.EXTRA_FIRST, firstId)
             .putExtra(RecordingService.EXTRA_SECOND, secondId)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
-    private fun answer(request: Int, firstId: Long, secondId: Long, merge: Boolean): PendingIntent =
+    private fun keepApart(firstId: Long, secondId: Long): PendingIntent =
         PendingIntent.getForegroundService(
-            context, request, mergeIntent(firstId, secondId, merge),
+            context, REQ_APART,
+            Intent(context, RecordingService::class.java)
+                .setAction(RecordingService.ACTION_KEEP_APART)
+                .putExtra(RecordingService.EXTRA_FIRST, firstId)
+                .putExtra(RecordingService.EXTRA_SECOND, secondId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 

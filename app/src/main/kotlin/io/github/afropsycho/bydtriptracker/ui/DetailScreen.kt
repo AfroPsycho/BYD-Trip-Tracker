@@ -3,6 +3,7 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -108,6 +109,7 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
     var rate by remember(tl) { mutableIntStateOf(10) }
     var showBreaks by remember(tl) { mutableStateOf(true) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmSplit by remember { mutableStateOf(false) }
 
     val cursor by remember(tl) { derivedStateOf { tl.indexAtAxis(axisPos) } }
     val rangeIdx = if (rangeMode) tl.indexAtAxis(rangeA)..tl.indexAtAxis(rangeB) else null
@@ -291,18 +293,31 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
 
                 Panel(Modifier.fillMaxWidth()) {
                     if (journey?.isMerged == true) {
-                        BigOutlinedButton(stringResource(R.string.btn_unmerge), {
-                            scope.launch {
-                                repo.unmerge(journeyId)
-                                seek(0)
-                                reload++
-                            }
-                        }, Modifier.fillMaxWidth())
+                        BigOutlinedButton(stringResource(R.string.btn_unmerge), { confirmSplit = true }, Modifier.fillMaxWidth())
                     }
                     BigButton(stringResource(R.string.btn_delete), { confirmDelete = true }, Modifier.fillMaxWidth(), danger = true)
                 }
             }
         }
+    }
+
+    if (confirmSplit) {
+        AlertDialog(
+            onDismissRequest = { confirmSplit = false },
+            title = { Text(stringResource(R.string.confirm_split)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSplit = false
+                    scope.launch {
+                        repo.unmerge(journeyId)
+                        seek(0)
+                        reload++
+                        Toast.makeText(context, R.string.split_done, Toast.LENGTH_LONG).show()
+                    }
+                }) { Text(stringResource(R.string.btn_yes)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmSplit = false }) { Text(stringResource(R.string.btn_no)) } },
+        )
     }
 
     if (confirmDelete) {

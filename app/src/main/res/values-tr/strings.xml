@@ -44,7 +44,6 @@
     <string name="btn_select">Seç</string>
     <string name="btn_merge">Birleştir</string>
     <string name="btn_merge_n">Birleştir (%1$d)</string>
-    <string name="btn_merge_anyway">Yine de birleştir</string>
     <string name="btn_unmerge">Ayır (ilk yolculuklara döndür)</string>
     <string name="btn_play">Oynat</string>
     <string name="btn_pause">Durdur</string>
@@ -74,7 +73,6 @@
     <string name="merge_suggestion_title">Bu yolculuklar tek bir yol gibi görünüyor</string>
     <string name="merge_suggestion_body">%1$s–%2$s ve %3$s–%4$s yolculukları zaman ve konum olarak yakın (aradaki süre %5$s).</string>
     <string name="merge_suggestion_more">%1$d öneri daha var</string>
-    <string name="merge_warning_title">Yolculuklar birleştirilsin mi?</string>
     <string name="merge_warn_gap">İçlerinden ikisi arasında 24 saatten fazla var.</string>
     <string name="merge_warn_far">Bir yolculuk, öncekinin bittiği yerden 2 km\'den uzakta başlıyor (vapur, çekici ya da eksik veri olabilir).</string>
     <string name="merge_warn_overlap">Yolculuklardan ikisi zaman olarak üst üste biniyor.</string>
@@ -254,4 +252,15 @@
     <string name="set_nav_usage">Bu ay TomTom: rota %1$s, öneri %2$s, yer ayrıntısı %3$s. %%90 dolunca uygulama açık servislere geçer.</string>
     <string name="set_tomtom_map">TomTom\'un kendi haritasını kullan (anahtar gerekir)</string>
     <string name="nav_no_key">TomTom anahtarı girilmemiş: açık servisler kullanılıyor, yazarken öneri ve trafik yok. Ayarlar → Yol tarifi bölümünden ekleyebilirsiniz.</string>
+
+    <!-- 0.4.1 -->
+    <string name="btn_yes">Evet</string>
+    <string name="btn_no">İptal et</string>
+    <string name="confirm_merge">Birleştirmek istediğinize emin misiniz?</string>
+    <string name="confirm_split">Ayırmak istediğinize emin misiniz?</string>
+    <string name="merge_done">Birleştirildi</string>
+    <string name="split_done">Ayrıldı</string>
+    <string name="set_voice_time">Ses %1$s saniyede başladı.</string>
+    <string name="set_reroutes">Rotadan sapmalar (yalnızca süreler, konum kaydedilmez)</string>
+    <string name="set_reroute_line">%1$s: fark etme %2$s sn, yeni rota %3$s sn, istek: %4$d (%5$s)</string>
 </resources>
