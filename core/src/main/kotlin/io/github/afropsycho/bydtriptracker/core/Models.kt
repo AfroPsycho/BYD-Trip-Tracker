@@ -6,6 +6,7 @@ package io.github.afropsycho.bydtriptracker.core
 /**
  * One recorded sample of a segment.
  *
+ * [electricWh] is the net battery energy (used minus gained) and [regenWh] the energy gained.
  * [distM], [electricWh], [fuelMl] and [regenWh] are cumulative values that start at 0 at the first
  * sample of the segment. A value that is not available is null.
  */
@@ -26,6 +27,8 @@ data class Fix(
     /** Remaining range the car shows for its battery and for its fuel tank. */
     val evRangeKm: Double? = null,
     val fuelRangeKm: Double? = null,
+    /** How full the fuel tank is. */
+    val fuelPct: Double? = null,
 )
 
 /** Raw reading from the car, with the car's own absolute counters. A value that is not available is null. */
@@ -38,6 +41,7 @@ data class VehicleReading(
     val powerKw: Double? = null,
     val evRangeKm: Double? = null,
     val fuelRangeKm: Double? = null,
+    val fuelPct: Double? = null,
 ) {
     val isEmpty: Boolean get() = this == NOTHING
 

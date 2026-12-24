@@ -235,6 +235,30 @@ private fun breakLines(t: Timeline): List<Polyline> = t.breaks.map { b ->
     }
 }
 
+private fun addRoute(map: MapView, timeline: Timeline, showBreaks: Boolean) {
+    map.overlays.addAll(routePolylines(timeline))
+    if (showBreaks) map.overlays.addAll(breakLines(timeline))
+    val list = ArrayList<Pin>()
+    if (timeline.size > 0) {
+        list.add(Pin(GeoPoint(timeline.lat[0], timeline.lon[0]), "A", Color.rgb(40, 160, 100)))
+        val e = timeline.size - 1
+        list.add(Pin(GeoPoint(timeline.lat[e], timeline.lon[e]), "B", Color.rgb(220, 70, 75)))
+        if (showBreaks) {
+            for ((n, b) in timeline.breaks.withIndex()) {
+                list.add(Pin(GeoPoint(b.fromLat, b.fromLon), (n + 1).toString(), Color.rgb(120, 130, 140)))
+            }
+        }
+    }
+    map.overlays.add(PinOverlay().apply { pins = list })
+}
+
+/** Draws a finished route on a map that is not part of a Compose screen. */
+fun showRoute(map: MapView, timeline: Timeline) {
+    map.overlays.add(copyrightOverlay(map.context))
+    addRoute(map, timeline, showBreaks = true)
+    zoomTo(map, timeline)
+}
+
 private fun zoomTo(map: MapView, t: Timeline) {
     if (t.size == 0) return
     var minLat = Double.MAX_VALUE
@@ -293,7 +317,6 @@ fun RouteMap(
     val context = LocalContext.current
     val map = remember { createMapView(context) }
     val car = remember { CarOverlay() }
-    val pins = remember { PinOverlay() }
     val highlight = remember {
         Polyline().apply {
             outlinePaint.color = Color.argb(150, 255, 255, 255)
@@ -307,22 +330,7 @@ fun RouteMap(
         map.overlays.clear()
         map.overlays.add(copyrightOverlay(context))
         map.overlays.add(highlight)
-        map.overlays.addAll(routePolylines(timeline))
-        if (showBreaks) map.overlays.addAll(breakLines(timeline))
-
-        val list = ArrayList<Pin>()
-        if (timeline.size > 0) {
-            list.add(Pin(GeoPoint(timeline.lat[0], timeline.lon[0]), "A", Color.rgb(40, 160, 100)))
-            val e = timeline.size - 1
-            list.add(Pin(GeoPoint(timeline.lat[e], timeline.lon[e]), "B", Color.rgb(220, 70, 75)))
-            if (showBreaks) {
-                for ((n, b) in timeline.breaks.withIndex()) {
-                    list.add(Pin(GeoPoint(b.fromLat, b.fromLon), (n + 1).toString(), Color.rgb(120, 130, 140)))
-                }
-            }
-        }
-        pins.pins = list
-        map.overlays.add(pins)
+        addRoute(map, timeline, showBreaks)
         map.overlays.add(car)
         map.overlays.add(tapOverlay { p -> onTapIndex(timeline.nearestIndex(p.latitude, p.longitude)) })
         zoomTo(map, timeline)

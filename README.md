@@ -8,9 +8,9 @@
 
 BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritada nereden nereye gittiğinizi, süreyi, hızı ve rakımı kaydeder; yolculukları birleştirmenizi ve bir zaman çizgisiyle baştan sona izlemenizi sağlar.
 
-> **Durum: sürüm 0.2 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur (ADB gerekmez, araca komut gönderilmez); konum GPS'ten gelir. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
+> **Durum: sürüm 0.3 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur (ADB gerekmez, araca komut gönderilmez); konum GPS'ten gelir. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
 
-### Özellikler (0.2)
+### Özellikler (0.3)
 
 - D'ye alınca kayıt başlar, P'ye alınca biter. Vites okunamazsa hareketle başlar, uzun duruşta biter.
 - P'ye alınca yolculuk özeti ekranda görünür (izin verilirse pencere, her durumda bildirim). Yakın iki yolculuk için birleştirme bildirimi gelir.
@@ -19,6 +19,8 @@ BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritad
 - Mesafe, süre, ortalama ve azami hız, elektrik, benzin, batarya, menzil, toplam tırmanış/iniş (yumuşatılmış GPS rakımı).
 - **Yolculuk birleştirici:** mola verip araç söndürülmüş iki kaydı tek yolculuk yapın. Uygulama yakın kayıtları *önerir*, kendi kendine birleştirmez. İstediğiniz zaman geri ayrılır. Mola süresi sürüş ortalamasını bozmaz.
 - **Zaman çizgisi:** kaydırıcıyla arabayı rota üzerinde gezdirin, değerleri "bu ana kadar", "bu andan sonra" ve "toplam" olarak görün. İki uçlu aralık seçimi ve 1×/10×/60× oynatma vardır.
+- Elektrik ayrı ayrı: harcanan, kazanılan (frenleme) ve net.
+- Molada alınan şarj ve benzin, fiyat girilirse tutarıyla. Tüm şarjlar **Şarjlar** ekranında listelenir.
 - Türkçe/İngilizce arayüz, hesap veya bulut yok.
 
 ### Kurulum
@@ -57,9 +59,9 @@ GPL-3.0-or-later. Bkz. [LICENSE](LICENSE) ve [AUTHORS](AUTHORS). Bu proje **sıf
 
 A trip recorder for BYD head units (DiLink 3, Android 10). It records where you went on a map, time, speed and altitude, lets you merge trips and replay a whole journey with a timeline.
 
-> **Status: version 0.2 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no ADB, no command is ever sent to the car); the position comes from GPS. The units of the car's values have not been verified while driving yet.
+> **Status: version 0.3 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no ADB, no command is ever sent to the car); the position comes from GPS. The units of the car's values have not been verified while driving yet.
 
-### Features (0.2)
+### Features (0.3)
 
 - Recording starts in D and ends in P. If the gear cannot be read it starts when the car moves and ends after a long stop.
 - A trip summary on screen when you select P (a window if allowed, always a notification), and a notification that offers to merge two trips that belong together.
@@ -68,6 +70,8 @@ A trip recorder for BYD head units (DiLink 3, Android 10). It records where you 
 - Distance, duration, average and top speed, electricity, fuel, battery, range, total climb/descent (smoothed GPS altitude).
 - **Trip merger:** join two records split by a stop. The app *suggests* nearby trips and never merges by itself. Splitting back is always possible. Break time does not distort the driving average.
 - **Timeline:** drag a slider to move the car along the route and see numbers "up to now", "from now on" and "total". Two-handle range selection and 1×/10×/60× playback.
+- Electricity split into used, gained (braking) and net.
+- Charge and fuel taken in during breaks, with their cost when prices are set. All charges are listed under **Charging**.
 - Turkish/English UI, no account or cloud.
 
 ### Install

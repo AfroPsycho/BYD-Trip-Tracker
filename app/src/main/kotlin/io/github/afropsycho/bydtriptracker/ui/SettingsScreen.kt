@@ -106,6 +106,16 @@ fun SettingsScreen(onLanguageChanged: () -> Unit) {
                     prefs.fuelPrice = it.toFloat()
                 }
             }
+            Text(stringResource(R.string.set_tank_hint), fontSize = 13.sp, color = AppColors.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Through the text, so that 18.3f is not shown as 18.299999.
+                NumberField(stringResource(R.string.set_battery_kwh), prefs.batteryKwh.toString().toDouble(), Modifier.weight(1f)) {
+                    if (it > 0) prefs.batteryKwh = it.toFloat()
+                }
+                NumberField(stringResource(R.string.set_fuel_tank), prefs.fuelTankL.toString().toDouble(), Modifier.weight(1f)) {
+                    if (it > 0) prefs.fuelTankL = it.toFloat()
+                }
+            }
         }
 
         Panel(Modifier.fillMaxWidth()) {

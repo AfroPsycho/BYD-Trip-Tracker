@@ -68,6 +68,14 @@ abstract class TripDao {
         }
     }
 
+    /** Takes some segments out of a journey into one of their own. Returns its id. */
+    @Transaction
+    open suspend fun splitOff(segmentIds: List<Long>, nowMs: Long): Long {
+        val nj = insertJourney(JourneyEntity(createdMs = nowMs))
+        for (id in segmentIds) moveSegment(id, nj)
+        return nj
+    }
+
     /** Gives every segment but the first its own journey again. */
     @Transaction
     open suspend fun unmerge(journeyId: Long, nowMs: Long) {

@@ -7,10 +7,12 @@ import android.content.Context
 import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.core.JourneyBrief
 import io.github.afropsycho.bydtriptracker.core.Merge
+import io.github.afropsycho.bydtriptracker.core.Refill
 import io.github.afropsycho.bydtriptracker.core.Stats
 import io.github.afropsycho.bydtriptracker.core.Timeline
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 /** A journey as shown in the list: its segments in time order and their sums. */
 data class JourneyItem(
@@ -34,6 +36,9 @@ data class JourneyItem(
         )
 }
 
+/** A stop during which the battery was charged or the tank filled. */
+data class RefillStop(val startMs: Long, val endMs: Long, val refill: Refill)
+
 class Repository(context: Context) {
     private val dao = AppDatabase.get(context).tripDao()
 
@@ -44,6 +49,16 @@ class Repository(context: Context) {
             js.mapNotNull { j -> byJourney[j.id]?.let { JourneyItem(j.id, it.sortedBy { s -> s.startMs }) } }
                 .sortedByDescending { it.startMs }
         }
+
+    /** Charging and filling up between any two drives, merged or not. Newest first. */
+    val refills: Flow<List<RefillStop>> = dao.observeSegments().map { segs ->
+        segs.sortedBy { it.startMs }.zipWithNext { a, b ->
+            RefillStop(a.endMs, b.startMs, Refill(a.batteryToPct, b.batteryFromPct, a.fuelToPct, b.fuelFromPct))
+        }.filter { !it.refill.isEmpty && it.endMs >= it.startMs }.reversed()
+    }
+
+    /** The last finished drive, to compare with what the car says now. */
+    val lastDrive: Flow<SegmentEntity?> = dao.observeSegments().map { segs -> segs.filter { !it.open }.maxByOrNull { it.endMs } }
 
     suspend fun journey(id: Long): JourneyItem? =
         dao.segmentsOf(id).takeIf { it.isNotEmpty() }?.let { JourneyItem(id, it) }
@@ -66,11 +81,13 @@ class Repository(context: Context) {
         return hit?.let { h -> closed.firstOrNull { it.id == h.firstId } }
     }
 
-    /** Merges two finished journeys by id. Does nothing when one of them is gone or still recording. */
-    suspend fun mergeIds(firstId: Long, secondId: Long) {
-        val a = journey(firstId) ?: return
-        val b = journey(secondId) ?: return
-        if (!a.isOpen && !b.isOpen) merge(listOf(a, b))
+    /** Merges two finished journeys by id. False when one of them is gone or still recording. */
+    suspend fun mergeIds(firstId: Long, secondId: Long): Boolean {
+        val a = journey(firstId) ?: return false
+        val b = journey(secondId) ?: return false
+        if (a.isOpen || b.isOpen) return false
+        merge(listOf(a, b))
+        return true
     }
 
     /** The earliest journey of the selection survives; the others are folded into it. */
@@ -78,6 +95,16 @@ class Repository(context: Context) {
         if (items.size < 2) return
         val sorted = items.sortedBy { it.startMs }
         dao.mergeInto(sorted.first().id, sorted.drop(1).map { it.id })
+    }
+
+    /**
+     * Undoes one merge: [segmentIds] (the drives of the later trip) become a trip again. Earlier
+     * merges inside [journeyId] stay. Returns the id of the trip split off, or null if it is not there any more.
+     */
+    suspend fun splitOff(journeyId: Long, segmentIds: Set<Long>): Long? {
+        val now = dao.segmentsOf(journeyId).map { it.id }.toSet()
+        if (segmentIds.isEmpty() || !now.containsAll(segmentIds) || now == segmentIds) return null
+        return dao.splitOff(segmentIds.toList(), System.currentTimeMillis())
     }
 
     suspend fun unmerge(journeyId: Long) = dao.unmerge(journeyId, System.currentTimeMillis())

@@ -752,4 +752,73 @@ class CoreTest {
         )
         assertTrue(d < 1.0)
     }
+
+    // ---------- Used and gained electricity ----------
+
+    @Test
+    fun usedAndGainedAreShownApartWhenTheNetIsZero() {
+        val m = EnergyMeter()
+        var t = 0L
+        var counter = 100_000.0
+        // 30 kW out for 10 minutes (5 kWh), then 30 kW back for 10 minutes. The counter moves in 100 Wh steps.
+        for (sign in listOf(1, -1)) for (i in 1..1200) {
+            t += 500
+            counter += sign * 30_000.0 * 0.5 / 3600
+            m.update(t, Math.floor(counter / 100) * 100, sign * 30.0)
+        }
+        val s = Stats(electricWh = m.netWh, regenWh = m.gainedWh)
+        assertEquals(0.0, s.electricWh!!, 110.0)
+        assertEquals(5000.0, s.regenWh!!, 110.0)
+        assertEquals(5000.0, s.spentWh!!, 210.0)
+    }
+
+    @Test
+    fun gainedStaysUnknownWithoutPower() {
+        val m = EnergyMeter()
+        m.update(0, 1000.0, null)
+        m.update(500, 1100.0, null)
+        assertEquals(100.0, m.netWh!!, 0.001)
+        assertNull(m.gainedWh)
+        assertNull(Stats(electricWh = 100.0).spentWh)
+    }
+
+    @Test
+    fun silenceIsNotCountedAsGain() {
+        val m = EnergyMeter()
+        m.update(0, null, -36.0)
+        m.update(3_600_000, null, -36.0)
+        assertEquals(30.0, m.gainedWh!!, 0.001)
+        m.restore(500.0, 200.0)
+        m.update(3_601_000, 1000.0, 0.0)
+        assertEquals(500.0, m.netWh!!, 0.001)
+        assertEquals(200.0, m.gainedWh!!, 0.001)
+    }
+
+    // ---------- Charging and filling up ----------
+
+    private val tank = Tank(batteryKwh = 18.3, fuelL = 60.0)
+
+    @Test
+    fun breakShowsWhatWasTakenIn() {
+        val (a, b) = twoSegments(60 * 60_000L)
+        val before = a.map { it.copy(batteryPct = 23.0, fuelPct = 40.0) }
+        // The fuel gauge needs a while to climb.
+        val after = b.mapIndexed { i, f -> f.copy(batteryPct = 75.0, fuelPct = if (i < 30) 40.0 + i else 70.0) }
+        val t = Timeline(listOf(before, after))
+        val r = t.refill(t.breaks[0])
+        assertEquals(52.0, r.chargedPct!!, 0.001)
+        assertEquals(9516.0, r.chargedWh(tank)!!, 0.1)
+        assertEquals(18_000.0, r.fuelMl(tank)!!, 0.1)
+        assertEquals(9.516 * 5 + 18 * 50, Cost.of(r, tank, 5.0, 50.0)!!, 0.01)
+        assertNull(Cost.of(r, tank, 0.0, 0.0))
+    }
+
+    @Test
+    fun plainBreakTakesInNothing() {
+        val (a, b) = twoSegments(60 * 60_000L)
+        val t = Timeline(listOf(a.map { it.copy(batteryPct = 50.0, fuelPct = 40.0) }, b.map { it.copy(batteryPct = 51.0, fuelPct = 42.0) }))
+        assertTrue(t.refill(t.breaks[0]).isEmpty)
+        val none = Timeline(listOf(a.map { it.copy(batteryPct = null) }, b.map { it.copy(batteryPct = null) }))
+        assertTrue(none.refill(none.breaks[0]).isEmpty)
+    }
 }

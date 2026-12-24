@@ -58,7 +58,7 @@ class RecordingService : Service(), LocationListener {
         super.onCreate()
         startForeground(NOTIFICATION_ID, buildNotification())
         vehicle = CarProvider.create(this)
-        alerts = TripAlerts(this, Repository(this), Prefs(this))
+        alerts = TripAlerts(this, Repository(this), Prefs(this)) { work -> scope.launch { work() } }
         recorder = Recorder(AppDatabase.get(this).tripDao(), Prefs(this), vehicle) { journeyId ->
             scope.launch { alerts.tripFinished(journeyId) }
         }

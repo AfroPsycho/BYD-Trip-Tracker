@@ -3,6 +3,7 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.ui
 
+import io.github.afropsycho.bydtriptracker.core.Stats
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
@@ -30,6 +31,15 @@ object Fmt {
     fun meters(m: Double): String = f("%.0f m", m)
 
     fun kwh(wh: Double?): String = if (wh == null) DASH else f("%.2f kWh", wh / 1000.0)
+
+    /** Used, gained and net electricity in one line: "5,1 − 2,0 = 3,1 kWh". Only the net when the parts are unknown. */
+    fun energy(s: Stats): String {
+        val net = s.electricWh ?: return DASH
+        val spent = s.spentWh ?: return kwh(net)
+        return f("%.1f − %.1f = %.1f kWh", spent / 1000.0, (s.regenWh ?: 0.0) / 1000.0, net / 1000.0)
+    }
+
+    fun litresShort(ml: Double): String = f("%.0f L", ml / 1000.0)
 
     fun litres(ml: Double?): String = if (ml == null) DASH else f("%.2f L", ml / 1000.0)
 

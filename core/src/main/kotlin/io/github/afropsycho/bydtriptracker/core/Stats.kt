@@ -24,7 +24,18 @@ data class Stats(
     /** Remaining range (battery and fuel together) at the first and last sample of the stretch. */
     val rangeFromKm: Double? = null,
     val rangeToKm: Double? = null,
+    /** Fuel gauge at the start (once it has settled) and at the end of the stretch. */
+    val fuelFromPct: Double? = null,
+    val fuelToPct: Double? = null,
 ) {
+    /** Battery energy that went out, before what braking gave back. Null when the two cannot be told apart. */
+    val spentWh: Double?
+        get() {
+            val net = electricWh ?: return null
+            val gained = regenWh ?: return null
+            return maxOf(0.0, net + gained)
+        }
+
     val avgSpeedKmh: Double
         get() = if (durationMs > 0) distanceM / 1000.0 / (durationMs / 3_600_000.0) else 0.0
 
@@ -54,6 +65,8 @@ data class Stats(
         batteryToPct = o.batteryToPct ?: batteryToPct,
         rangeFromKm = rangeFromKm ?: o.rangeFromKm,
         rangeToKm = o.rangeToKm ?: rangeToKm,
+        fuelFromPct = fuelFromPct ?: o.fuelFromPct,
+        fuelToPct = o.fuelToPct ?: fuelToPct,
     )
 
     companion object {
@@ -67,8 +80,14 @@ data class Stats(
     }
 }
 
-/** Cost of a stretch of driving. Returns null when no price is set or there is no energy data. */
+/** Cost of a stretch of driving, or of what was taken in during a break. Null without a price or without data. */
 object Cost {
+    fun of(refill: Refill, tank: Tank, electricPricePerKwh: Double, fuelPricePerLitre: Double): Double? =
+        of(
+            Stats(electricWh = refill.chargedWh(tank), fuelMl = refill.fuelMl(tank)),
+            electricPricePerKwh, fuelPricePerLitre,
+        )
+
     fun of(stats: Stats, electricPricePerKwh: Double, fuelPricePerLitre: Double): Double? {
         var total = 0.0
         var any = false

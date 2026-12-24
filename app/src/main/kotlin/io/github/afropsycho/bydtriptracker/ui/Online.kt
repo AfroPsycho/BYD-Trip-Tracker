@@ -34,15 +34,18 @@ import io.github.afropsycho.bydtriptracker.R
 import org.osmdroid.tileprovider.MapTileProviderBase
 import org.osmdroid.views.MapView
 
-/** True while the head unit has a network that offers internet. */
+/** Whether the network in use, if there is one, offers internet. */
+fun isOnline(context: Context): Boolean {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+}
+
+/** [isOnline], kept up to date. */
 @Composable
 private fun rememberOnline(): Boolean {
     val context = LocalContext.current
     val cm = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
-    fun check(): Boolean =
-        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-
-    var online by remember { mutableStateOf(check()) }
+    var online by remember { mutableStateOf(isOnline(context)) }
     DisposableEffect(cm) {
         val main = Handler(Looper.getMainLooper())
         val callback = object : ConnectivityManager.NetworkCallback() {

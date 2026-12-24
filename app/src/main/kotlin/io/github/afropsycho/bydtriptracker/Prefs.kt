@@ -5,6 +5,7 @@ package io.github.afropsycho.bydtriptracker
 
 import android.content.Context
 import io.github.afropsycho.bydtriptracker.core.DetectorConfig
+import io.github.afropsycho.bydtriptracker.core.Tank
 
 /** Settings, kept in plain SharedPreferences. Nothing here leaves the device. */
 class Prefs(context: Context) {
@@ -28,6 +29,17 @@ class Prefs(context: Context) {
     var fuelPrice: Float
         get() = sp.getFloat("fuelPrice", 0f)
         set(v) = sp.edit().putFloat("fuelPrice", v).apply()
+
+    /** Usable battery size in kWh. The small Seal U DM-i pack: 52 Ah, as the car itself reports. */
+    var batteryKwh: Float
+        get() = sp.getFloat("batteryKwh", 18.3f)
+        set(v) = sp.edit().putFloat("batteryKwh", v).apply()
+
+    var fuelTankL: Float
+        get() = sp.getFloat("fuelTankL", 60f)
+        set(v) = sp.edit().putFloat("fuelTankL", v).apply()
+
+    val tank: Tank get() = Tank(batteryKwh.toDouble(), fuelTankL.toDouble())
 
     /** Two trips are suggested for merging when the second starts within this many hours. */
     var mergeGapHours: Int

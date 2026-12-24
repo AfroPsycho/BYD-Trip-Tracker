@@ -273,9 +273,10 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
                                 Text("${n + 1}.", color = AppColors.Muted)
                                 Column {
                                     Text(
-                                        Fmt.minutes(b.durationMs) + "  (" + Fmt.timeOfDay(b.startMs) + " → " + Fmt.timeOfDay(b.endMs) + ")",
+                                        stringResource(R.string.break_line, Fmt.timeOfDay(b.startMs), Fmt.timeOfDay(b.endMs), Fmt.minutes(b.durationMs)),
                                         fontSize = 15.sp,
                                     )
+                                    RefillLines(tl.refill(b), prefs)
                                     if (b.gapDistanceM > 50) {
                                         Text(
                                             stringResource(R.string.break_moved, Fmt.distance(b.gapDistanceM)),
@@ -345,7 +346,10 @@ private fun TripSummary(tl: Timeline, journey: JourneyItem?, onBack: () -> Unit)
         Stat(stringResource(R.string.label_distance), Fmt.distance(total.distanceM), Modifier.weight(1f), 20.sp)
         Stat(stringResource(R.string.label_avg_speed), Fmt.speed(total.avgSpeedKmh), Modifier.weight(1f), 20.sp)
         Stat(stringResource(R.string.label_max_speed), Fmt.speed(total.maxSpeedKmh), Modifier.weight(1f), 20.sp)
-        Stat(stringResource(R.string.label_electric), Fmt.kwh(total.electricWh), Modifier.weight(1f), 20.sp)
+        Stat(
+            stringResource(if (total.spentWh == null) R.string.label_electric_net else R.string.label_energy_split),
+            Fmt.energy(total), Modifier.weight(2.1f), 20.sp,
+        )
         Stat(stringResource(R.string.label_fuel), Fmt.litres(total.fuelMl), Modifier.weight(1f), 20.sp)
     }
 }
@@ -381,13 +385,14 @@ private fun StatsTable(tl: Timeline, cursor: Int, range: IntRange?, prefs: Prefs
         Row3(stringResource(R.string.label_avg_speed)) { Fmt.speed(it.avgSpeedKmh) },
         Row3(stringResource(R.string.label_ascent)) { Fmt.meters(it.ascentM) },
         Row3(stringResource(R.string.label_descent)) { Fmt.meters(it.descentM) },
-        Row3(stringResource(R.string.label_electric)) { Fmt.kwh(it.electricWh) },
+        Row3(stringResource(R.string.label_electric_spent)) { Fmt.kwh(it.spentWh) },
+        Row3(stringResource(R.string.label_electric_gained)) { Fmt.kwh(it.regenWh) },
+        Row3(stringResource(R.string.label_electric_net)) { Fmt.kwh(it.electricWh) },
         Row3(stringResource(R.string.label_fuel)) { Fmt.litres(it.fuelMl) },
         Row3(stringResource(R.string.label_range_from)) { Fmt.km(it.rangeFromKm) },
         Row3(stringResource(R.string.label_range_to)) { Fmt.km(it.rangeToKm) },
         Row3(stringResource(R.string.label_battery_from)) { Fmt.percent(it.batteryFromPct) },
         Row3(stringResource(R.string.label_battery_to)) { Fmt.percent(it.batteryToPct) },
-        Row3(stringResource(R.string.label_regen)) { Fmt.kwh(it.regenWh) },
         Row3(stringResource(R.string.label_kwh100)) { Fmt.kwhPer100(it.electricKwhPer100Km) },
         Row3(stringResource(R.string.label_l100)) { Fmt.litresPer100(it.fuelLPer100Km) },
         Row3(stringResource(R.string.label_max_power)) { Fmt.kw(it.maxPowerKw) },

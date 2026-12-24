@@ -45,6 +45,8 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
     val regenWh: DoubleArray
     val powerKw: DoubleArray
 
+    val fuelPct: DoubleArray
+
     /** Remaining range in km, battery and fuel together. */
     val rangeKm: DoubleArray
     val segmentOf: IntArray
@@ -72,6 +74,7 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
         regenWh = DoubleArray(n)
         powerKw = DoubleArray(n)
         rangeKm = DoubleArray(n)
+        fuelPct = DoubleArray(n)
         segmentOf = IntArray(n)
         cumMovingMs = LongArray(n)
         cumAscent = DoubleArray(n)
@@ -131,6 +134,7 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
                 fuelMl[idx] = f.fuelMl?.let { fuelBase + it } ?: Double.NaN
                 regenWh[idx] = f.regenWh?.let { regenBase + it } ?: Double.NaN
                 powerKw[idx] = f.powerKw ?: Double.NaN
+                fuelPct[idx] = f.fuelPct ?: Double.NaN
                 val ev = f.evRangeKm
                 val fuel = f.fuelRangeKm
                 rangeKm[idx] = if (ev == null && fuel == null) Double.NaN else (ev ?: 0.0) + (fuel ?: 0.0)
@@ -182,6 +186,34 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
             batteryToPct = lastValid(batteryPct, a, b),
             rangeFromKm = firstValid(rangeKm, a, b),
             rangeToKm = lastValid(rangeKm, a, b),
+            fuelFromPct = settledFuel(a, b),
+            fuelToPct = lastValid(fuelPct, a, b),
+        )
+    }
+
+    /** The fuel gauge climbs slowly after filling up, so the highest value of the first minutes counts. */
+    private fun settledFuel(a: Int, b: Int): Double? {
+        var best: Double? = null
+        var k = a
+        while (k <= b && tMs[k] - tMs[a] <= GAUGE_SETTLE_MS) {
+            val v = fuelPct[k]
+            val seen = best
+            if (!v.isNaN() && (seen == null || v > seen)) best = v
+            k++
+        }
+        return best ?: firstValid(fuelPct, a, b)
+    }
+
+    /** What the car took in during [b]. */
+    fun refill(b: Break): Refill {
+        val i = b.afterIndex
+        val start = breaks.lastOrNull { it.afterIndex < i }?.let { it.afterIndex + 1 } ?: 0
+        val end = breaks.firstOrNull { it.afterIndex > i }?.afterIndex ?: (size - 1)
+        return Refill(
+            batteryFromPct = lastValid(batteryPct, start, i),
+            batteryToPct = firstValid(batteryPct, i + 1, end),
+            fuelFromPct = lastValid(fuelPct, start, i),
+            fuelToPct = settledFuel(i + 1, end),
         )
     }
 
@@ -236,6 +268,7 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
     companion object {
         const val DEFAULT_GAP_MS = 120_000L
         const val MOVING_KMH = 1.0
+        private const val GAUGE_SETTLE_MS = 180_000L
 
         private fun firstValid(arr: DoubleArray, a: Int, b: Int): Double? {
             for (k in a..b) if (!arr[k].isNaN()) return arr[k]

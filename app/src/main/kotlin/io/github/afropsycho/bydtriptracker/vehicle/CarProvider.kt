@@ -95,6 +95,7 @@ class CarProvider private constructor(context: Context) : VehicleProvider {
         electricWhCounter = VehicleDecode.energyWh(statistic.get("getTotalElecConValue")),
         fuelMlCounter = VehicleDecode.fuelMl(statistic.get("getTotalFuelConValue")),
         evRangeKm = VehicleDecode.rangeKm(statistic.get("getElecDrivingRangeValue")),
+        fuelPct = VehicleDecode.percent(statistic.get("getFuelPercentageValue")),
         fuelRangeKm = VehicleDecode.rangeKm(statistic.get("getFuelDrivingRangeValue")),
     )
 

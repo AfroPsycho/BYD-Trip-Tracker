@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.afropsycho.bydtriptracker.R
+import io.github.afropsycho.bydtriptracker.core.Stats
 import io.github.afropsycho.bydtriptracker.recorder.RecStatus
 import io.github.afropsycho.bydtriptracker.recorder.RecorderState
 import io.github.afropsycho.bydtriptracker.recorder.RecordingService
@@ -116,7 +117,14 @@ fun LiveScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
                         Stat(stringResource(R.string.label_range), Fmt.km(live.rangeKm), Modifier.weight(1f))
                     }
                     Row(Modifier.fillMaxWidth()) {
-                        Stat(stringResource(R.string.label_electric), Fmt.kwh(live.electricWh), Modifier.weight(1f))
+                        Stat(
+                            stringResource(R.string.label_electric_spent),
+                            Fmt.kwh(Stats(electricWh = live.electricWh, regenWh = live.gainedWh).spentWh), Modifier.weight(1f),
+                        )
+                        Stat(stringResource(R.string.label_electric_gained), Fmt.kwh(live.gainedWh), Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth()) {
+                        Stat(stringResource(R.string.label_electric_net), Fmt.kwh(live.electricWh), Modifier.weight(1f))
                         Stat(stringResource(R.string.label_fuel), Fmt.litres(live.fuelMl), Modifier.weight(1f))
                     }
                 }

@@ -56,6 +56,8 @@ data class SegmentEntity(
     val batteryToPct: Double?,
     val rangeFromKm: Double?,
     val rangeToKm: Double?,
+    val fuelFromPct: Double?,
+    val fuelToPct: Double?,
     /** "gps" or the name of the vehicle data source. */
     val source: String,
 ) {
@@ -74,6 +76,8 @@ data class SegmentEntity(
         batteryToPct = batteryToPct,
         rangeFromKm = rangeFromKm,
         rangeToKm = rangeToKm,
+        fuelFromPct = fuelFromPct,
+        fuelToPct = fuelToPct,
     )
 }
 
@@ -107,11 +111,13 @@ data class SampleEntity(
     val powerKw: Double?,
     val evRangeKm: Double?,
     val fuelRangeKm: Double?,
+    val fuelPct: Double?,
 ) {
     fun toFix() = Fix(
         tMs = tMs, lat = lat, lon = lon, altM = altM, speedKmh = speedKmh, headingDeg = headingDeg,
         accuracyM = accuracyM, distM = distM, batteryPct = batteryPct, electricWh = electricWh,
         fuelMl = fuelMl, regenWh = regenWh, powerKw = powerKw, evRangeKm = evRangeKm, fuelRangeKm = fuelRangeKm,
+        fuelPct = fuelPct,
     )
 
     companion object {
@@ -120,6 +126,7 @@ data class SampleEntity(
             speedKmh = f.speedKmh, headingDeg = f.headingDeg, accuracyM = f.accuracyM, distM = f.distM,
             batteryPct = f.batteryPct, electricWh = f.electricWh, fuelMl = f.fuelMl,
             regenWh = f.regenWh, powerKw = f.powerKw, evRangeKm = f.evRangeKm, fuelRangeKm = f.fuelRangeKm,
+            fuelPct = f.fuelPct,
         )
     }
 }

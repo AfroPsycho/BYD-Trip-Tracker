@@ -41,6 +41,7 @@ import io.github.afropsycho.bydtriptracker.data.Repository
 private const val LIVE = "live"
 private const val TRIPS = "trips"
 private const val STATS = "stats"
+private const val CHARGES = "charges"
 private const val DIAG = "diag"
 private const val SETTINGS = "settings"
 private const val ABOUT = "about"
@@ -69,6 +70,7 @@ fun AppRoot(
         LIVE to R.string.nav_live,
         TRIPS to R.string.nav_trips,
         STATS to R.string.nav_stats,
+        CHARGES to R.string.nav_charges,
         DIAG to R.string.nav_diag,
         SETTINGS to R.string.nav_settings,
         ABOUT to R.string.nav_about,
@@ -93,6 +95,7 @@ fun AppRoot(
                 route == TRIPS -> TripsScreen(repo) { route = DETAIL + it }
                 detailId != null -> DetailScreen(repo, detailId) { route = TRIPS }
                 route == STATS -> StatsScreen(repo) { route = DETAIL + it }
+                route == CHARGES -> ChargesScreen(repo)
                 route == DIAG -> DiagnosticsScreen()
                 route == SETTINGS -> SettingsScreen(onLanguageChanged)
                 route == ABOUT -> AboutScreen()

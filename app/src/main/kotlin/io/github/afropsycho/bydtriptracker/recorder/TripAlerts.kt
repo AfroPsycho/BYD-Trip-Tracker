@@ -25,11 +25,22 @@ import io.github.afropsycho.bydtriptracker.ui.Fmt
  * of the drive (when the person allowed drawing over other apps), a notification with the same
  * numbers, and a notification that offers to merge the drive with the one before it.
  */
-class TripAlerts(private val context: Context, private val repo: Repository, private val prefs: Prefs) {
+class TripAlerts(
+    private val context: Context,
+    private val repo: Repository,
+    private val prefs: Prefs,
+    /** Runs work on the recorder's thread. */
+    private val run: (suspend () -> Unit) -> Unit,
+) {
 
     private val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val main = Handler(Looper.getMainLooper())
     private val window = TripEndWindow(context)
+
+    /** The drive the window is about and the one it can be merged with. Used on the recorder's thread only. */
+    private class Offer(val earlierId: Long, var laterId: Long, val laterSegments: Set<Long>)
+
+    private var offer: Offer? = null
 
     init {
         nm.createNotificationChannel(
@@ -41,13 +52,15 @@ class TripAlerts(private val context: Context, private val repo: Repository, pri
         val trip = repo.journey(journeyId) ?: return
         val earlier = repo.mergeCandidateFor(journeyId, prefs)
         if (Settings.canDrawOverlays(context)) {
+            offer = earlier?.let { Offer(it.id, journeyId, trip.segments.map { seg -> seg.id }.toSet()) }
+            val content = content(trip)
             main.post {
                 window.show(
-                    title = context.getString(R.string.trip_end_title),
-                    subtitle = times(trip),
-                    values = values(trip.stats),
-                    onOpen = { context.startActivity(openIntent(journeyId)) },
-                    onMerge = earlier?.let { e -> { RecordingService.start(context, mergeIntent(e.id, journeyId, true)) } },
+                    content,
+                    canMerge = earlier != null,
+                    onOpen = { id -> context.startActivity(openIntent(id)) },
+                    onMerge = { run { offer?.let { answerMerge(it.earlierId, it.laterId, true) } } },
+                    onSplit = { run { split() } },
                 )
             }
         }
@@ -99,13 +112,36 @@ class TripAlerts(private val context: Context, private val repo: Repository, pri
         nm.cancel(ID_MERGE)
         if (firstId < 0 || secondId < 0) return
         if (merge) {
-            repo.mergeIds(firstId, secondId)
+            val done = repo.mergeIds(firstId, secondId)
             // The later trip is now part of the first one, so its own summary leads nowhere.
-            nm.cancel(ID_SUMMARY)
+            if (done) nm.cancel(ID_SUMMARY)
+            if (offer?.laterId == secondId) showInWindow(if (done) firstId else secondId, merged = done)
         } else {
             prefs.dismissMerge(firstId, secondId)
         }
     }
+
+    /** "Split" in the window: takes back the merge that was just made. */
+    private suspend fun split() {
+        val o = offer ?: return
+        val id = repo.splitOff(o.earlierId, o.laterSegments)
+        if (id != null) o.laterId = id
+        showInWindow(id ?: o.earlierId, merged = id == null)
+    }
+
+    /** Shows the numbers and the route of [journeyId], the merged trip or the drive alone. */
+    private suspend fun showInWindow(journeyId: Long, merged: Boolean) {
+        val trip = repo.journey(journeyId)
+        val content = trip?.let { content(it) }
+        main.post { if (content != null) window.update(content, merged) else window.hide() }
+    }
+
+    private suspend fun content(trip: JourneyItem) = TripEndWindow.Content(
+        journeyId = trip.id,
+        title = context.getString(if (trip.isMerged) R.string.trip_end_merged_title else R.string.trip_end_title) + "  " + times(trip),
+        values = values(trip.stats),
+        route = repo.loadTimeline(trip.id).also { it.path },
+    )
 
     fun close() {
         main.post { window.hide() }
@@ -118,7 +154,7 @@ class TripAlerts(private val context: Context, private val repo: Repository, pri
         context.getString(R.string.label_distance) to Fmt.distance(s.distanceM),
         context.getString(R.string.label_avg_speed) to Fmt.speed(s.avgSpeedKmh),
         context.getString(R.string.label_max_speed) to Fmt.speed(s.maxSpeedKmh),
-        context.getString(R.string.label_electric) to Fmt.kwh(s.electricWh),
+        context.getString(if (s.spentWh == null) R.string.label_electric_net else R.string.label_energy_split) to Fmt.energy(s),
         context.getString(R.string.label_fuel) to Fmt.litres(s.fuelMl),
     )
 

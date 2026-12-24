@@ -29,9 +29,7 @@
     <string name="label_gps_accuracy">GPS accuracy</string>
     <string name="label_ascent">Total climb</string>
     <string name="label_descent">Total descent</string>
-    <string name="label_electric">Electricity</string>
     <string name="label_fuel">Fuel</string>
-    <string name="label_regen">Regenerated</string>
     <string name="label_kwh100">kWh / 100 km</string>
     <string name="label_l100">L / 100 km</string>
     <string name="label_max_power">Max power</string>
@@ -132,8 +130,8 @@
     <string name="lang_auto">Automatic</string>
     <string name="set_autostart">Start recording when the head unit starts</string>
     <string name="set_autostart_hint">Needs the background switch described on the first screen.</string>
-    <string name="set_prices">Prices</string>
-    <string name="set_prices_hint">Used to show the cost of a trip once electricity or fuel data exists. Leave empty to hide costs.</string>
+    <string name="set_prices">Prices and capacity</string>
+    <string name="set_prices_hint">Shows the cost of drives, and of the charge and fuel taken in during breaks. Leave empty to hide costs.</string>
     <string name="set_price_kwh">TL per kWh</string>
     <string name="set_price_litre">TL per litre</string>
     <string name="set_recording">Recording and merging</string>
@@ -178,7 +176,26 @@
     <string name="btn_merge_previous">Merge with previous</string>
     <string name="set_trip_end">End-of-drive window</string>
     <string name="set_trip_end_hint">When you put the car in P, the trip summary can appear as a window over the app on screen. This needs the \"display over other apps\" permission. Without it the summary comes only as a notification.</string>
-    <string name="set_trip_end_on">On: the trip summary shows for 30 seconds when you put the car in P.</string>
+    <string name="set_trip_end_on">On: the trip summary shows when you put the car in P and closes after 30 seconds without a touch.</string>
     <string name="set_trip_end_allow">Allow</string>
     <string name="set_trip_end_no_page">This head unit does not open the permission page. The summary still comes as a notification.</string>
+
+    <!-- 0.3 -->
+    <string name="label_electric_spent">Electricity used</string>
+    <string name="label_electric_gained">Electricity gained</string>
+    <string name="label_electric_net">Net electricity</string>
+    <string name="label_energy_split">Electricity: used − gained = net</string>
+    <string name="btn_split">Split</string>
+    <string name="trip_end_merged_title">Merged trip</string>
+    <string name="nav_charges">Charging</string>
+    <string name="break_line">Break %1$s – %2$s  ·  %3$s</string>
+    <string name="refill_charge">Charged: %1$s  (%2$s → %3$s)</string>
+    <string name="refill_fuel">Fuel taken: about %1$s</string>
+    <string name="refill_cost">Cost: %1$s</string>
+    <string name="charges_hint">A charge is found by comparing the battery at the end of one drive with the start of the next, so charging while the head unit sleeps is seen too. The value is the energy that reached the battery; the charger\'s meter shows a little more.</string>
+    <string name="charges_now">Since the last drive (%1$s)</string>
+    <string name="charges_empty">No finished charge or refuelling yet. It joins the list when the next drive starts.</string>
+    <string name="set_tank_hint">Used to turn percentages into kWh and litres.</string>
+    <string name="set_battery_kwh">Battery (kWh)</string>
+    <string name="set_fuel_tank">Fuel tank (litres)</string>
 </resources>

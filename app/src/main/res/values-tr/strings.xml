@@ -28,9 +28,7 @@
     <string name="label_gps_accuracy">GPS doğruluğu</string>
     <string name="label_ascent">Toplam tırmanış</string>
     <string name="label_descent">Toplam iniş</string>
-    <string name="label_electric">Elektrik</string>
     <string name="label_fuel">Benzin</string>
-    <string name="label_regen">Geri kazanım</string>
     <string name="label_kwh100">kWh / 100 km</string>
     <string name="label_l100">L / 100 km</string>
     <string name="label_max_power">Maks. güç</string>
@@ -131,8 +129,8 @@
     <string name="lang_auto">Otomatik</string>
     <string name="set_autostart">Multimedya açılınca kaydı başlat</string>
     <string name="set_autostart_hint">İlk ekrandaki arka plan anahtarının kapalı olması gerekir.</string>
-    <string name="set_prices">Fiyatlar</string>
-    <string name="set_prices_hint">Elektrik veya yakıt verisi olduğunda yolculuk maliyetini göstermek için kullanılır. Boş bırakırsanız maliyet gösterilmez.</string>
+    <string name="set_prices">Fiyatlar ve kapasite</string>
+    <string name="set_prices_hint">Sürüşlerin ve molalarda alınan şarjın, benzinin maliyetini gösterir. Boş bırakırsanız maliyet gösterilmez.</string>
     <string name="set_price_kwh">TL / kWh</string>
     <string name="set_price_litre">TL / litre</string>
     <string name="set_recording">Kayıt ve birleştirme</string>
@@ -177,7 +175,26 @@
     <string name="btn_merge_previous">Öncekiyle birleştir</string>
     <string name="set_trip_end">Sürüş sonu penceresi</string>
     <string name="set_trip_end_hint">P\'ye aldığınızda yolculuk özeti, açık olan uygulamanın üstünde pencere olarak görünebilir. Bunun için \"diğer uygulamaların üzerinde göster\" izni gerekir. İzin yoksa özet yalnızca bildirim olarak gelir.</string>
-    <string name="set_trip_end_on">Açık: P\'ye aldığınızda yolculuk özeti ekranda 30 saniye görünür.</string>
+    <string name="set_trip_end_on">Açık: P\'ye aldığınızda yolculuk özeti ekranda görünür, 30 saniye dokunulmazsa kapanır.</string>
     <string name="set_trip_end_allow">İzin ver</string>
     <string name="set_trip_end_no_page">Bu multimedya izin sayfasını açmıyor. Özet bildirim olarak gelmeye devam eder.</string>
+
+    <!-- 0.3 -->
+    <string name="label_electric_spent">Harcanan elektrik</string>
+    <string name="label_electric_gained">Kazanılan elektrik</string>
+    <string name="label_electric_net">Net elektrik</string>
+    <string name="label_energy_split">Elektrik: harcanan − kazanılan = net</string>
+    <string name="btn_split">Ayır</string>
+    <string name="trip_end_merged_title">Birleştirilmiş yolculuk</string>
+    <string name="nav_charges">Şarjlar</string>
+    <string name="break_line">Mola %1$s – %2$s  ·  %3$s</string>
+    <string name="refill_charge">Alınan şarj: %1$s  (%2$s → %3$s)</string>
+    <string name="refill_fuel">Alınan benzin: yaklaşık %1$s</string>
+    <string name="refill_cost">Tutar: %1$s</string>
+    <string name="charges_hint">Şarj, bir önceki sürüşün bitişindeki batarya ile sonraki sürüşün başındaki batarya karşılaştırılarak bulunur. Bu yüzden multimedya uyurken yapılan şarj da görünür. Değer bataryaya giren enerjidir; şarj cihazının sayacı biraz fazlasını gösterir.</string>
+    <string name="charges_now">Son sürüşten (%1$s) beri</string>
+    <string name="charges_empty">Henüz tamamlanan şarj veya yakıt alımı yok. Kayıt, sonraki sürüş başlayınca listeye eklenir.</string>
+    <string name="set_tank_hint">Yüzdeleri kWh ve litreye çevirmek için kullanılır.</string>
+    <string name="set_battery_kwh">Batarya (kWh)</string>
+    <string name="set_fuel_tank">Yakıt deposu (litre)</string>
 </resources>

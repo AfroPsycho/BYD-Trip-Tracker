@@ -71,6 +71,52 @@ class CounterTracker(private val maxStep: Double, private val maxDrop: Double) {
     }
 }
 
+/**
+ * Splits the battery energy of a trip into used and gained.
+ *
+ * The car only gives a net counter: what braking gives back is already taken off. The gained part
+ * is added up from the moments the power is negative; the used part is then net plus gained. When the
+ * net counter itself goes down by more than that, its drop is the better number.
+ */
+class EnergyMeter {
+    private val net = CounterTracker(maxStep = 20_000.0, maxDrop = 1_000.0)
+    private var fromPower = 0.0
+    private var fromDrops = 0.0
+    private var lastMs = -1L
+    private var started = false
+
+    val netWh: Double? get() = net.total
+    val gainedWh: Double? get() = if (started) maxOf(fromPower, fromDrops) else null
+
+    fun restore(netWh: Double?, gainedWh: Double?) {
+        net.restore(netWh)
+        fromPower = gainedWh ?: 0.0
+        fromDrops = gainedWh ?: 0.0
+        started = gainedWh != null
+        lastMs = -1
+    }
+
+    /** [atMs] must come from a clock that never jumps. */
+    fun update(atMs: Long, counterWh: Double?, powerKw: Double?) {
+        val before = net.total
+        val after = net.update(counterWh)
+        if (before != null && after != null && after < before) fromDrops += before - after
+        if (powerKw != null) {
+            val dt = if (lastMs < 0) 0 else (atMs - lastMs).coerceIn(0, MAX_STEP_MS)
+            if (powerKw < 0) fromPower += -powerKw * dt / 3600.0
+            lastMs = atMs
+            started = true
+        } else {
+            lastMs = -1
+        }
+    }
+
+    private companion object {
+        /** Longer silences are not filled in with the last power. */
+        const val MAX_STEP_MS = 3_000L
+    }
+}
+
 /** Keeps numbers that identify the car out of the diagnostics report. */
 object Redact {
     private val VIN_NAME = Regex("VIN|Vin(?![a-z])")

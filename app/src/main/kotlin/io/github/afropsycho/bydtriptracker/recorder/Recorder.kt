@@ -7,6 +7,7 @@ import android.os.SystemClock
 import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.core.CounterTracker
 import io.github.afropsycho.bydtriptracker.core.DistanceAccumulator
+import io.github.afropsycho.bydtriptracker.core.EnergyMeter
 import io.github.afropsycho.bydtriptracker.core.Fix
 import io.github.afropsycho.bydtriptracker.core.Geo
 import io.github.afropsycho.bydtriptracker.core.SamplingPolicy
@@ -72,7 +73,7 @@ class Recorder(
     private var lastMovingCheckMs = -1L
 
     // The car's lifetime counters turned into "since this trip started".
-    private val electric = CounterTracker(maxStep = 20_000.0, maxDrop = 1_000.0)
+    private val electric = EnergyMeter()
     private val fuel = CounterTracker(maxStep = 5_000.0, maxDrop = 0.0)
 
     val isRecording: Boolean get() = detector.state == TripDetector.State.RECORDING
@@ -104,7 +105,10 @@ class Recorder(
             lastSignalUptime = SystemClock.elapsedRealtime()
             lastFlushMs = nowMs
             maxSpeed = fixes.maxOf { it.speedKmh }
-            electric.restore(fixes.lastOrNull { it.electricWh != null }?.electricWh)
+            electric.restore(
+                fixes.lastOrNull { it.electricWh != null }?.electricWh,
+                fixes.lastOrNull { it.regenWh != null }?.regenWh,
+            )
             fuel.restore(fixes.lastOrNull { it.fuelMl != null }?.fuelMl)
             publishTrail()
             publish(RecStatus.RECORDING)
@@ -231,7 +235,7 @@ class Recorder(
     private fun status() = if (isRecording) RecStatus.RECORDING else RecStatus.WAITING
 
     private fun count(car: VehicleReading?) {
-        electric.update(car?.electricWhCounter)
+        electric.update(SystemClock.elapsedRealtime(), car?.electricWhCounter, car?.powerKw)
         fuel.update(car?.fuelMlCounter)
     }
 
@@ -244,7 +248,7 @@ class Recorder(
         maxSpeed = 0.0
         movingMs = 0
         lastMovingCheckMs = -1
-        electric.restore(null)
+        electric.restore(null, null)
         fuel.restore(null)
         count(car)
 
@@ -298,7 +302,8 @@ class Recorder(
         distanceM = 0.0, durationMs = 0, movingMs = 0, maxSpeedKmh = 0.0, ascentM = 0.0, descentM = 0.0,
         startLat = at.lat, startLon = at.lon, endLat = at.lat, endLon = at.lon,
         electricWh = null, fuelMl = null, regenWh = null, maxPowerKw = null,
-        batteryFromPct = null, batteryToPct = null, rangeFromKm = null, rangeToKm = null, source = vehicle.name,
+        batteryFromPct = null, batteryToPct = null, rangeFromKm = null, rangeToKm = null,
+        fuelFromPct = null, fuelToPct = null, source = vehicle.name,
     )
 
     private fun append(g: GpsFix, car: VehicleReading?, force: Boolean = false) {
@@ -313,7 +318,8 @@ class Recorder(
         val fix = Fix(
             tMs = g.tMs, lat = g.lat, lon = g.lon, altM = g.altM, speedKmh = g.speedKmh,
             headingDeg = g.headingDeg, accuracyM = g.accuracyM, distM = dist,
-            batteryPct = car?.batteryPct, electricWh = electric.total, fuelMl = fuel.total,
+            batteryPct = car?.batteryPct, electricWh = electric.netWh, fuelMl = fuel.total,
+            regenWh = electric.gainedWh, fuelPct = car?.fuelPct,
             powerKw = car?.powerKw, evRangeKm = car?.evRangeKm, fuelRangeKm = car?.fuelRangeKm,
         )
         current.add(fix)
@@ -332,6 +338,7 @@ class Recorder(
             electricWh = s.electricWh, fuelMl = s.fuelMl, regenWh = s.regenWh, maxPowerKw = s.maxPowerKw,
             batteryFromPct = s.batteryFromPct, batteryToPct = s.batteryToPct,
             rangeFromKm = s.rangeFromKm, rangeToKm = s.rangeToKm,
+            fuelFromPct = s.fuelFromPct, fuelToPct = s.fuelToPct,
         )
     }
 
@@ -420,8 +427,10 @@ class Recorder(
                 maxSpeedKmh = if (recording) maxSpeed else 0.0,
                 gear = car?.gear?.name,
                 batteryPct = car?.batteryPct,
+                fuelPct = car?.fuelPct,
                 rangeKm = if (ev == null && fuelRange == null) null else (ev ?: 0.0) + (fuelRange ?: 0.0),
-                electricWh = if (recording) electric.total else null,
+                electricWh = if (recording) electric.netWh else null,
+                gainedWh = if (recording) electric.gainedWh else null,
                 fuelMl = if (recording) fuel.total else null,
                 source = vehicle.name,
                 vehicleData = car != null,

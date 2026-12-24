@@ -38,8 +38,11 @@ data class LiveState(
     /** Letter of the current gear, or null when the car does not tell. */
     val gear: String? = null,
     val batteryPct: Double? = null,
+    val fuelPct: Double? = null,
     val rangeKm: Double? = null,
+    /** Net: used minus gained. */
     val electricWh: Double? = null,
+    val gainedWh: Double? = null,
     val fuelMl: Double? = null,
     val source: String = "gps",
     val vehicleData: Boolean = false,
