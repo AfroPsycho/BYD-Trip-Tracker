@@ -7,7 +7,7 @@ import android.content.Context
 import io.github.afropsycho.bydtriptracker.core.DetectorConfig
 import io.github.afropsycho.bydtriptracker.core.Tank
 
-/** Settings, kept in plain SharedPreferences. Nothing here leaves the device. */
+/** Settings, kept in plain SharedPreferences. Nothing here leaves the device, except the TomTom key, which goes to TomTom. */
 class Prefs(context: Context) {
     private val sp = (context.applicationContext ?: context).getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -65,6 +65,20 @@ class Prefs(context: Context) {
     var tileAttribution: String
         get() = sp.getString("tileAttribution", "") ?: ""
         set(v) = sp.edit().putString("tileAttribution", v.trim()).apply()
+
+    /** The person's own TomTom key. Empty: the open services find places and routes. */
+    var tomTomKey: String
+        get() = sp.getString("tomTomKey", "") ?: ""
+        set(v) = sp.edit().putString("tomTomKey", v.filterNot { it.isWhitespace() }).apply()
+
+    /** Draw the navigation map with TomTom's own tiles instead of OpenFreeMap. */
+    var tomTomMap: Boolean
+        get() = sp.getBoolean("tomTomMap", false)
+        set(v) = sp.edit().putBoolean("tomTomMap", v).apply()
+
+    var navMuted: Boolean
+        get() = sp.getBoolean("navMuted", false)
+        set(v) = sp.edit().putBoolean("navMuted", v).apply()
 
     var setupSeen: Boolean
         get() = sp.getBoolean("setupSeen", false)

@@ -39,6 +39,7 @@ import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.data.Repository
 
 private const val LIVE = "live"
+private const val NAV = "nav"
 private const val TRIPS = "trips"
 private const val STATS = "stats"
 private const val CHARGES = "charges"
@@ -68,6 +69,7 @@ fun AppRoot(
 
     val items = listOf(
         LIVE to R.string.nav_live,
+        NAV to R.string.nav_map,
         TRIPS to R.string.nav_trips,
         STATS to R.string.nav_stats,
         CHARGES to R.string.nav_charges,
@@ -92,6 +94,7 @@ fun AppRoot(
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val detailId = if (route.startsWith(DETAIL)) route.removePrefix(DETAIL).toLongOrNull() else null
             when {
+                route == NAV -> NavScreen()
                 route == TRIPS -> TripsScreen(repo) { route = DETAIL + it }
                 detailId != null -> DetailScreen(repo, detailId) { route = TRIPS }
                 route == STATS -> StatsScreen(repo) { route = DETAIL + it }
@@ -110,7 +113,7 @@ private fun RailItem(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(60.dp)
+            .height(54.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else AppColors.Panel)
             .clickable(onClick = onClick)

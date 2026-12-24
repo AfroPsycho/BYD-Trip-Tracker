@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 AfroPsycho
+// Vibe coded by AfroPsycho with Claude (Anthropic).
+package io.github.afropsycho.bydtriptracker.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.afropsycho.bydtriptracker.LocaleHelper
+import io.github.afropsycho.bydtriptracker.Prefs
+import io.github.afropsycho.bydtriptracker.R
+import io.github.afropsycho.bydtriptracker.core.nav.Maneuver
+import io.github.afropsycho.bydtriptracker.core.nav.Phrases
+import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
+import io.github.afropsycho.bydtriptracker.nav.MapServices
+import io.github.afropsycho.bydtriptracker.nav.NavProblem
+import io.github.afropsycho.bydtriptracker.nav.Quota
+import io.github.afropsycho.bydtriptracker.nav.UsageCounter
+import io.github.afropsycho.bydtriptracker.nav.Voice
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+/** The navigation part of the settings: the TomTom key, what it has been used for, and a voice test. */
+@Composable
+fun NavSettingsPanel() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { Prefs(context) }
+    val usage = remember { UsageCounter(context) }
+    var key by remember { mutableStateOf(prefs.tomTomKey) }
+    var tomTomMap by remember { mutableStateOf(prefs.tomTomMap) }
+    var checking by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<NavProblem?>(null) }
+    var used by remember { mutableStateOf(Quota.values().map { usage.used(it) }) }
+    val voiceStatus by Voice.status.collectAsStateWithLifecycle()
+    val voice = remember { arrayOfNulls<Voice>(1) }
+    var voiceTried by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { voice[0]?.close() } }
+
+    Panel(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.set_nav), fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.set_nav_hint), fontSize = 13.sp, color = AppColors.Muted)
+        OutlinedTextField(
+            value = key,
+            onValueChange = {
+                key = it
+                prefs.tomTomKey = it
+                checked = false
+                problem = null
+            },
+            label = { Text(stringResource(R.string.set_tomtom_key)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            BigOutlinedButton(stringResource(R.string.set_tomtom_check), {
+                if (!checking) {
+                    checking = true
+                    checked = false
+                    scope.launch {
+                        problem = MapServices(context).checkKey()
+                        checked = true
+                        checking = false
+                        used = Quota.values().map { usage.used(it) }
+                    }
+                }
+            })
+            BigOutlinedButton(stringResource(R.string.set_voice_test), {
+                val locale = LocaleHelper.resolve(prefs.language)
+                val turkish = locale.language == "tr"
+                val v = voice[0] ?: Voice(context, if (turkish) locale else Locale.US).also { voice[0] = it }
+                v.say(Phrases(turkish).sentence(RouteStep(0.0, 0.0, Maneuver.RIGHT), 300.0, null))
+                voiceTried = true
+            })
+        }
+        when {
+            checking -> Text(stringResource(R.string.nav_searching), fontSize = 14.sp, color = AppColors.Muted)
+            checked && problem == null -> Text(stringResource(R.string.set_tomtom_ok), fontSize = 14.sp, color = AppColors.Accent)
+        }
+        problem?.let { ProblemText(it, helped = false) }
+        if (voiceTried) VoiceWarning(voiceStatus)
+        Text(
+            stringResource(
+                R.string.set_nav_usage,
+                "${used[Quota.ROUTE.ordinal]} / ${Quota.ROUTE.free}",
+                "${used[Quota.SUGGEST.ordinal]} / ${Quota.SUGGEST.free}",
+                "${used[Quota.DETAILS.ordinal]} / ${Quota.DETAILS.free}",
+            ),
+            fontSize = 13.sp, color = AppColors.Muted,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.set_tomtom_map), Modifier.weight(1f), fontSize = 15.sp)
+            Switch(checked = tomTomMap, onCheckedChange = { tomTomMap = it; prefs.tomTomMap = it })
+        }
+    }
+}

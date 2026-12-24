@@ -10,6 +10,7 @@
 6. **Yolculuklarım** → kaydı açın: özet satırı, rota, zaman çizgisi, grafikler. Elektrik ve benzini aracın kendi yolculuk ekranıyla karşılaştırın.
 7. İki ayrı yolculuk yapıp birleştirmeyi deneyin; sonra **Ayır** ile geri alın.
 8. Multimedyayı kapatıp açın: uygulama kendiliğinden başlamalı (Ayarlar → otomatik başlat açıkken).
+9. **Harita**: bir yer arayın, yol tarifini başlatın. Ses gelmiyorsa Ayarlar → **Yol tarifi** → **Sesi dene**.
 
 Sorun görürseniz ekran görüntüsü ve ne yaptığınızı gönderin.
 

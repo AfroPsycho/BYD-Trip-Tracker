@@ -36,8 +36,11 @@ private val LICENSES = listOf(
     "AndroidX (Compose, Room, Lifecycle, Core) — Apache-2.0",
     "Kotlin and kotlinx.coroutines — Apache-2.0",
     "osmdroid — Apache-2.0",
+    "MapLibre Native — BSD-2-Clause",
     "ZXing core — Apache-2.0",
     "Map data © OpenStreetMap contributors — ODbL",
+    "Navigation map: OpenFreeMap © OpenMapTiles",
+    "Places and routes: Photon and Valhalla (OpenStreetMap), TomTom with your own key",
 )
 
 @Composable

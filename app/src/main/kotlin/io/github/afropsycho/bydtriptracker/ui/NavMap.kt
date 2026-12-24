@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 AfroPsycho
+// Vibe coded by AfroPsycho with Claude (Anthropic).
+package io.github.afropsycho.bydtriptracker.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.afropsycho.bydtriptracker.Prefs
+import io.github.afropsycho.bydtriptracker.R
+import io.github.afropsycho.bydtriptracker.core.nav.NavRoute
+import io.github.afropsycho.bydtriptracker.core.nav.Place
+import kotlinx.coroutines.delay
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+
+/** Where the car is drawn. */
+data class CarPose(val lat: Double, val lon: Double, val headingDeg: Double, val speedKmh: Double)
+
+private const val ROUTE = "nav-route"
+private const val TARGET = "nav-target"
+private const val CAR = "nav-car"
+
+private const val DAY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
+private const val NIGHT_STYLE = "https://tiles.openfreemap.org/styles/dark"
+
+/** Shown when the map itself cannot be loaded, so that the route and the car are still there. */
+private const val EMPTY_STYLE =
+    """{"version":8,"sources":{},"layers":[{"id":"bg","type":"background","paint":{"background-color":"#0F1418"}}]}"""
+
+private fun tomTomStyle(key: String) =
+    """{"version":8,"sources":{"t":{"type":"raster","tileSize":512,"maxzoom":22,"attribution":"© TomTom","tiles":""" +
+        """["https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=512&key=$key"]}},""" +
+        """"layers":[{"id":"t","type":"raster","source":"t"}]}"""
+
+/** The map with our own layers on it. */
+private class Layers(style: Style) {
+    private val route = GeoJsonSource(ROUTE)
+    private val target = GeoJsonSource(TARGET)
+    private val car = GeoJsonSource(CAR)
+
+    init {
+        style.addImage(CAR, arrowBitmap())
+        style.addSource(route)
+        style.addSource(target)
+        style.addSource(car)
+        style.addLayer(line("nav-route-edge", 15f, "#0B4F8A"))
+        style.addLayer(line("nav-route-line", 10f, "#2F9BFF"))
+        style.addLayer(
+            CircleLayer(TARGET, TARGET).withProperties(
+                PropertyFactory.circleRadius(11f),
+                PropertyFactory.circleColor("#DC464B"),
+                PropertyFactory.circleStrokeWidth(4f),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+            ),
+        )
+        style.addLayer(
+            SymbolLayer(CAR, CAR).withProperties(
+                PropertyFactory.iconImage(CAR),
+                PropertyFactory.iconRotate(Expression.get("bearing")),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+            ),
+        )
+    }
+
+    private fun line(id: String, width: Float, color: String) = LineLayer(id, ROUTE).withProperties(
+        PropertyFactory.lineWidth(width),
+        PropertyFactory.lineColor(color),
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+    )
+
+    fun show(r: NavRoute?) {
+        if (r == null) {
+            route.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
+        } else {
+            route.setGeoJson(LineString.fromLngLats(r.lat.indices.map { Point.fromLngLat(r.lon[it], r.lat[it]) }))
+        }
+    }
+
+    fun show(p: Place?) {
+        if (p == null) {
+            target.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
+        } else {
+            target.setGeoJson(Point.fromLngLat(p.lon, p.lat))
+        }
+    }
+
+    fun show(c: CarPose) {
+        val f = Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat))
+        f.addNumberProperty("bearing", c.headingDeg)
+        car.setGeoJson(f)
+    }
+
+    private fun arrowBitmap(): Bitmap {
+        val n = 84
+        val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val path = Path().apply {
+            moveTo(n * 0.5f, n * 0.08f)
+            lineTo(n * 0.84f, n * 0.88f)
+            lineTo(n * 0.5f, n * 0.7f)
+            lineTo(n * 0.16f, n * 0.88f)
+            close()
+        }
+        val c = Canvas(b)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(61, 220, 151) }
+        c.drawPath(path, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 5f
+        paint.color = android.graphics.Color.WHITE
+        paint.strokeJoin = Paint.Join.ROUND
+        c.drawPath(path, paint)
+        return b
+    }
+}
+
+/**
+ * The navigation map. While [following], it keeps the car in view: north up normally, and turned
+ * into the direction of travel when [guiding]. Moving the map by hand calls [onMovedByHand].
+ */
+@Composable
+fun NavMap(
+    car: CarPose?,
+    route: NavRoute?,
+    target: Place?,
+    guiding: Boolean,
+    following: Boolean,
+    onMovedByHand: () -> Unit,
+    onTap: (Double, Double) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    val prefs = remember { Prefs(context) }
+    val tomTomMap = remember { prefs.tomTomMap && prefs.tomTomKey.isNotEmpty() }
+    val view = remember {
+        MapLibre.getInstance(context.applicationContext)
+        MapView(context)
+    }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var layers by remember { mutableStateOf<Layers?>(null) }
+    var mapShown by remember { mutableStateOf(false) }
+    val online = rememberOnline()
+    val tap by rememberUpdatedState(onTap)
+    val moved by rememberUpdatedState(onMovedByHand)
+
+    NavMapLifecycle(view)
+
+    DisposableEffect(view) {
+        var open = true
+        view.getMapAsync { m ->
+            if (!open) return@getMapAsync
+            m.uiSettings.isCompassEnabled = false
+            m.cameraPosition = CameraPosition.Builder().target(LatLng(39.0, 35.0)).zoom(5.0).build()
+            m.addOnMapClickListener { p ->
+                tap(p.latitude, p.longitude)
+                true
+            }
+            m.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved()
+            }
+            map = m
+        }
+        onDispose { open = false }
+    }
+
+    // Loads the map, and keeps trying while it does not come, for example without internet at the start.
+    LaunchedEffect(map, dark, online) {
+        val m = map ?: return@LaunchedEffect
+        mapShown = false
+        fun load(builder: Style.Builder, real: Boolean) {
+            m.setStyle(builder) { style ->
+                layers = Layers(style)
+                mapShown = real
+            }
+        }
+        while (!mapShown) {
+            load(
+                when {
+                    tomTomMap -> Style.Builder().fromJson(tomTomStyle(prefs.tomTomKey))
+                    dark -> Style.Builder().fromUri(NIGHT_STYLE)
+                    else -> Style.Builder().fromUri(DAY_STYLE)
+                },
+                true,
+            )
+            delay(LOAD_WAIT_MS)
+            if (!mapShown) {
+                load(Style.Builder().fromJson(EMPTY_STYLE), false)
+                delay(LOAD_AGAIN_MS)
+            }
+        }
+    }
+
+    LaunchedEffect(layers, route) { layers?.show(route) }
+    LaunchedEffect(layers, target) { layers?.show(target) }
+
+    // Positions come once a second; in between the car glides from one to the next, and the map with it.
+    val shown = remember { arrayOfNulls<CarPose>(1) }
+    LaunchedEffect(layers, car, following, guiding) {
+        val l = layers ?: return@LaunchedEffect
+        val m = map ?: return@LaunchedEffect
+        val to = car ?: return@LaunchedEffect
+        val from = shown[0]?.takeIf { Math.abs(it.lat - to.lat) < 0.005 && Math.abs(it.lon - to.lon) < 0.005 } ?: to
+        val camera = m.cameraPosition
+        val begin = camera.target ?: LatLng(to.lat, to.lon)
+        val zoom = if (guiding) guidingZoom(to.speedKmh) else maxOf(camera.zoom, 15.0)
+        val bearing = if (guiding) to.headingDeg else 0.0
+        val tilt = if (guiding) 45.0 else 0.0
+        val glide = shown[0] != null && begin.distanceTo(LatLng(from.lat, from.lon)) < 3_000
+        val start = withFrameNanos { it }
+        while (true) {
+            val t = if (glide) (withFrameNanos { it } - start) / 1e9 else 1.0
+            val u = t.coerceIn(0.0, 1.0)
+            val pose = CarPose(
+                from.lat + (to.lat - from.lat) * u,
+                from.lon + (to.lon - from.lon) * u,
+                turned(from.headingDeg, to.headingDeg, u),
+                to.speedKmh,
+            )
+            shown[0] = pose
+            l.show(pose)
+            if (following) {
+                m.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder()
+                            .target(
+                                LatLng(
+                                    begin.latitude + (pose.lat - begin.latitude) * u,
+                                    begin.longitude + (pose.lon - begin.longitude) * u,
+                                ),
+                            )
+                            .zoom(camera.zoom + (zoom - camera.zoom) * u)
+                            .bearing(turned(camera.bearing, bearing, u))
+                            .tilt(camera.tilt + (tilt - camera.tilt) * u)
+                            // Room above the car, to see what comes.
+                            .padding(0.0, if (guiding) view.height * 0.4 else 0.0, 0.0, 0.0)
+                            .build(),
+                    ),
+                )
+            }
+            if (u >= 1.0) break
+        }
+    }
+
+    Box(modifier) {
+        AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+        Text(
+            if (tomTomMap) "© TomTom" else "OpenFreeMap © OpenMapTiles · © OpenStreetMap",
+            fontSize = 11.sp, color = AppColors.Muted,
+            modifier = Modifier.align(Alignment.BottomEnd).background(AppColors.Bg.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+        if (!mapShown && !online) {
+            Text(
+                stringResource(R.string.map_offline), fontSize = 15.sp, color = AppColors.Warn,
+                modifier = Modifier.align(Alignment.TopCenter).padding(10.dp).background(AppColors.PanelHigh).padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+private const val LOAD_WAIT_MS = 15_000L
+private const val LOAD_AGAIN_MS = 15_000L
+
+/** Closer in town, further out on the motorway. */
+private fun guidingZoom(kmh: Double): Double = when {
+    kmh < 40 -> 17.0
+    kmh < 70 -> 16.3
+    kmh < 100 -> 15.6
+    else -> 14.8
+}
+
+/** From one direction to another the short way round. */
+private fun turned(from: Double, to: Double, u: Double): Double {
+    val d = ((to - from) % 360 + 540) % 360 - 180
+    return (from + d * u + 360) % 360
+}
+
+/** MapLibre wants every step of the screen's life passed on, and the closing ones also when the map goes away earlier. */
+@Composable
+private fun NavMapLifecycle(view: MapView) {
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner, view) {
+        var started = false
+        var resumed = false
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_CREATE -> view.onCreate(null)
+                Lifecycle.Event.ON_START -> {
+                    started = true
+                    view.onStart()
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    resumed = true
+                    view.onResume()
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    resumed = false
+                    view.onPause()
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    started = false
+                    view.onStop()
+                }
+                else -> Unit
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            if (resumed) view.onPause()
+            if (started) view.onStop()
+            view.onDestroy()
+        }
+    }
+}

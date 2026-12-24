@@ -42,7 +42,7 @@ fun isOnline(context: Context): Boolean {
 
 /** [isOnline], kept up to date. */
 @Composable
-private fun rememberOnline(): Boolean {
+internal fun rememberOnline(): Boolean {
     val context = LocalContext.current
     val cm = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
     var online by remember { mutableStateOf(isOnline(context)) }

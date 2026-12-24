@@ -134,6 +134,8 @@ fun SettingsScreen(onLanguageChanged: () -> Unit) {
             }
         }
 
+        NavSettingsPanel()
+
         Panel(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.set_map), fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.set_map_hint), fontSize = 13.sp, color = AppColors.Muted)

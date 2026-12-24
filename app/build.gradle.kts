@@ -28,6 +28,9 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
 
+        // The map engine is native code; head units and phones with Android 10 are ARM.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+
         buildConfigField("String", "REPO_URL", "\"$repoUrl\"")
         buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
     }
@@ -101,6 +104,8 @@ dependencies {
     kapt("androidx.room:room-compiler:$room")
 
     implementation("org.osmdroid:osmdroid-android:6.1.18")
+    // The navigation map. The OpenGL variant, because Vulkan is not dependable on Android 10 head units.
+    implementation("org.maplibre.gl:android-sdk-opengl:11.13.5")
     implementation("com.google.zxing:core:3.5.3")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

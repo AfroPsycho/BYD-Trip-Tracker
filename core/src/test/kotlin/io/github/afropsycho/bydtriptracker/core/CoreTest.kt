@@ -3,13 +3,17 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.core
 
+import io.github.afropsycho.bydtriptracker.core.nav.Json
 import io.github.afropsycho.bydtriptracker.core.nav.Maneuver
 import io.github.afropsycho.bydtriptracker.core.nav.NavRoute
+import io.github.afropsycho.bydtriptracker.core.nav.OpenServices
+import io.github.afropsycho.bydtriptracker.core.nav.Origin
 import io.github.afropsycho.bydtriptracker.core.nav.Phrases
 import io.github.afropsycho.bydtriptracker.core.nav.Place
 import io.github.afropsycho.bydtriptracker.core.nav.Polyline
 import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
 import io.github.afropsycho.bydtriptracker.core.nav.RouteTracker
+import io.github.afropsycho.bydtriptracker.core.nav.TomTom
 import io.github.afropsycho.bydtriptracker.core.nav.VoicePlan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -930,5 +934,92 @@ class CoreTest {
         val (la, lo) = Polyline.decode("_p~iF~ps|U_ulLnnqC_mqNvxq`@", 5)
         assertEquals(listOf(38.5, 40.7, 43.252), la.toList())
         assertEquals(listOf(-120.2, -120.95, -126.453), lo.toList())
+    }
+
+    private val target = Place("Hedef", "", 41.02, 29.0)
+
+    @Test
+    fun jsonReadsWhatIsThereAndForgivesWhatIsNot() {
+        val j = Json.parse("""{"a":[1,2.5,{"b":"\u015ei\u015fli \"x\""}],"t":true,"n":null}""")
+        assertEquals("Şişli \"x\"", j["a"][2]["b"].text)
+        assertEquals(2.5, j["a"][1].number!!, 0.0)
+        assertTrue(j["t"].isTrue)
+        assertEquals("", j["n"]["x"][4].text)
+        assertEquals("a\"b", Json.parse(Json.quote("a\"b")).text)
+        try {
+            Json.parse("<html>")
+            org.junit.Assert.fail()
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    @Test
+    fun tomTomRouteIsRead() {
+        val r = TomTom.parseRoute(
+            """{"routes":[{"summary":{"lengthInMeters":2224,"travelTimeInSeconds":180},
+            "legs":[{"points":[{"latitude":41.0,"longitude":29.0},{"latitude":41.01,"longitude":29.0},{"latitude":41.02,"longitude":29.0}]}],
+            "guidance":{"instructions":[
+            {"routeOffsetInMeters":0,"travelTimeInSeconds":0,"pointIndex":0,"maneuver":"DEPART"},
+            {"routeOffsetInMeters":1112,"travelTimeInSeconds":90,"pointIndex":1,"maneuver":"ROUNDABOUT_RIGHT","roundaboutExitNumber":"2","street":"Moda Cd."},
+            {"routeOffsetInMeters":1500,"travelTimeInSeconds":120,"maneuver":"FOLLOW"},
+            {"routeOffsetInMeters":2224,"travelTimeInSeconds":180,"pointIndex":2,"maneuver":"ARRIVE"}]}}]}""",
+            target,
+        )!!
+        assertEquals(listOf(Maneuver.DEPART, Maneuver.ROUNDABOUT, Maneuver.ARRIVE), r.steps.map { it.maneuver })
+        assertEquals(2, r.steps[1].exit)
+        assertEquals("Moda Cd.", r.steps[1].road)
+        assertEquals(1112.0, r.steps[1].offsetM, 2.0)
+        assertEquals(null, TomTom.parseRoute("""{"routes":[]}""", target))
+    }
+
+    @Test
+    fun tomTomSearchIsRead() {
+        val s = TomTom.parseSuggest(
+            """{"results":[{"type":"poi","title":"Cevahir","subtitles":["Şişli","İstanbul"],"distanceInMeters":900,
+            "more":{"operation":"details","pathParameters":{"type":"pois","id":"ab_1"}}},{"type":"discoverAction","title":"x"}]}""",
+        )
+        assertEquals(1, s.size)
+        assertEquals("pois/ab_1", s[0].ref)
+        assertEquals("Şişli, İstanbul", s[0].detail)
+        val p = TomTom.parseDetails(
+            """{"position":{"coordinates":[29.1,41.1]},"accessPoints":[{"position":{"coordinates":[29.2,41.2]},"preferredRouting":true}]}""", s[0],
+        )!!
+        assertEquals(41.2, p.lat, 0.0)
+        assertEquals(29.1, TomTom.parseDetails("""{"position":{"coordinates":[29.1,41.1]}}""", s[0])!!.lon, 0.0)
+    }
+
+    @Test
+    fun openRouteIsRead() {
+        val r = OpenServices.parseRoute(
+            """{"trip":{"summary":{"time":200,"length":3},"legs":[{"shape":"_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI","maneuvers":[
+            {"type":1,"time":80,"begin_shape_index":0},
+            {"type":10,"time":120,"begin_shape_index":1,"street_names":["Bağdat Caddesi"]},
+            {"type":4,"time":0,"begin_shape_index":2}]}]}}""",
+            target,
+        )!!
+        assertEquals(38.5, r.lat[0], 1e-6)
+        assertEquals(listOf(0.0, 80.0, 200.0), r.steps.map { it.offsetS })
+        assertEquals(Maneuver.RIGHT, r.steps[1].maneuver)
+        assertEquals("Bağdat Caddesi", r.steps[1].road)
+        assertEquals(r.lengthM, r.steps[2].offsetM, 0.1)
+    }
+
+    @Test
+    fun openSearchIsReadAndRequestsUseDots() {
+        val s = OpenServices.parseSearch(
+            """{"features":[{"properties":{"name":"Şişli","city":"İstanbul","state":"İstanbul"},"geometry":{"coordinates":[28.98,41.06]}}]}""", 41.0, 29.0,
+        )
+        assertEquals("İstanbul", s[0].detail)
+        assertEquals(41.06, s[0].place!!.lat, 0.0)
+        val old = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
+            val from = Origin(41.5, 29.5, -10.0)
+            assertTrue(TomTom.route("k", from, target).url.contains("/41.500000,29.500000:41.020000,29.000000/json?key=k"))
+            assertTrue(TomTom.route("k", from, target).url.endsWith("vehicleHeading=350"))
+            assertTrue(OpenServices.route(from, target).body!!.contains("\"lat\":41.500000"))
+        } finally {
+            java.util.Locale.setDefault(old)
+        }
     }
 }

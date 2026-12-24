@@ -8,9 +8,9 @@
 
 BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritada nereden nereye gittiğinizi, süreyi, hızı ve rakımı kaydeder; yolculukları birleştirmenizi ve bir zaman çizgisiyle baştan sona izlemenizi sağlar.
 
-> **Durum: sürüm 0.3 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur (ADB gerekmez, araca komut gönderilmez); konum GPS'ten gelir. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
+> **Durum: sürüm 0.4 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur (ADB gerekmez, araca komut gönderilmez); konum GPS'ten gelir. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
 
-### Özellikler (0.3)
+### Özellikler (0.4)
 
 - D'ye alınca kayıt başlar, P'ye alınca biter. Vites okunamazsa hareketle başlar, uzun duruşta biter.
 - P'ye alınca yolculuk özeti ekranda görünür (izin verilirse pencere, her durumda bildirim). Yakın iki yolculuk için birleştirme bildirimi gelir.
@@ -21,6 +21,7 @@ BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritad
 - **Zaman çizgisi:** kaydırıcıyla arabayı rota üzerinde gezdirin, değerleri "bu ana kadar", "bu andan sonra" ve "toplam" olarak görün. İki uçlu aralık seçimi ve 1×/10×/60× oynatma vardır.
 - Elektrik ayrı ayrı: harcanan, kazanılan (frenleme) ve net.
 - Molada alınan şarj ve benzin, fiyat girilirse tutarıyla. Tüm şarjlar **Şarjlar** ekranında listelenir.
+- **Yol tarifi:** yer arama ya da haritaya dokunma, ev, iş ve son yerler, dönüş okları, Türkçe ses, rotadan çıkınca yeniden hesaplama. Anahtarsız açık servislerle (Photon, Valhalla) çalışır; ücretsiz TomTom anahtarı Ayarlar’a girilirse trafik ve yazarken öneri eklenir.
 - Türkçe/İngilizce arayüz, hesap veya bulut yok.
 
 ### Kurulum
@@ -37,7 +38,7 @@ Güncelleme: Hakkında → *Güncellemeleri denetle* bir QR kod gösterir; telef
 
 ### Gizlilik
 
-Hesap, reklam, analiz yok. Yolculuklar yalnızca cihazda kalır. Tek ağ trafiği harita karolarıdır.
+Hesap, reklam, analiz yok. Yolculuklar yalnızca cihazda kalır. Ağ trafiği haritadır; yol tarifi kullanırsanız arama metni, konum ve hedef harita servislerine gider (Photon, Valhalla, anahtar girilirse TomTom).
 
 ### Harita ve OpenStreetMap
 
@@ -59,9 +60,9 @@ GPL-3.0-or-later. Bkz. [LICENSE](LICENSE) ve [AUTHORS](AUTHORS). Bu proje **sıf
 
 A trip recorder for BYD head units (DiLink 3, Android 10). It records where you went on a map, time, speed and altitude, lets you merge trips and replay a whole journey with a timeline.
 
-> **Status: version 0.3 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no ADB, no command is ever sent to the car); the position comes from GPS. The units of the car's values have not been verified while driving yet.
+> **Status: version 0.4 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no ADB, no command is ever sent to the car); the position comes from GPS. The units of the car's values have not been verified while driving yet.
 
-### Features (0.3)
+### Features (0.4)
 
 - Recording starts in D and ends in P. If the gear cannot be read it starts when the car moves and ends after a long stop.
 - A trip summary on screen when you select P (a window if allowed, always a notification), and a notification that offers to merge two trips that belong together.
@@ -72,6 +73,7 @@ A trip recorder for BYD head units (DiLink 3, Android 10). It records where you 
 - **Timeline:** drag a slider to move the car along the route and see numbers "up to now", "from now on" and "total". Two-handle range selection and 1×/10×/60× playback.
 - Electricity split into used, gained (braking) and net.
 - Charge and fuel taken in during breaks, with their cost when prices are set. All charges are listed under **Charging**.
+- **Navigation:** place search or a tap on the map, home, work and recent places, turn arrows, voice guidance, a new route when you leave the old one. Works without a key on open services (Photon, Valhalla); with your own free TomTom key in Settings it knows the traffic and suggests places while you type.
 - Turkish/English UI, no account or cloud.
 
 ### Install
@@ -88,7 +90,7 @@ The *Diagnostics* screen reads which vehicle data this car exposes to an ordinar
 
 ### Privacy
 
-No account, ads or analytics. Trips stay on the device. The only network traffic is map tiles.
+No account, ads or analytics. Trips stay on the device. Network traffic is the map; if you use navigation, the search text, position and destination go to the map services (Photon, Valhalla, and TomTom if you enter a key).
 
 ### Maps and OpenStreetMap
 

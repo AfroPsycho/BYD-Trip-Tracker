@@ -27,9 +27,11 @@ import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.data.AppDatabase
 import io.github.afropsycho.bydtriptracker.data.Repository
+import io.github.afropsycho.bydtriptracker.nav.Navigator
 import io.github.afropsycho.bydtriptracker.vehicle.CarProvider
 import io.github.afropsycho.bydtriptracker.vehicle.VehicleProvider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
@@ -71,6 +73,10 @@ class RecordingService : Service(), LocationListener {
             while (true) {
                 delay(VEHICLE_MS)
                 recorder.onVehicle()
+                launch(Dispatchers.Main) {
+                    val live = RecorderState.live.value
+                    Navigator.tick(if (live.vehicleData) live.speedKmh else null, live.gear)
+                }
                 val now = SystemClock.elapsedRealtime()
                 if (now >= nextTick) {
                     nextTick = now + TICK_MS
@@ -137,6 +143,7 @@ class RecordingService : Service(), LocationListener {
         } else if (lastGpsUptime > 0 && now - lastGpsUptime < GPS_LOST_MS) {
             return
         }
+        Navigator.onLocation(location)
         val fix = GpsFix(
             tMs = if (location.time > 0) location.time else System.currentTimeMillis(),
             lat = location.latitude,
