@@ -121,17 +121,18 @@ object Navigator {
         return Origin(f.latitude, f.longitude, heading)
     }
 
-    private fun request(map: MapServices, from: Origin, to: Place) {
+    /** [refresh]: only to follow the traffic. The route in use stays when no better one comes. */
+    private fun request(map: MapServices, from: Origin, to: Place, refresh: Boolean = false) {
         lastRequestMs = SystemClock.elapsedRealtime()
         job = scope.launch {
             val a = map.route(from, to)
+            if (refresh && !a.tomTom) return@launch
             val route = a.value
             val old = _state.value
             if (route == null) {
                 failures++
                 // An old route is still better than none: it stays, and the next try comes by itself.
-                val lost = tracker == null || old.rerouting
-                _state.value = old.copy(calculating = false, problem = if (lost) a.problem else old.problem)
+                _state.value = old.copy(calculating = false, problem = a.problem)
                 return@launch
             }
             failures = 0
@@ -178,7 +179,8 @@ object Navigator {
 
         // Parked close by, where the road does not go any further.
         val f = lastFix
-        if (t != null && gear == "P" && f != null && Geo.distanceM(f.latitude, f.longitude, to.lat, to.lon) < PARKED_M) {
+        val driven = _state.value.progress?.alongM ?: 0.0
+        if (t != null && gear == "P" && driven > 50 && f != null && Geo.distanceM(f.latitude, f.longitude, to.lat, to.lon) < PARKED_M) {
             arrive(to)
             return
         }
@@ -196,7 +198,7 @@ object Navigator {
             }
             p != null && p.offRoute -> if (since > wait && silent < FIX_LATE_MS) request(map, origin() ?: return, to)
             p != null && state.traffic && since > TRAFFIC_MS && p.remainingS > 600 && p.nextInM > 2_000 && silent < FIX_LATE_MS ->
-                request(map, origin() ?: return, to)
+                request(map, origin() ?: return, to, refresh = true)
         }
     }
 

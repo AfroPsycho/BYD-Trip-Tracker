@@ -77,7 +77,9 @@ object TomTom {
 
     fun details(key: String, ref: String, session: String, lang: String): ServiceRequest {
         val (type, id) = ref.split("/", limit = 2)
-        return ServiceRequest("$PLACES/details/${enc(type)}/${enc(id)}", headers(key, "position,accessPoints", session, lang))
+        // Only these have an entrance, and asking for something unknown is an error.
+        val wanted = if (type == "pois" || type == "addresses") "position,accessPoints" else "position"
+        return ServiceRequest("$PLACES/details/${enc(type)}/${enc(id)}", headers(key, wanted, session, lang))
     }
 
     /** The point to drive to: the entrance if the service knows one, otherwise the middle of the place. */

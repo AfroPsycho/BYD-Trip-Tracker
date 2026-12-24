@@ -167,6 +167,8 @@ fun NavMap(
     car: CarPose?,
     route: NavRoute?,
     target: Place?,
+    /** A search result to look at, when the map is not following the car. */
+    lookAt: Place?,
     guiding: Boolean,
     following: Boolean,
     onMovedByHand: () -> Unit,
@@ -213,6 +215,7 @@ fun NavMap(
         val m = map ?: return@LaunchedEffect
         mapShown = false
         fun load(builder: Style.Builder, real: Boolean) {
+            layers = null
             m.setStyle(builder) { style ->
                 layers = Layers(style)
                 mapShown = real
@@ -237,6 +240,16 @@ fun NavMap(
 
     LaunchedEffect(layers, route) { layers?.show(route) }
     LaunchedEffect(layers, target) { layers?.show(target) }
+
+    LaunchedEffect(map, lookAt) {
+        val p = lookAt ?: return@LaunchedEffect
+        map?.easeCamera(
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(15.0).bearing(0.0).tilt(0.0).padding(0.0, 0.0, 0.0, 0.0).build(),
+            ),
+            800,
+        )
+    }
 
     // Positions come once a second; in between the car glides from one to the next, and the map with it.
     val shown = remember { arrayOfNulls<CarPose>(1) }
@@ -302,7 +315,7 @@ fun NavMap(
     }
 }
 
-private const val LOAD_WAIT_MS = 15_000L
+private const val LOAD_WAIT_MS = 25_000L
 private const val LOAD_AGAIN_MS = 15_000L
 
 /** Closer in town, further out on the motorway. */

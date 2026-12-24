@@ -89,9 +89,13 @@ fun NavScreen() {
     val chosen = picked
     LaunchedEffect(guiding) { if (guiding) following = true }
 
-    // A search result can be far away: show it, not the car.
-    fun pick(p: Place?) {
+    var lookAt by remember { mutableStateOf<Place?>(null) }
+
+    // A search result can be far away, so the map goes there. A tapped point is on the map already.
+    fun pick(p: Place?, look: Boolean = false) {
         picked = p
+        lookAt = if (look) p else null
+        following = p == null
     }
 
     Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -107,7 +111,7 @@ fun NavScreen() {
                         Navigator.start(context, chosen)
                     }
                 } else {
-                    SearchPanel(services, lat, lon, ::pick)
+                    SearchPanel(services, lat, lon) { pick(it, look = true) }
                 }
             }
         }
@@ -117,6 +121,7 @@ fun NavScreen() {
                 car = car,
                 route = nav.route,
                 target = nav.destination ?: chosen,
+                lookAt = lookAt,
                 guiding = guiding,
                 following = following,
                 onMovedByHand = { following = false },
