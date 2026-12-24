@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +39,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,21 +51,18 @@ import androidx.compose.ui.unit.sp
 import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.Cost
-import io.github.afropsycho.bydtriptracker.core.Csv
-import io.github.afropsycho.bydtriptracker.core.Fix
-import io.github.afropsycho.bydtriptracker.core.Gpx
 import io.github.afropsycho.bydtriptracker.core.Stats
 import io.github.afropsycho.bydtriptracker.core.Timeline
 import io.github.afropsycho.bydtriptracker.data.JourneyItem
 import io.github.afropsycho.bydtriptracker.data.Repository
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 
 private val RATES = listOf(1, 10, 60)
+private const val NUMBERS_EVERY_NS = 120_000_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,17 +73,16 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
 
     var reload by remember { mutableIntStateOf(0) }
     val journey by produceState<JourneyItem?>(null, journeyId, reload) { value = repo.journey(journeyId) }
-    val loaded by produceState<Pair<Timeline, List<List<Fix>>>?>(null, journeyId, reload) {
-        value = withContext(Dispatchers.Default) { repo.loadTimeline(journeyId) }
+    val loaded by produceState<Timeline?>(null, journeyId, reload) {
+        // The smoothed path is worked out here too, off the main thread.
+        value = withContext(Dispatchers.Default) { repo.loadTimeline(journeyId).also { it.path } }
     }
 
-    val data = loaded
-    if (data == null) {
+    val tl = loaded
+    if (tl == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    val tl = data.first
-    val fixes = data.second
     if (tl.isEmpty) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.detail_no_data))
@@ -95,7 +93,14 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
 
     val axisLen = max(1L, tl.axisLengthMs)
 
+    // Where the car is, moved on every frame during playback; only the map reads it.
+    val carAxis = remember(tl) { mutableDoubleStateOf(0.0) }
+    // The same moment for the slider, charts and numbers, which need to change only a few times a second.
     var axisPos by remember(tl) { mutableLongStateOf(0L) }
+    fun seek(axis: Long) {
+        axisPos = axis
+        carAxis.doubleValue = axis.toDouble()
+    }
     var rangeMode by remember(tl) { mutableStateOf(false) }
     var rangeA by remember(tl) { mutableLongStateOf(axisLen / 4) }
     var rangeB by remember(tl) { mutableLongStateOf(axisLen * 3 / 4) }
@@ -109,200 +114,192 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
 
     LaunchedEffect(playing, rate, tl) {
         if (!playing) return@LaunchedEffect
-        if (axisPos >= axisLen) axisPos = 0
-        var last = System.nanoTime()
+        if (axisPos >= axisLen) seek(0)
+        var last = withFrameNanos { it }
+        var shown = last
         while (playing) {
-            delay(50)
-            val t = System.nanoTime()
-            val dtMs = (t - last) / 1_000_000
+            val t = withFrameNanos { it }
+            // A frame that took very long (the app was in the background) does not skip ahead.
+            val dtMs = min(250.0, (t - last) / 1_000_000.0)
             last = t
-            axisPos = min(axisLen, axisPos + dtMs * rate)
-            if (axisPos >= axisLen) playing = false
+            val next = min(axisLen.toDouble(), carAxis.doubleValue + dtMs * rate)
+            carAxis.doubleValue = next
+            val done = next >= axisLen
+            if (done || t - shown >= NUMBERS_EVERY_NS) {
+                shown = t
+                axisPos = next.toLong()
+            }
+            if (done) playing = false
         }
     }
 
-    val exportTitle = stringResource(R.string.export_chooser)
-    val exportSaved = stringResource(R.string.export_saved)
-    val name = "BYD Trip " + Fmt.dateTime(tl.startMs).replace(Regex("[^0-9A-Za-z]+"), "-").trim('-')
+    // Also when playback is paused between two updates of the numbers.
+    LaunchedEffect(playing) { if (!playing) axisPos = carAxis.doubleValue.toLong() }
 
-    Row(Modifier.fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // ---------- left: map, controls, slider, charts ----------
-        Column(Modifier.weight(3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigOutlinedButton(stringResource(R.string.btn_back), onBack)
-                Column(Modifier.weight(1f)) {
-                    Text(Fmt.date(tl.startMs), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        Fmt.timeOfDay(tl.startMs) + " – " + Fmt.timeOfDay(tl.endMs) +
-                            (journey?.let { if (it.isMerged) "  ·  " + stringResource(R.string.badge_parts, it.segments.size) else "" } ?: ""),
-                        fontSize = 14.sp, color = AppColors.Muted,
+    Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TripSummary(tl, journey, onBack)
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // ---------- left: map, controls, slider, charts ----------
+            Column(Modifier.weight(3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp))) {
+                    RouteMap(
+                        timeline = tl,
+                        axisMs = carAxis,
+                        range = rangeIdx,
+                        showBreaks = showBreaks,
+                        onTapIndex = { idx -> seek(tl.axisMs[idx.coerceIn(0, tl.size - 1)]) },
                     )
                 }
-            }
 
-            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp))) {
-                RouteMap(
-                    timeline = tl,
-                    cursor = cursor,
-                    range = rangeIdx,
-                    showBreaks = showBreaks,
-                    onTapIndex = { idx -> axisPos = tl.axisMs[idx.coerceIn(0, tl.size - 1)] },
-                )
-            }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigButton(
+                        stringResource(if (playing) R.string.btn_pause else R.string.btn_play),
+                        { playing = !playing },
+                        Modifier.width(120.dp),
+                    )
+                    for (r in RATES) {
+                        FilterChip(selected = rate == r, onClick = { rate = r }, label = { Text("${r}×") })
+                    }
+                    Box(Modifier.weight(1f))
+                    FilterChip(
+                        selected = !rangeMode,
+                        onClick = { rangeMode = false },
+                        label = { Text(stringResource(R.string.mode_cursor)) },
+                    )
+                    FilterChip(
+                        selected = rangeMode,
+                        onClick = { rangeMode = true },
+                        label = { Text(stringResource(R.string.mode_range)) },
+                    )
+                    if (tl.breaks.isNotEmpty()) {
+                        Text(stringResource(R.string.show_breaks), fontSize = 13.sp, color = AppColors.Muted)
+                        Switch(checked = showBreaks, onCheckedChange = { showBreaks = it })
+                    }
+                }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BigButton(
-                    stringResource(if (playing) R.string.btn_pause else R.string.btn_play),
-                    { playing = !playing },
-                    Modifier.width(120.dp),
-                )
-                for (r in RATES) {
-                    FilterChip(selected = rate == r, onClick = { rate = r }, label = { Text("${r}×") })
-                }
-                Box(Modifier.weight(1f))
-                FilterChip(
-                    selected = !rangeMode,
-                    onClick = { rangeMode = false },
-                    label = { Text(stringResource(R.string.mode_cursor)) },
-                )
-                FilterChip(
-                    selected = rangeMode,
-                    onClick = { rangeMode = true },
-                    label = { Text(stringResource(R.string.mode_range)) },
-                )
-                if (tl.breaks.isNotEmpty()) {
-                    Text(stringResource(R.string.show_breaks), fontSize = 13.sp, color = AppColors.Muted)
-                    Switch(checked = showBreaks, onCheckedChange = { showBreaks = it })
-                }
-            }
-
-            if (rangeMode) {
-                RangeSlider(
-                    value = rangeA.toFloat()..rangeB.toFloat(),
-                    onValueChange = {
-                        rangeA = it.start.toLong()
-                        rangeB = it.endInclusive.toLong()
-                    },
-                    valueRange = 0f..axisLen.toFloat(),
-                )
-            } else {
-                Slider(
-                    value = axisPos.toFloat(),
-                    onValueChange = {
-                        playing = false
-                        axisPos = it.toLong()
-                    },
-                    valueRange = 0f..axisLen.toFloat(),
-                )
-            }
-
-            val rangeAxis = if (rangeMode) rangeA..rangeB else null
-            Row(Modifier.fillMaxWidth().height(132.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val hasPower = tl.powerKw.any { !it.isNaN() }
-                val hasBattery = tl.batteryPct.any { !it.isNaN() }
-                val hasAlt = tl.alt.any { !it.isNaN() }
-                LineChart(
-                    stringResource(R.string.chart_speed), Fmt.speed(tl.speedKmh[cursor]),
-                    tl.axisMs, tl.speedKmh, axisLen, axisPos, rangeAxis, AppColors.Speed,
-                    Modifier.weight(1f).fillMaxHeight(),
-                ) { axisPos = it }
-                if (hasAlt) {
-                    LineChart(
-                        stringResource(R.string.chart_altitude), Fmt.meters(tl.alt[cursor]),
-                        tl.axisMs, tl.alt, axisLen, axisPos, rangeAxis, AppColors.Altitude,
-                        Modifier.weight(1f).fillMaxHeight(),
-                    ) { axisPos = it }
-                }
-                if (hasPower) {
-                    LineChart(
-                        stringResource(R.string.chart_power), Fmt.kw(tl.powerKw[cursor].takeUnless { it.isNaN() }),
-                        tl.axisMs, tl.powerKw, axisLen, axisPos, rangeAxis, AppColors.Power,
-                        Modifier.weight(1f).fillMaxHeight(),
-                    ) { axisPos = it }
-                }
-                if (hasBattery) {
-                    LineChart(
-                        stringResource(R.string.chart_battery), Fmt.percent(tl.batteryPct[cursor].takeUnless { it.isNaN() }),
-                        tl.axisMs, tl.batteryPct, axisLen, axisPos, rangeAxis, AppColors.Battery,
-                        Modifier.weight(1f).fillMaxHeight(),
-                    ) { axisPos = it }
-                }
-                if (!hasAlt && !hasPower && !hasBattery) {
-                    ChartPlaceholder(stringResource(R.string.chart_no_more), Modifier.weight(1f).fillMaxHeight())
-                }
-            }
-        }
-
-        // ---------- right: numbers and actions ----------
-        Column(
-            Modifier.weight(2f).fillMaxHeight().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Panel(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.cursor_title), fontSize = 13.sp, color = AppColors.Muted)
-                Row(Modifier.fillMaxWidth()) {
-                    Stat(stringResource(R.string.cursor_clock), Fmt.timeOfDay(tl.tMs[cursor]), Modifier.weight(1f), 22.sp)
-                    Stat(stringResource(R.string.cursor_elapsed), Fmt.duration(tl.axisMs[cursor]), Modifier.weight(1f), 22.sp)
-                    Stat(stringResource(R.string.cursor_driven), Fmt.distance(tl.distM[cursor]), Modifier.weight(1f), 22.sp)
-                }
-                val br = tl.breakAfter(cursor)
-                if (br != null && showBreaks) {
-                    Text(
-                        stringResource(R.string.cursor_on_break, Fmt.minutes(br.durationMs), Fmt.distance(br.gapDistanceM)),
-                        color = AppColors.Warn, fontSize = 14.sp,
+                if (rangeMode) {
+                    RangeSlider(
+                        value = rangeA.toFloat()..rangeB.toFloat(),
+                        onValueChange = {
+                            rangeA = it.start.toLong()
+                            rangeB = it.endInclusive.toLong()
+                        },
+                        valueRange = 0f..axisLen.toFloat(),
+                    )
+                } else {
+                    Slider(
+                        value = axisPos.toFloat(),
+                        onValueChange = {
+                            playing = false
+                            seek(it.toLong())
+                        },
+                        valueRange = 0f..axisLen.toFloat(),
                     )
                 }
+
+                val rangeAxis = if (rangeMode) rangeA..rangeB else null
+                Row(Modifier.fillMaxWidth().height(132.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val hasPower = tl.powerKw.any { !it.isNaN() }
+                    val hasBattery = tl.batteryPct.any { !it.isNaN() }
+                    val hasAlt = tl.alt.any { !it.isNaN() }
+                    LineChart(
+                        stringResource(R.string.chart_speed), Fmt.speed(tl.speedKmh[cursor]),
+                        tl.axisMs, tl.speedKmh, axisLen, axisPos, rangeAxis, AppColors.Speed,
+                        Modifier.weight(1f).fillMaxHeight(),
+                    ) { seek(it) }
+                    if (hasAlt) {
+                        LineChart(
+                            stringResource(R.string.chart_altitude), Fmt.meters(tl.alt[cursor]),
+                            tl.axisMs, tl.alt, axisLen, axisPos, rangeAxis, AppColors.Altitude,
+                            Modifier.weight(1f).fillMaxHeight(),
+                        ) { seek(it) }
+                    }
+                    if (hasPower) {
+                        LineChart(
+                            stringResource(R.string.chart_power), Fmt.kw(tl.powerKw[cursor].takeUnless { it.isNaN() }),
+                            tl.axisMs, tl.powerKw, axisLen, axisPos, rangeAxis, AppColors.Power,
+                            Modifier.weight(1f).fillMaxHeight(),
+                        ) { seek(it) }
+                    }
+                    if (hasBattery) {
+                        LineChart(
+                            stringResource(R.string.chart_battery), Fmt.percent(tl.batteryPct[cursor].takeUnless { it.isNaN() }),
+                            tl.axisMs, tl.batteryPct, axisLen, axisPos, rangeAxis, AppColors.Battery,
+                            Modifier.weight(1f).fillMaxHeight(),
+                        ) { seek(it) }
+                    }
+                    if (!hasAlt && !hasPower && !hasBattery) {
+                        ChartPlaceholder(stringResource(R.string.chart_no_more), Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
             }
 
-            StatsTable(tl, cursor, rangeIdx, prefs)
-
-            if (tl.breaks.isNotEmpty()) {
+            // ---------- right: numbers and actions ----------
+            Column(
+                Modifier.weight(2f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Panel(Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.breaks_title, tl.breaks.size), fontWeight = FontWeight.SemiBold)
-                    for ((n, b) in tl.breaks.withIndex()) {
-                        Row(
-                            Modifier.fillMaxWidth().clickable { axisPos = tl.axisMs[b.afterIndex] }.padding(vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text("${n + 1}.", color = AppColors.Muted)
-                            Column {
-                                Text(
-                                    Fmt.minutes(b.durationMs) + "  (" + Fmt.timeOfDay(b.startMs) + " → " + Fmt.timeOfDay(b.endMs) + ")",
-                                    fontSize = 15.sp,
-                                )
-                                if (b.gapDistanceM > 50) {
+                    Text(stringResource(R.string.cursor_title), fontSize = 13.sp, color = AppColors.Muted)
+                    Row(Modifier.fillMaxWidth()) {
+                        Stat(stringResource(R.string.cursor_clock), Fmt.timeOfDay(tl.tMs[cursor]), Modifier.weight(1f), 22.sp)
+                        Stat(stringResource(R.string.cursor_elapsed), Fmt.duration(tl.axisMs[cursor]), Modifier.weight(1f), 22.sp)
+                        Stat(stringResource(R.string.cursor_driven), Fmt.distance(tl.distM[cursor]), Modifier.weight(1f), 22.sp)
+                        Stat(
+                            stringResource(R.string.label_altitude),
+                            tl.alt[cursor].takeUnless { it.isNaN() }?.let { Fmt.meters(it) } ?: Fmt.DASH,
+                            Modifier.weight(1f), 22.sp,
+                        )
+                    }
+                    val br = tl.breakAfter(cursor)
+                    if (br != null && showBreaks) {
+                        Text(
+                            stringResource(R.string.cursor_on_break, Fmt.minutes(br.durationMs), Fmt.distance(br.gapDistanceM)),
+                            color = AppColors.Warn, fontSize = 14.sp,
+                        )
+                    }
+                }
+
+                StatsTable(tl, cursor, rangeIdx, prefs)
+
+                if (tl.breaks.isNotEmpty()) {
+                    Panel(Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.breaks_title, tl.breaks.size), fontWeight = FontWeight.SemiBold)
+                        for ((n, b) in tl.breaks.withIndex()) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { seek(tl.axisMs[b.afterIndex]) }.padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text("${n + 1}.", color = AppColors.Muted)
+                                Column {
                                     Text(
-                                        stringResource(R.string.break_moved, Fmt.distance(b.gapDistanceM)),
-                                        fontSize = 12.sp, color = AppColors.Warn,
+                                        Fmt.minutes(b.durationMs) + "  (" + Fmt.timeOfDay(b.startMs) + " → " + Fmt.timeOfDay(b.endMs) + ")",
+                                        fontSize = 15.sp,
                                     )
+                                    if (b.gapDistanceM > 50) {
+                                        Text(
+                                            stringResource(R.string.break_moved, Fmt.distance(b.gapDistanceM)),
+                                            fontSize = 12.sp, color = AppColors.Warn,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            Panel(Modifier.fillMaxWidth()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BigOutlinedButton("GPX", {
-                        val path = FileShare.saveAndShare(context, "$name.gpx", "application/gpx+xml", Gpx.write(name, fixes), exportTitle)
-                        if (path != null) FileShare.toast(context, exportSaved + "\n" + path)
-                    }, Modifier.weight(1f))
-                    BigOutlinedButton("CSV", {
-                        val path = FileShare.saveAndShare(context, "$name.csv", "text/csv", Csv.write(tl), exportTitle)
-                        if (path != null) FileShare.toast(context, exportSaved + "\n" + path)
-                    }, Modifier.weight(1f))
+                Panel(Modifier.fillMaxWidth()) {
+                    if (journey?.isMerged == true) {
+                        BigOutlinedButton(stringResource(R.string.btn_unmerge), {
+                            scope.launch {
+                                repo.unmerge(journeyId)
+                                seek(0)
+                                reload++
+                            }
+                        }, Modifier.fillMaxWidth())
+                    }
+                    BigButton(stringResource(R.string.btn_delete), { confirmDelete = true }, Modifier.fillMaxWidth(), danger = true)
                 }
-                if (journey?.isMerged == true) {
-                    BigOutlinedButton(stringResource(R.string.btn_unmerge), {
-                        scope.launch {
-                            repo.unmerge(journeyId)
-                            axisPos = 0
-                            reload++
-                        }
-                    }, Modifier.fillMaxWidth())
-                }
-                BigButton(stringResource(R.string.btn_delete), { confirmDelete = true }, Modifier.fillMaxWidth(), danger = true)
             }
         }
     }
@@ -323,6 +320,33 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.btn_cancel)) } },
         )
+    }
+}
+
+/** One line across the whole screen with what matters most about the trip. */
+@Composable
+private fun TripSummary(tl: Timeline, journey: JourneyItem?, onBack: () -> Unit) {
+    val total = remember(tl) { tl.total() }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppColors.Panel).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        BigOutlinedButton(stringResource(R.string.btn_back), onBack)
+        Column(Modifier.weight(1.9f)) {
+            Text(stringResource(R.string.summary_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(
+                Fmt.date(tl.startMs) + "  " + Fmt.timeOfDay(tl.startMs) + " – " + Fmt.timeOfDay(tl.endMs) +
+                    (journey?.let { if (it.isMerged) "  ·  " + stringResource(R.string.badge_parts, it.segments.size) else "" } ?: ""),
+                fontSize = 13.sp, color = AppColors.Muted,
+            )
+        }
+        Stat(stringResource(R.string.label_time), Fmt.duration(total.durationMs), Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.label_distance), Fmt.distance(total.distanceM), Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.label_avg_speed), Fmt.speed(total.avgSpeedKmh), Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.label_max_speed), Fmt.speed(total.maxSpeedKmh), Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.label_electric), Fmt.kwh(total.electricWh), Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.label_fuel), Fmt.litres(total.fuelMl), Modifier.weight(1f), 20.sp)
     }
 }
 
@@ -355,11 +379,14 @@ private fun StatsTable(tl: Timeline, cursor: Int, range: IntRange?, prefs: Prefs
         Row3(stringResource(R.string.label_distance)) { Fmt.distance(it.distanceM) },
         Row3(stringResource(R.string.label_time)) { Fmt.duration(it.durationMs) },
         Row3(stringResource(R.string.label_avg_speed)) { Fmt.speed(it.avgSpeedKmh) },
-        Row3(stringResource(R.string.label_max_speed)) { Fmt.speed(it.maxSpeedKmh) },
         Row3(stringResource(R.string.label_ascent)) { Fmt.meters(it.ascentM) },
         Row3(stringResource(R.string.label_descent)) { Fmt.meters(it.descentM) },
         Row3(stringResource(R.string.label_electric)) { Fmt.kwh(it.electricWh) },
         Row3(stringResource(R.string.label_fuel)) { Fmt.litres(it.fuelMl) },
+        Row3(stringResource(R.string.label_range_from)) { Fmt.km(it.rangeFromKm) },
+        Row3(stringResource(R.string.label_range_to)) { Fmt.km(it.rangeToKm) },
+        Row3(stringResource(R.string.label_battery_from)) { Fmt.percent(it.batteryFromPct) },
+        Row3(stringResource(R.string.label_battery_to)) { Fmt.percent(it.batteryToPct) },
         Row3(stringResource(R.string.label_regen)) { Fmt.kwh(it.regenWh) },
         Row3(stringResource(R.string.label_kwh100)) { Fmt.kwhPer100(it.electricKwhPer100Km) },
         Row3(stringResource(R.string.label_l100)) { Fmt.litresPer100(it.fuelLPer100Km) },
@@ -369,9 +396,9 @@ private fun StatsTable(tl: Timeline, cursor: Int, range: IntRange?, prefs: Prefs
 
     Panel(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
-            Box(Modifier.width(96.dp))
+            Box(Modifier.width(118.dp))
             for ((title, _) in columns) {
-                Text(title, fontSize = 12.sp, color = AppColors.Muted, modifier = Modifier.weight(1f))
+                Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             }
         }
         for (r in rows) {
@@ -381,7 +408,7 @@ private fun StatsTable(tl: Timeline, cursor: Int, range: IntRange?, prefs: Prefs
                 Modifier.fillMaxWidth().background(AppColors.Panel).padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(r.label, fontSize = 13.sp, color = AppColors.Muted, modifier = Modifier.width(96.dp))
+                Text(r.label, fontSize = 13.sp, color = AppColors.Muted, modifier = Modifier.width(118.dp))
                 for ((k, c) in cells.withIndex()) {
                     Text(
                         c, fontSize = 14.sp,

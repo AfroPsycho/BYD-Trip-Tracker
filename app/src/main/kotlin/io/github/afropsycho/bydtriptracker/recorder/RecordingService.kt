@@ -18,6 +18,7 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.github.afropsycho.bydtriptracker.LocaleHelper
@@ -25,7 +26,8 @@ import io.github.afropsycho.bydtriptracker.MainActivity
 import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.data.AppDatabase
-import io.github.afropsycho.bydtriptracker.vehicle.GpsOnlyProvider
+import io.github.afropsycho.bydtriptracker.data.Repository
+import io.github.afropsycho.bydtriptracker.vehicle.CarProvider
 import io.github.afropsycho.bydtriptracker.vehicle.VehicleProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -43,8 +45,10 @@ class RecordingService : Service(), LocationListener {
     private val scope = CoroutineScope(SupervisorJob() + executor.asCoroutineDispatcher())
     private lateinit var recorder: Recorder
     private lateinit var vehicle: VehicleProvider
+    private lateinit var alerts: TripAlerts
     private var locationManager: LocationManager? = null
     private var listening = false
+    private var lastGpsUptime = 0L
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
@@ -53,16 +57,25 @@ class RecordingService : Service(), LocationListener {
     override fun onCreate() {
         super.onCreate()
         startForeground(NOTIFICATION_ID, buildNotification())
-        vehicle = GpsOnlyProvider()
-        recorder = Recorder(AppDatabase.get(this).tripDao(), Prefs(this), vehicle)
+        vehicle = CarProvider.create(this)
+        alerts = TripAlerts(this, Repository(this), Prefs(this))
+        recorder = Recorder(AppDatabase.get(this).tripDao(), Prefs(this), vehicle) { journeyId ->
+            scope.launch { alerts.tripFinished(journeyId) }
+        }
         RecorderState.update { it.copy(status = RecStatus.WAITING, source = vehicle.name, vehicleData = vehicle.providesVehicleData) }
 
         scope.launch {
             recorder.restore(System.currentTimeMillis())
             startListening()
+            var nextTick = SystemClock.elapsedRealtime() + TICK_MS
             while (true) {
-                delay(30_000)
-                recorder.tick(System.currentTimeMillis())
+                delay(VEHICLE_MS)
+                recorder.onVehicle()
+                val now = SystemClock.elapsedRealtime()
+                if (now >= nextTick) {
+                    nextTick = now + TICK_MS
+                    recorder.tick()
+                }
             }
         }
     }
@@ -73,6 +86,12 @@ class RecordingService : Service(), LocationListener {
             ACTION_MANUAL_STOP -> scope.launch { recorder.manualStop() }
             ACTION_RELOAD_CONFIG -> scope.launch { recorder.reloadConfig() }
             ACTION_RETRY_LOCATION -> scope.launch { startListening() }
+            ACTION_MERGE, ACTION_KEEP_APART -> {
+                val first = intent.getLongExtra(EXTRA_FIRST, -1)
+                val second = intent.getLongExtra(EXTRA_SECOND, -1)
+                val merge = intent.action == ACTION_MERGE
+                scope.launch { alerts.answerMerge(first, second, merge) }
+            }
         }
         return START_STICKY
     }
@@ -91,6 +110,7 @@ class RecordingService : Service(), LocationListener {
             // Callbacks arrive on the main thread and are handed to the recorder's own thread.
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper())
             listening = true
+            listenToNetwork(lm)
             RecorderState.update { it.copy(status = if (recorder.isRecording) RecStatus.RECORDING else RecStatus.WAITING) }
         } catch (e: SecurityException) {
             RecorderState.update { it.copy(status = RecStatus.NO_PERMISSION) }
@@ -100,17 +120,38 @@ class RecordingService : Service(), LocationListener {
         }
     }
 
+    /** Positions from Wi-Fi and mobile data, where the head unit has them. They fill in while GPS has none. */
+    private fun listenToNetwork(lm: LocationManager) {
+        try {
+            lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 0f, this, Looper.getMainLooper())
+        } catch (_: SecurityException) {
+        } catch (_: IllegalArgumentException) {
+            // No network provider on this device.
+        }
+    }
+
     override fun onLocationChanged(location: Location) {
+        val now = SystemClock.elapsedRealtime()
+        if (location.provider == LocationManager.GPS_PROVIDER) {
+            lastGpsUptime = now
+        } else if (lastGpsUptime > 0 && now - lastGpsUptime < GPS_LOST_MS) {
+            return
+        }
         val fix = GpsFix(
             tMs = if (location.time > 0) location.time else System.currentTimeMillis(),
             lat = location.latitude,
             lon = location.longitude,
             altM = if (location.hasAltitude()) location.altitude else null,
-            speedKmh = if (location.hasSpeed()) location.speed * 3.6 else 0.0,
+            speedKmh = 0.0,
             headingDeg = if (location.hasBearing()) location.bearing.toDouble() else null,
             accuracyM = if (location.hasAccuracy()) location.accuracy.toDouble() else null,
         )
-        scope.launch { recorder.onGps(fix) }
+        val speed = when {
+            location.hasSpeed() -> location.speed * 3.6
+            location.provider == LocationManager.GPS_PROVIDER -> 0.0
+            else -> null
+        }
+        scope.launch { recorder.onGps(fix, speed) }
     }
 
     @Deprecated("Deprecated in Java")
@@ -126,10 +167,11 @@ class RecordingService : Service(), LocationListener {
         listening = false
         // Save what is in memory; the trip stays open and carries on if the service comes back soon.
         try {
-            runBlocking { recorder.shutdown(System.currentTimeMillis()) }
+            runBlocking { recorder.shutdown() }
         } catch (_: Exception) {
         }
         vehicle.close()
+        alerts.close()
         scope.cancel()
         executor.shutdown()
         RecorderState.update { it.copy(status = RecStatus.STOPPED) }
@@ -162,12 +204,20 @@ class RecordingService : Service(), LocationListener {
         const val ACTION_MANUAL_START = "io.github.afropsycho.bydtriptracker.MANUAL_START"
         const val ACTION_MANUAL_STOP = "io.github.afropsycho.bydtriptracker.MANUAL_STOP"
         const val ACTION_RELOAD_CONFIG = "io.github.afropsycho.bydtriptracker.RELOAD_CONFIG"
+        const val ACTION_MERGE = "io.github.afropsycho.bydtriptracker.MERGE"
+        const val ACTION_KEEP_APART = "io.github.afropsycho.bydtriptracker.KEEP_APART"
+        const val EXTRA_FIRST = "first"
+        const val EXTRA_SECOND = "second"
+        private const val VEHICLE_MS = 500L
+        private const val TICK_MS = 30_000L
+        private const val GPS_LOST_MS = 10_000L
         const val ACTION_RETRY_LOCATION = "io.github.afropsycho.bydtriptracker.RETRY_LOCATION"
 
-        fun start(context: Context, action: String? = null) {
-            val i = Intent(context, RecordingService::class.java)
-            if (action != null) i.action = action
-            ContextCompat.startForegroundService(context, i)
+        fun start(context: Context, action: String? = null) =
+            start(context, Intent(context, RecordingService::class.java).setAction(action))
+
+        fun start(context: Context, intent: Intent) {
+            ContextCompat.startForegroundService(context, intent)
         }
     }
 }

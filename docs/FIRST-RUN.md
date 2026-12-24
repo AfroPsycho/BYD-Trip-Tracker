@@ -4,10 +4,10 @@
 
 1. APK'yı USB ile kurun, uygulamayı açın, **konum iznini** verin (arka plan konumu sorulursa izin verin).
 2. BYD'nin **Disable background Apps** anahtarını kapatın, multimedyayı yeniden başlatın.
-3. **Bu Yolculuk** ekranında durum "Aracın hareket etmesi bekleniyor" olmalı; GPS sinyali gelince doğruluk (±m) görünür.
-4. Kısa bir sürüş yapın (en az birkaç yüz metre). Hız 5 km/s üzerinde ~3 sn kalınca durum "Yolculuk kaydediliyor"a döner; harita aracı izler.
-5. Durup birkaç dakika bekleyin, aracı kapatıp açın: **10 dakikadan kısa** süre sonra yolculuk devam etmeli (aynı kayıt). 10 dakikadan uzun beklerseniz kayıt biter.
-6. **Yolculuklarım** → kaydı açın: rota, A/B işaretleri, zaman çizgisi, grafikler, GPX/CSV.
+3. **Bu Yolculuk** ekranında hızın yanında vites harfi (P, R, N, D), altta batarya ve menzil görünmeli. Harf gerçek vitesle aynı mı bakın.
+4. **D**'ye alın: durum hemen "Yolculuk kaydediliyor" olmalı. Kırmızı ışıkta beklerken kayıt sürmeli. **P**'ye alın: kayıt hemen bitmeli ve özet ekrana gelmeli.
+5. Özetin başka uygulamaların üstünde pencere olarak çıkması için Ayarlar → **Sürüş sonu penceresi** → **İzin ver**. İzin yoksa özet bildirim olarak gelir.
+6. **Yolculuklarım** → kaydı açın: özet satırı, rota, zaman çizgisi, grafikler. Elektrik ve benzini aracın kendi yolculuk ekranıyla karşılaştırın.
 7. İki ayrı yolculuk yapıp birleştirmeyi deneyin; sonra **Ayır** ile geri alın.
 8. Multimedyayı kapatıp açın: uygulama kendiliğinden başlamalı (Ayarlar → otomatik başlat açıkken).
 
@@ -19,7 +19,7 @@ Sorun görürseniz ekran görüntüsü ve ne yaptığınızı gönderin.
 2. Rapor ekranda görünür ve ayrıca şu dosyaya kaydedilir:
    `Android/data/io.github.afropsycho.bydtriptracker/files/diagnostics/byd-trip-tracker-diagnostics.txt`
    (USB belleğe kopyalayabilirsiniz). **Raporu paylaş** düğmesi de vardır; paylaşım uygulaması yoksa dosyayı USB ile alın.
-3. Raporu geliştiriciye gönderin. İçinde araç modeli/yazılım sürümü, görünen BYD paketleri, ADB durumu ve okunabilen/okunamayan araç sınıfları olur. Yolculuklarınızı ve konumunuzu içermez; ancak okunabilen araç değerlerinin o anki halini listeler. Bu değerlerin ne olduğunu önceden bilemediğim için göndermeden önce raporu şöyle bir gözden geçirin.
+3. Raporu geliştiriciye gönderin. İçinde araç modeli/yazılım sürümü, görünen BYD paketleri, ADB durumu ve okunabilen/okunamayan araç sınıfları olur. Yolculuklarınızı, konumunuzu ve şasi numarasını içermez; ancak okunabilen araç değerlerinin o anki halini listeler. Bu değerlerin ne olduğunu önceden bilemediğim için göndermeden önce raporu şöyle bir gözden geçirin.
 
 Rapordaki `missing` satırları da değerlidir: o sınıf bu yazılımda yok demektir. `EXCEPTION SecurityException` izin gerektiğini gösterir; Faz 2'de bunun için aracın kendi ADB köprüsünden geçen yardımcı süreç yazılacaktır.
 
@@ -40,6 +40,6 @@ Neden önemli: eğer bu yöntem gerçek sayılar döndürürse araç verisini **
 
 ## English
 
-**Car test list:** install via USB, grant location, switch BYD's *Disable background Apps* OFF and restart, drive a few hundred metres (status turns to *Recording a trip*), check an ignition off/on under 10 minutes continues the same trip, open the trip in *Trips*, try merge and split, reboot the head unit and check it starts by itself.
+**Car test list:** install via USB, grant location, switch BYD's *Disable background Apps* OFF and restart, check that the gear letter next to the speed is right, select D (recording starts at once) and P (it ends and the summary appears), allow the end-of-drive window in Settings, compare electricity and fuel with the car's own trip screen, open the trip in *Trips*, try merge and split, reboot the head unit and check it starts by itself.
 
-**Diagnostics:** *Diagnostics → Run diagnostics*. The report is shown and saved to `Android/data/io.github.afropsycho.bydtriptracker/files/diagnostics/byd-trip-tracker-diagnostics.txt`; share it or copy it over USB. It contains the car model and software build, visible BYD packages, ADB state and which vehicle classes could or could not be read. It does not include your trips or location, but it lists the current values of whatever car getters could be read, and I cannot know in advance what those are, so glance through it before sending. `missing` lines are useful too, and `SecurityException` means a permission is needed, which phase 2 will handle through the car's ADB bridge.
+**Diagnostics:** *Diagnostics → Run diagnostics*. The report is shown and saved to `Android/data/io.github.afropsycho.bydtriptracker/files/diagnostics/byd-trip-tracker-diagnostics.txt`; share it or copy it over USB. It contains the car model and software build, visible BYD packages, ADB state and which vehicle classes could or could not be read. It does not include your trips, location or chassis number, but it lists the current values of whatever car getters could be read, and I cannot know in advance what those are, so glance through it before sending. `missing` lines are useful too, and `SecurityException` means a permission is needed, which phase 2 will handle through the car's ADB bridge.

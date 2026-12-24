@@ -3,6 +3,11 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.ui
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.recorder.RecordingService
@@ -77,6 +86,16 @@ fun SettingsScreen(onLanguageChanged: () -> Unit) {
         }
 
         Panel(Modifier.fillMaxWidth()) {
+            val allowed = overlayAllowed()
+            Text(stringResource(R.string.set_trip_end), fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(if (allowed) R.string.set_trip_end_on else R.string.set_trip_end_hint),
+                fontSize = 13.sp, color = AppColors.Muted,
+            )
+            if (!allowed) BigOutlinedButton(stringResource(R.string.set_trip_end_allow), { askForOverlay(context) })
+        }
+
+        Panel(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.set_prices), fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.set_prices_hint), fontSize = 13.sp, color = AppColors.Muted)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -93,7 +112,7 @@ fun SettingsScreen(onLanguageChanged: () -> Unit) {
             Text(stringResource(R.string.set_recording), fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NumberField(stringResource(R.string.set_still_minutes), prefs.endStillMinutes.toDouble(), Modifier.weight(1f)) {
-                    prefs.endStillMinutes = it.toInt().coerceIn(1, 120)
+                    prefs.endStillMinutes = it.toInt().coerceIn(Prefs.MIN_STILL_MINUTES, 120)
                     RecordingService.start(context, RecordingService.ACTION_RELOAD_CONFIG)
                 }
                 NumberField(stringResource(R.string.set_merge_hours), prefs.mergeGapHours.toDouble(), Modifier.weight(1f)) {
@@ -150,3 +169,29 @@ private fun NumberField(label: String, initial: Double, modifier: Modifier, onVa
 }
 
 private fun trim(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
+
+/** Whether the app may draw over others, checked again each time the person comes back to this screen. */
+@Composable
+private fun overlayAllowed(): Boolean {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    var allowed by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) allowed = Settings.canDrawOverlays(context)
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return allowed
+}
+
+private fun askForOverlay(context: Context) {
+    val page = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
+    try {
+        context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Exception) {
+        // This firmware hides the page; the notification still appears without it.
+        Toast.makeText(context, R.string.set_trip_end_no_page, Toast.LENGTH_LONG).show()
+    }
+}

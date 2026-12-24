@@ -52,7 +52,7 @@ fun TripsScreen(repo: Repository, onOpen: (Long) -> Unit) {
 
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
-    var dismissed by remember { mutableStateOf(setOf<Pair<Long, Long>>()) }
+    var dismissed by remember { mutableStateOf(prefs.dismissedMerges) }
     var pendingMerge by remember { mutableStateOf<Pair<List<JourneyItem>, Set<MergeWarning>>?>(null) }
 
     val suggestions = remember(journeys, prefs.mergeGapHours, prefs.mergeDistanceM) {
@@ -61,7 +61,7 @@ fun TripsScreen(repo: Repository, onOpen: (Long) -> Unit) {
             maxGapMs = prefs.mergeGapHours * 3_600_000L,
             maxDistanceM = prefs.mergeDistanceM.toDouble(),
         )
-    }.filter { (it.firstId to it.secondId) !in dismissed }
+    }.filter { Prefs.mergeKey(it.firstId, it.secondId) !in dismissed }
 
     fun requestMerge(ids: Set<Long>) {
         val items = journeys.filter { it.id in ids && !it.isOpen }
@@ -113,7 +113,10 @@ fun TripsScreen(repo: Repository, onOpen: (Long) -> Unit) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BigButton(stringResource(R.string.btn_merge), { requestMerge(setOf(a.id, b.id)) })
-                        BigOutlinedButton(stringResource(R.string.btn_dismiss), { dismissed = dismissed + (s.firstId to s.secondId) })
+                        BigOutlinedButton(stringResource(R.string.btn_dismiss), {
+                            prefs.dismissMerge(s.firstId, s.secondId)
+                            dismissed = prefs.dismissedMerges
+                        })
                     }
                 }
             }

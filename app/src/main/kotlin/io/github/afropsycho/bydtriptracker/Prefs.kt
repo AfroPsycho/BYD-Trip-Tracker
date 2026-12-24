@@ -39,9 +39,9 @@ class Prefs(context: Context) {
         get() = sp.getInt("mergeDistanceM", 300)
         set(v) = sp.edit().putInt("mergeDistanceM", v).apply()
 
-    /** A trip ends after the car has stood still this many minutes. */
+    /** Only when the gear cannot be read: a trip ends after the car has stood still this many minutes. */
     var endStillMinutes: Int
-        get() = sp.getInt("endStillMinutes", 10)
+        get() = sp.getInt("endStillMinutes", 10).coerceIn(MIN_STILL_MINUTES, 120)
         set(v) = sp.edit().putInt("endStillMinutes", v).apply()
 
     /** Empty: OpenStreetMap standard tiles. Otherwise a template like https://host/{z}/{x}/{y}.png */
@@ -58,5 +58,19 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("setupSeen", false)
         set(v) = sp.edit().putBoolean("setupSeen", v).apply()
 
-    fun detectorConfig(): DetectorConfig = DetectorConfig(endStillMs = endStillMinutes.coerceIn(1, 120) * 60_000L)
+    fun detectorConfig(): DetectorConfig = DetectorConfig(endStillMs = endStillMinutes * 60_000L)
+
+    /** Merge suggestions the person turned down, as [mergeKey]. */
+    val dismissedMerges: Set<String>
+        get() = sp.getStringSet("dismissedMerges", emptySet())?.toSet() ?: emptySet()
+
+    fun dismissMerge(firstId: Long, secondId: Long) =
+        sp.edit().putStringSet("dismissedMerges", dismissedMerges + mergeKey(firstId, secondId)).apply()
+
+    companion object {
+        /** Shorter than this and a long red light could end a trip. */
+        const val MIN_STILL_MINUTES = 5
+
+        fun mergeKey(firstId: Long, secondId: Long) = "$firstId-$secondId"
+    }
 }

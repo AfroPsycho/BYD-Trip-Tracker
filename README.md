@@ -8,18 +8,18 @@
 
 BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritada nereden nereye gittiğinizi, süreyi, hızı ve rakımı kaydeder; yolculukları birleştirmenizi ve bir zaman çizgisiyle baştan sona izlemenizi sağlar.
 
-> **Durum: sürüm 0.1 (erken).** GPS tabanlıdır. Elektrik, yakıt ve geri kazanım verisi bu sürümde **yoktur**; bunlar aracın veri bağlantısını gerektirir ve [Teşhis](#teşhis-raporu) raporundan sonra eklenecektir. Android arayüzü henüz gerçek bir araçta denenmemiştir.
+> **Durum: sürüm 0.2 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur (ADB gerekmez, araca komut gönderilmez); konum GPS'ten gelir. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
 
-### Özellikler (0.1)
+### Özellikler (0.2)
 
-- Araç hareket edince otomatik yolculuk kaydı; durunca biter. Kontak kısa süre kapanıp açılırsa aynı yolculuk sürer.
+- D'ye alınca kayıt başlar, P'ye alınca biter. Vites okunamazsa hareketle başlar, uzun duruşta biter.
+- P'ye alınca yolculuk özeti ekranda görünür (izin verilirse pencere, her durumda bildirim). Yakın iki yolculuk için birleştirme bildirimi gelir.
+- İnternet yoksa rota boş zemin üzerine çizilir ve uyarı gösterilir.
 - Hıza göre renklendirilmiş rota (OpenStreetMap), başlangıç A ve bitiş B işaretleri.
-- Mesafe, süre, ortalama ve azami hız, çıkış/iniş (yumuşatılmış GPS rakımı).
+- Mesafe, süre, ortalama ve azami hız, elektrik, benzin, batarya, menzil, toplam tırmanış/iniş (yumuşatılmış GPS rakımı).
 - **Yolculuk birleştirici:** mola verip araç söndürülmüş iki kaydı tek yolculuk yapın. Uygulama yakın kayıtları *önerir*, kendi kendine birleştirmez. İstediğiniz zaman geri ayrılır. Mola süresi sürüş ortalamasını bozmaz.
-- **Zaman çizgisi:** kaydırıcıyla arabayı rota üzerinde gezdirin, değerleri "başlangıçtan bu ana", "bu andan sona" ve "toplam" olarak görün. İki uçlu aralık seçimi ve 1×/10×/60× oynatma vardır.
-- GPX ve CSV dışa aktarma, Türkçe/İngilizce arayüz, hesap veya bulut yok.
-
-Sonraki aşama (Faz 2, araç verisi): elektrik, yakıt, geri kazanım, batarya yüzdesi, şarj molası işaretleri, kWh/100 km ve L/100 km.
+- **Zaman çizgisi:** kaydırıcıyla arabayı rota üzerinde gezdirin, değerleri "bu ana kadar", "bu andan sonra" ve "toplam" olarak görün. İki uçlu aralık seçimi ve 1×/10×/60× oynatma vardır.
+- Türkçe/İngilizce arayüz, hesap veya bulut yok.
 
 ### Kurulum
 
@@ -31,7 +31,7 @@ Güncelleme: Hakkında → *Güncellemeleri denetle* bir QR kod gösterir; telef
 
 ### Teşhis raporu
 
-*Teşhis* ekranı bu aracın hangi veriyi bir uygulamaya açtığını okur (yalnızca okur). Raporu bir kez üretip geliştiriciye gönderin; Faz 2 bu rapora göre yazılır. Ayrıntı: [docs/FIRST-RUN.md](docs/FIRST-RUN.md).
+*Teşhis* ekranı bu aracın hangi veriyi bir uygulamaya açtığını okur (yalnızca okur). Araç verisiyle ilgili bir sorun olursa raporu geliştiriciye gönderin. Şasi numarası rapora yazılmaz. Ayrıntı: [docs/FIRST-RUN.md](docs/FIRST-RUN.md).
 
 ### Gizlilik
 
@@ -57,18 +57,18 @@ GPL-3.0-or-later. Bkz. [LICENSE](LICENSE) ve [AUTHORS](AUTHORS). Bu proje **sıf
 
 A trip recorder for BYD head units (DiLink 3, Android 10). It records where you went on a map, time, speed and altitude, lets you merge trips and replay a whole journey with a timeline.
 
-> **Status: version 0.1 (early).** GPS based. Electricity, fuel and regeneration are **not** in this version: they need the car's data link and will be added after the diagnostics report. The Android UI has not yet been tried on a real car.
+> **Status: version 0.2 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no ADB, no command is ever sent to the car); the position comes from GPS. The units of the car's values have not been verified while driving yet.
 
-### Features (0.1)
+### Features (0.2)
 
-- Automatic trip recording when the car moves; ends when it stops. A short ignition off/on continues the same trip.
+- Recording starts in D and ends in P. If the gear cannot be read it starts when the car moves and ends after a long stop.
+- A trip summary on screen when you select P (a window if allowed, always a notification), and a notification that offers to merge two trips that belong together.
+- Without internet the route is drawn on an empty background, with a note.
 - Route coloured by speed (OpenStreetMap) with A and B pins.
-- Distance, duration, average and top speed, ascent/descent (smoothed GPS altitude).
+- Distance, duration, average and top speed, electricity, fuel, battery, range, total climb/descent (smoothed GPS altitude).
 - **Trip merger:** join two records split by a stop. The app *suggests* nearby trips and never merges by itself. Splitting back is always possible. Break time does not distort the driving average.
-- **Timeline:** drag a slider to move the car along the route and see numbers "from start to now", "from now to end" and "total". Two-handle range selection and 1×/10×/60× playback.
-- GPX and CSV export, Turkish/English UI, no account or cloud.
-
-Next (phase 2, vehicle data): electricity, fuel, regeneration, battery %, charging breaks, kWh/100 km and L/100 km.
+- **Timeline:** drag a slider to move the car along the route and see numbers "up to now", "from now on" and "total". Two-handle range selection and 1×/10×/60× playback.
+- Turkish/English UI, no account or cloud.
 
 ### Install
 
@@ -80,7 +80,7 @@ Updates: About → *Check for updates* shows a QR code; scan it with your phone 
 
 ### Diagnostics report
 
-The *Diagnostics* screen reads which vehicle data this car exposes to an ordinary app (read only). Generate the report once and send it to the developer; phase 2 is written from it. See [docs/FIRST-RUN.md](docs/FIRST-RUN.md).
+The *Diagnostics* screen reads which vehicle data this car exposes to an ordinary app (read only). Send the report to the developer if something is wrong with the vehicle data; the chassis number is left out. See [docs/FIRST-RUN.md](docs/FIRST-RUN.md).
 
 ### Privacy
 

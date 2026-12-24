@@ -21,6 +21,9 @@ data class Stats(
     val maxPowerKw: Double? = null,
     val batteryFromPct: Double? = null,
     val batteryToPct: Double? = null,
+    /** Remaining range (battery and fuel together) at the first and last sample of the stretch. */
+    val rangeFromKm: Double? = null,
+    val rangeToKm: Double? = null,
 ) {
     val avgSpeedKmh: Double
         get() = if (durationMs > 0) distanceM / 1000.0 / (durationMs / 3_600_000.0) else 0.0
@@ -49,6 +52,8 @@ data class Stats(
         maxPowerKw = maxNullable(maxPowerKw, o.maxPowerKw),
         batteryFromPct = batteryFromPct ?: o.batteryFromPct,
         batteryToPct = o.batteryToPct ?: batteryToPct,
+        rangeFromKm = rangeFromKm ?: o.rangeFromKm,
+        rangeToKm = o.rangeToKm ?: rangeToKm,
     )
 
     companion object {

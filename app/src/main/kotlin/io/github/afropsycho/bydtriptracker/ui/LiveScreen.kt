@@ -3,6 +3,7 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,9 +41,9 @@ import kotlinx.coroutines.delay
 fun LiveScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
     val context = LocalContext.current
     val live by RecorderState.live.collectAsStateWithLifecycle()
-    val now by produceState(System.currentTimeMillis()) {
+    val now by produceState(SystemClock.elapsedRealtime()) {
         while (true) {
-            value = System.currentTimeMillis()
+            value = SystemClock.elapsedRealtime()
             delay(1000)
         }
     }
@@ -50,14 +51,14 @@ fun LiveScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
             trail = RecorderState.trail()
-            delay(3000)
+            delay(1000)
         }
     }
 
     val noPermission = !permissionGranted || live.status == RecStatus.NO_PERMISSION
-    val gpsStale = live.lastFixMs == 0L || now - live.lastFixMs > 10_000
+    val gpsStale = live.lastFixUptimeMs == 0L || now - live.lastFixUptimeMs > 10_000
     val recording = live.status == RecStatus.RECORDING
-    val elapsed = if (recording && live.tripStartMs > 0) (now - live.tripStartMs).coerceAtLeast(0) else 0L
+    val elapsed = live.elapsedMs.coerceAtLeast(0)
     val avg = if (elapsed > 0) live.distanceM / 1000.0 / (elapsed / 3_600_000.0) else 0.0
 
     Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -68,6 +69,7 @@ fun LiveScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
             when {
                 noPermission -> Chip(stringResource(R.string.status_no_permission), AppColors.Danger)
                 live.status == RecStatus.STOPPED -> Chip(stringResource(R.string.status_stopped), AppColors.Danger)
+                recording && gpsStale -> Chip(stringResource(R.string.status_recording_no_gps), AppColors.Warn)
                 recording -> Chip(stringResource(R.string.status_recording), AppColors.Accent)
                 gpsStale -> Chip(stringResource(R.string.status_no_gps), AppColors.Warn)
                 else -> Chip(stringResource(R.string.status_waiting), AppColors.Speed)
@@ -76,6 +78,12 @@ fun LiveScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(Fmt.num(live.speedKmh, 0), fontSize = 88.sp, fontWeight = FontWeight.Bold)
                 Text("km/h", fontSize = 22.sp, modifier = Modifier.padding(bottom = 16.dp))
+                live.gear?.let {
+                    Text(
+                        it, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = AppColors.Accent,
+                        modifier = Modifier.padding(start = 16.dp, bottom = 10.dp),
+                    )
+                }
             }
 
             Panel(Modifier.fillMaxWidth()) {
@@ -98,6 +106,19 @@ fun LiveScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
                         live.gpsAccuracyM?.let { "±" + Fmt.meters(it.toDouble()) } ?: Fmt.DASH,
                         Modifier.weight(1f),
                     )
+                }
+            }
+
+            if (live.vehicleData) {
+                Panel(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Stat(stringResource(R.string.label_battery), Fmt.percent(live.batteryPct), Modifier.weight(1f))
+                        Stat(stringResource(R.string.label_range), Fmt.km(live.rangeKm), Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth()) {
+                        Stat(stringResource(R.string.label_electric), Fmt.kwh(live.electricWh), Modifier.weight(1f))
+                        Stat(stringResource(R.string.label_fuel), Fmt.litres(live.fuelMl), Modifier.weight(1f))
+                    }
                 }
             }
 

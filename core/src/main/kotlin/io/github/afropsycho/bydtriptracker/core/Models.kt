@@ -23,13 +23,25 @@ data class Fix(
     val fuelMl: Double? = null,
     val regenWh: Double? = null,
     val powerKw: Double? = null,
+    /** Remaining range the car shows for its battery and for its fuel tank. */
+    val evRangeKm: Double? = null,
+    val fuelRangeKm: Double? = null,
 )
 
-/** Raw reading from the car, with the car's own absolute counters. Used from phase 2 on. */
+/** Raw reading from the car, with the car's own absolute counters. A value that is not available is null. */
 data class VehicleReading(
-    val batteryPct: Double?,
-    val electricWhCounter: Double?,
-    val fuelMlCounter: Double?,
-    val regenWhCounter: Double?,
-    val powerKw: Double?,
-)
+    val speedKmh: Double? = null,
+    val gear: Gear? = null,
+    val batteryPct: Double? = null,
+    val electricWhCounter: Double? = null,
+    val fuelMlCounter: Double? = null,
+    val powerKw: Double? = null,
+    val evRangeKm: Double? = null,
+    val fuelRangeKm: Double? = null,
+) {
+    val isEmpty: Boolean get() = this == NOTHING
+
+    companion object {
+        private val NOTHING = VehicleReading()
+    }
+}

@@ -24,16 +24,23 @@ enum class RecStatus {
 data class LiveState(
     val status: RecStatus = RecStatus.STOPPED,
     val gpsAccuracyM: Float? = null,
-    val lastFixMs: Long = 0,
+    /** Uptime clock at the last good fix, 0 when there was none. */
+    val lastFixUptimeMs: Long = 0,
     val lat: Double? = null,
     val lon: Double? = null,
     val speedKmh: Double = 0.0,
     val altM: Double? = null,
     val headingDeg: Double? = null,
     val distanceM: Double = 0.0,
-    val tripStartMs: Long = 0,
+    val elapsedMs: Long = 0,
     val tripMovingMs: Long = 0,
     val maxSpeedKmh: Double = 0.0,
+    /** Letter of the current gear, or null when the car does not tell. */
+    val gear: String? = null,
+    val batteryPct: Double? = null,
+    val rangeKm: Double? = null,
+    val electricWh: Double? = null,
+    val fuelMl: Double? = null,
     val source: String = "gps",
     val vehicleData: Boolean = false,
 )

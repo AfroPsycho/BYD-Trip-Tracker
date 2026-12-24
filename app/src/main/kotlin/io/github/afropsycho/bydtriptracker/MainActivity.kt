@@ -5,6 +5,7 @@ package io.github.afropsycho.bydtriptracker
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,6 +18,9 @@ import io.github.afropsycho.bydtriptracker.ui.AppRoot
 import io.github.afropsycho.bydtriptracker.ui.AppTheme
 
 class MainActivity : ComponentActivity() {
+
+    /** A trip to open, set when the person comes here from an end-of-drive notice. */
+    private val journeyToOpen = mutableStateOf<Long?>(null)
 
     private val locationGranted = mutableStateOf(false)
 
@@ -33,15 +37,28 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         refreshPermission()
+        if (savedInstanceState == null) readJourney(intent)
         setContent {
             AppTheme {
                 AppRoot(
+                    openJourney = journeyToOpen.value,
+                    onJourneyOpened = { journeyToOpen.value = null },
                     permissionGranted = locationGranted.value,
                     onRequestPermission = ::requestPermissions,
                     onLanguageChanged = { recreate() },
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readJourney(intent)
+    }
+
+    private fun readJourney(intent: Intent?) {
+        val id = intent?.getLongExtra(EXTRA_JOURNEY, -1L) ?: -1L
+        if (id > 0) journeyToOpen.value = id
     }
 
     override fun onResume() {
@@ -73,5 +90,9 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.ACCESS_BACKGROUND_LOCATION,
             ),
         )
+    }
+
+    companion object {
+        const val EXTRA_JOURNEY = "journey"
     }
 }

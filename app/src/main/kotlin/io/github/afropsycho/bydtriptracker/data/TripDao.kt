@@ -39,6 +39,13 @@ abstract class TripDao {
     @Query("SELECT * FROM segments WHERE open = 1 ORDER BY startMs DESC LIMIT 1")
     abstract suspend fun openSegment(): SegmentEntity?
 
+    /** The last finished drive: the car should still be where it ended. */
+    @Query("SELECT * FROM segments WHERE open = 0 ORDER BY endMs DESC LIMIT 1")
+    abstract suspend fun lastClosedSegment(): SegmentEntity?
+
+    @Query("SELECT * FROM segments ORDER BY startMs ASC")
+    abstract suspend fun allSegments(): List<SegmentEntity>
+
     @Query("DELETE FROM samples WHERE segmentId = :segmentId AND tMs > :afterMs")
     abstract suspend fun deleteSamplesAfter(segmentId: Long, afterMs: Long)
 

@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import android.util.DisplayMetrics
 import io.github.afropsycho.bydtriptracker.BuildConfig
+import io.github.afropsycho.bydtriptracker.core.Redact
 import java.net.InetSocketAddress
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -219,7 +220,7 @@ object Probe {
             }
             if (!isSafeGetter(m)) continue
             calls++
-            sb.append("  ").append(m.name).append(" = ").append(callWithTimeout(instance, m, executor)).append('\n')
+            sb.append("  ").append(m.name).append(" = ").append(Redact.value(m.name, callWithTimeout(instance, m, executor))).append('\n')
         }
         sb.append('\n')
     }

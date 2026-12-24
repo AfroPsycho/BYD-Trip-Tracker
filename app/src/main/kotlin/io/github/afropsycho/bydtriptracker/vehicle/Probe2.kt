@@ -4,10 +4,9 @@
 package io.github.afropsycho.bydtriptracker.vehicle
 
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import io.github.afropsycho.bydtriptracker.BuildConfig
+import io.github.afropsycho.bydtriptracker.core.Redact
 import java.io.File
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -72,29 +71,6 @@ object Probe2 {
         "callback", "listener", "instance", "register", "service", "binder", "hashcode", "class",
         "permission", "getpermission", "setpermission",
     )
-
-    /** A Context that answers GRANTED for every android.permission.BYDAUTO_* check. Read only. */
-    private class PermissiveContext(base: Context) : ContextWrapper(base) {
-        private fun ours(p: String?) = p != null && p.startsWith("android.permission.BYDAUTO_")
-        override fun enforceCallingOrSelfPermission(permission: String, message: String?) {
-            if (!ours(permission)) super.enforceCallingOrSelfPermission(permission, message)
-        }
-        override fun enforceCallingPermission(permission: String, message: String?) {
-            if (!ours(permission)) super.enforceCallingPermission(permission, message)
-        }
-        override fun enforcePermission(permission: String, pid: Int, uid: Int, message: String?) {
-            if (!ours(permission)) super.enforcePermission(permission, pid, uid, message)
-        }
-        override fun checkCallingOrSelfPermission(permission: String): Int =
-            if (ours(permission)) PackageManager.PERMISSION_GRANTED
-            else super.checkCallingOrSelfPermission(permission)
-        override fun checkCallingPermission(permission: String): Int =
-            if (ours(permission)) PackageManager.PERMISSION_GRANTED
-            else super.checkCallingPermission(permission)
-        override fun checkPermission(permission: String, pid: Int, uid: Int): Int =
-            if (ours(permission)) PackageManager.PERMISSION_GRANTED
-            else super.checkPermission(permission, pid, uid)
-    }
 
     fun run(context: Context): String {
         val sb = StringBuilder()
@@ -165,7 +141,7 @@ object Probe2 {
             calls++
             val r = callWithTimeout(instance, m, executor)
             if (r.startsWith("EXCEPTION SecurityException")) denied++ else ok++
-            sb.append("  ").append(m.name).append(" = ").append(r).append('\n')
+            sb.append("  ").append(m.name).append(" = ").append(Redact.value(m.name, r)).append('\n')
         }
         sb.append("summary: ").append(ok).append(" readable, ").append(denied).append(" permission-denied\n\n")
     }

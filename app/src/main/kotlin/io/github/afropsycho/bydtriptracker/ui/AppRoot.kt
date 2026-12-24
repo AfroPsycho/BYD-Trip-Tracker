@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,10 +47,23 @@ private const val ABOUT = "about"
 private const val DETAIL = "detail/"
 
 @Composable
-fun AppRoot(permissionGranted: Boolean, onRequestPermission: () -> Unit, onLanguageChanged: () -> Unit) {
+fun AppRoot(
+    openJourney: Long?,
+    onJourneyOpened: () -> Unit,
+    permissionGranted: Boolean,
+    onRequestPermission: () -> Unit,
+    onLanguageChanged: () -> Unit,
+) {
     val context = LocalContext.current
     val repo = remember { Repository(context) }
     var route by rememberSaveable { mutableStateOf(LIVE) }
+
+    LaunchedEffect(openJourney) {
+        if (openJourney != null) {
+            route = DETAIL + openJourney
+            onJourneyOpened()
+        }
+    }
 
     val items = listOf(
         LIVE to R.string.nav_live,

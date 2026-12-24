@@ -3,9 +3,11 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
 object AppColors {
@@ -15,7 +17,8 @@ object AppColors {
     val Accent = Color(0xFF3DDC97)
     val Warn = Color(0xFFFFB454)
     val Danger = Color(0xFFFF5A5F)
-    val Muted = Color(0xFF8FA1AE)
+    /** Labels and side notes: softer than white, still easy to read on the panels in daylight. */
+    val Muted = Color(0xFFC3D0DA)
     val Speed = Color(0xFF5BB8FF)
     val Altitude = Color(0xFFC49BFF)
     val Power = Color(0xFFFFB454)
@@ -29,9 +32,9 @@ private val Scheme = darkColorScheme(
     onPrimaryContainer = Color(0xFFBFFFE0),
     secondary = AppColors.Speed,
     background = AppColors.Bg,
-    onBackground = Color(0xFFE6EDF2),
+    onBackground = Color(0xFFFFFFFF),
     surface = AppColors.Panel,
-    onSurface = Color(0xFFE6EDF2),
+    onSurface = Color(0xFFFFFFFF),
     surfaceVariant = AppColors.PanelHigh,
     onSurfaceVariant = AppColors.Muted,
     error = AppColors.Danger,
@@ -39,5 +42,8 @@ private val Scheme = darkColorScheme(
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Scheme, content = content)
+    MaterialTheme(colorScheme = Scheme) {
+        // Text without a colour of its own would otherwise be black on the dark background.
+        CompositionLocalProvider(LocalContentColor provides Scheme.onBackground, content = content)
+    }
 }

@@ -11,11 +11,14 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Point
 import android.view.MotionEvent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -36,10 +39,8 @@ import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
-import kotlin.math.atan2
-import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
-import kotlin.math.sin
 
 /** The standard OpenStreetMap tiles. The OSM tile policy needs a real User-Agent (set in App) and a visible credit. */
 private val OSM_STANDARD = XYTileSource(
@@ -71,6 +72,8 @@ fun createMapView(context: Context): MapView {
             OSM_STANDARD
         },
     )
+    // What shows where there is no tile, and behind the route when there is no internet.
+    map.setBackgroundColor(Color.rgb(15, 20, 24))
     map.setMultiTouchControls(true)
     map.isTilesScaledToDpi = true
     map.minZoomLevel = 3.0
@@ -164,31 +167,15 @@ fun speedColor(kmh: Double): Int = when {
     else -> Color.rgb(255, 90, 95)
 }
 
-fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-    val p1 = Math.toRadians(lat1)
-    val p2 = Math.toRadians(lat2)
-    val dl = Math.toRadians(lon2 - lon1)
-    val y = sin(dl) * cos(p2)
-    val x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
-    return (Math.toDegrees(atan2(y, x)) + 360.0) % 360.0
-}
-
-/** Heading to draw the car with: the GPS bearing when there is one, otherwise from neighbouring points. */
-fun headingAt(t: Timeline, i: Int): Float {
-    val h = t.headingDeg[i]
-    if (!h.isNaN()) return h.toFloat()
-    val a = (i - 3).coerceAtLeast(0)
-    val b = (i + 3).coerceAtMost(t.size - 1)
-    if (a == b) return 0f
-    return bearing(t.lat[a], t.lon[a], t.lat[b], t.lon[b]).toFloat()
-}
-
 private fun routePolylines(t: Timeline): List<Polyline> {
     val out = ArrayList<Polyline>()
     if (t.size == 0) return out
     val cutAfter = HashSet<Int>()
     for (b in t.breaks) cutAfter.add(b.afterIndex)
-    val stride = max(1, t.size / 4000)
+    val path = t.path
+    val stride = max(1, t.size / 6000)
+    // On routes short enough to draw every sample, the line follows the same curve the car does.
+    val curved = stride == 1
 
     var cur = ArrayList<GeoPoint>()
     var runColor = speedColor(t.speedKmh[0])
@@ -211,7 +198,7 @@ private fun routePolylines(t: Timeline): List<Polyline> {
         val cut = i in cutAfter
         if (i % stride != 0 && !last && !cut) continue
         val color = speedColor(t.speedKmh[i])
-        val pt = GeoPoint(t.lat[i], t.lon[i])
+        val pt = GeoPoint(path.lat[i], path.lon[i])
         if (color != runColor && cur.isNotEmpty()) {
             // Start the next colour at the previous point so the line has no gap.
             val prev = cur.last()
@@ -220,6 +207,12 @@ private fun routePolylines(t: Timeline): List<Polyline> {
             runColor = color
         }
         cur.add(pt)
+        if (curved && !cut && !last && t.distM[i + 1] - t.distM[i] > CURVE_FROM_M) {
+            for (k in 1 until CURVE_PARTS) {
+                val p = path.at(i, k.toDouble() / CURVE_PARTS)
+                cur.add(GeoPoint(p.lat, p.lon))
+            }
+        }
         if (cut) {
             flush()
             cur = ArrayList()
@@ -229,6 +222,9 @@ private fun routePolylines(t: Timeline): List<Polyline> {
     flush()
     return out
 }
+
+private const val CURVE_FROM_M = 6.0
+private const val CURVE_PARTS = 4
 
 private fun breakLines(t: Timeline): List<Polyline> = t.breaks.map { b ->
     Polyline().apply {
@@ -283,12 +279,12 @@ fun MapLifecycle(map: MapView) {
 
 /**
  * The route of a journey on the map: coloured by speed, dashed lines across breaks, A and B pins,
- * numbered break pins, the car at [cursor] and an optional highlighted range.
+ * numbered break pins, the car at the moment [axisMs] of the drive axis and an optional highlighted range.
  */
 @Composable
 fun RouteMap(
     timeline: Timeline,
-    cursor: Int,
+    axisMs: State<Double>,
     range: IntRange?,
     showBreaks: Boolean,
     modifier: Modifier = Modifier,
@@ -333,15 +329,18 @@ fun RouteMap(
         map.invalidate()
     }
 
-    LaunchedEffect(timeline, cursor) {
+    // The position changes on every screen frame during playback. It is read here and not in the
+    // composition, so only the map is drawn again and the rest of the screen stays still.
+    LaunchedEffect(timeline) {
         if (timeline.size == 0) return@LaunchedEffect
-        val i = cursor.coerceIn(0, timeline.size - 1)
-        val p = GeoPoint(timeline.lat[i], timeline.lon[i])
-        car.point = p
-        car.headingDeg = headingAt(timeline, i)
-        val box = map.boundingBox
-        if (map.height > 0 && !box.contains(p)) map.controller.setCenter(p)
-        map.invalidate()
+        snapshotFlow { axisMs.value }.collect { at ->
+            val pose = timeline.path.at(at)
+            val p = GeoPoint(pose.lat, pose.lon)
+            car.point = p
+            car.headingDeg = pose.headingDeg.toFloat()
+            keepInView(map, p)
+            map.invalidate()
+        }
     }
 
     LaunchedEffect(timeline, range) {
@@ -354,16 +353,32 @@ fun RouteMap(
             val pts = ArrayList<GeoPoint>()
             var i = a
             while (i <= b) {
-                pts.add(GeoPoint(timeline.lat[i], timeline.lon[i]))
+                pts.add(GeoPoint(timeline.path.lat[i], timeline.path.lon[i]))
                 i += stride
             }
-            if (b % stride != a % stride || pts.size < 2) pts.add(GeoPoint(timeline.lat[b], timeline.lon[b]))
+            if (b % stride != a % stride || pts.size < 2) pts.add(GeoPoint(timeline.path.lat[b], timeline.path.lon[b]))
             highlight.setPoints(pts)
         }
         map.invalidate()
     }
 
-    AndroidView(factory = { map }, modifier = modifier.fillMaxSize())
+    Box(modifier.fillMaxSize()) {
+        AndroidView(factory = { map }, modifier = Modifier.fillMaxSize())
+        OfflineMapNotice(map)
+    }
+}
+
+/** Moves the map just enough to keep the car away from the edges, so the map glides along with it. */
+private fun keepInView(map: MapView, p: GeoPoint) {
+    if (map.width == 0 || map.height == 0) return
+    val px = map.projection.toPixels(p, null)
+    val mx = map.width / 5
+    val my = map.height / 5
+    val dx = if (px.x < mx) px.x - mx else if (px.x > map.width - mx) px.x - (map.width - mx) else 0
+    val dy = if (px.y < my) px.y - my else if (px.y > map.height - my) px.y - (map.height - my) else 0
+    if (dx == 0 && dy == 0) return
+    // Far away (the slider was moved, or another trip part began): jump there instead.
+    if (hypot(dx.toDouble(), dy.toDouble()) > map.width) map.controller.setCenter(p) else map.scrollBy(dx, dy)
 }
 
 /** A small map that follows the car and draws the trip so far. */
@@ -422,15 +437,18 @@ fun LiveMap(
         map.invalidate()
     }
 
-    AndroidView(
-        factory = { map },
-        modifier = modifier.fillMaxSize(),
-        update = {
-            // A touch on the map is fine; it just keeps following the car on the next fix.
-            it.setOnTouchListener { v, e ->
-                if (e.action == MotionEvent.ACTION_UP) v.performClick()
-                false
-            }
-        },
-    )
+    Box(modifier.fillMaxSize()) {
+        AndroidView(
+            factory = { map },
+            modifier = Modifier.fillMaxSize(),
+            update = {
+                // A touch on the map is fine; it just keeps following the car on the next fix.
+                it.setOnTouchListener { v, e ->
+                    if (e.action == MotionEvent.ACTION_UP) v.performClick()
+                    false
+                }
+            },
+        )
+        OfflineMapNotice(map)
+    }
 }

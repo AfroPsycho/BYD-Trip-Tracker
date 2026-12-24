@@ -4,8 +4,9 @@
 package io.github.afropsycho.bydtriptracker.data
 
 import android.content.Context
-import io.github.afropsycho.bydtriptracker.core.Fix
+import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.core.JourneyBrief
+import io.github.afropsycho.bydtriptracker.core.Merge
 import io.github.afropsycho.bydtriptracker.core.Stats
 import io.github.afropsycho.bydtriptracker.core.Timeline
 import kotlinx.coroutines.flow.Flow
@@ -48,10 +49,28 @@ class Repository(context: Context) {
         dao.segmentsOf(id).takeIf { it.isNotEmpty() }?.let { JourneyItem(id, it) }
 
     /** Reads all samples of a journey and lays them out for the timeline. Call off the main thread. */
-    suspend fun loadTimeline(journeyId: Long): Pair<Timeline, List<List<Fix>>> {
-        val segs = dao.segmentsOf(journeyId)
-        val fixes = segs.map { s -> dao.samplesOf(s.id).map { it.toFix() } }
-        return Timeline(fixes) to fixes
+    suspend fun loadTimeline(journeyId: Long): Timeline =
+        Timeline(dao.segmentsOf(journeyId).map { s -> dao.samplesOf(s.id).map { it.toFix() } })
+
+    /** The finished journey right before [journeyId], when the two look like one trip and nobody said no. */
+    suspend fun mergeCandidateFor(journeyId: Long, prefs: Prefs): JourneyItem? {
+        val closed = dao.allSegments().groupBy { it.journeyId }
+            .map { (id, segs) -> JourneyItem(id, segs) }
+            .filter { !it.isOpen }
+        val dismissed = prefs.dismissedMerges
+        val hit = Merge.suggest(
+            closed.map { it.brief },
+            maxGapMs = prefs.mergeGapHours * 3_600_000L,
+            maxDistanceM = prefs.mergeDistanceM.toDouble(),
+        ).firstOrNull { it.secondId == journeyId && Prefs.mergeKey(it.firstId, it.secondId) !in dismissed }
+        return hit?.let { h -> closed.firstOrNull { it.id == h.firstId } }
+    }
+
+    /** Merges two finished journeys by id. Does nothing when one of them is gone or still recording. */
+    suspend fun mergeIds(firstId: Long, secondId: Long) {
+        val a = journey(firstId) ?: return
+        val b = journey(secondId) ?: return
+        if (!a.isOpen && !b.isOpen) merge(listOf(a, b))
     }
 
     /** The earliest journey of the selection survives; the others are folded into it. */

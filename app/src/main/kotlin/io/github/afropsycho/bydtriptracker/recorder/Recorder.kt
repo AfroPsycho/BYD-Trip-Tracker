@@ -3,20 +3,24 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.recorder
 
+import android.os.SystemClock
 import io.github.afropsycho.bydtriptracker.Prefs
+import io.github.afropsycho.bydtriptracker.core.CounterTracker
 import io.github.afropsycho.bydtriptracker.core.DistanceAccumulator
 import io.github.afropsycho.bydtriptracker.core.Fix
+import io.github.afropsycho.bydtriptracker.core.Geo
 import io.github.afropsycho.bydtriptracker.core.SamplingPolicy
 import io.github.afropsycho.bydtriptracker.core.Timeline
 import io.github.afropsycho.bydtriptracker.core.TripDetector
 import io.github.afropsycho.bydtriptracker.core.TripEvent
+import io.github.afropsycho.bydtriptracker.core.VehicleReading
 import io.github.afropsycho.bydtriptracker.data.JourneyEntity
 import io.github.afropsycho.bydtriptracker.data.SampleEntity
 import io.github.afropsycho.bydtriptracker.data.SegmentEntity
 import io.github.afropsycho.bydtriptracker.data.TripDao
 import io.github.afropsycho.bydtriptracker.vehicle.VehicleProvider
 
-/** One position reading, already converted from the platform's Location. */
+/** One position reading, already converted from the platform's Location. The speed is the car's own when it gives one. */
 data class GpsFix(
     val tMs: Long,
     val lat: Double,
@@ -28,13 +32,16 @@ data class GpsFix(
 )
 
 /**
- * Turns a stream of GPS fixes into stored trips. Not thread safe: the service calls every
+ * Turns GPS fixes and the car's numbers into stored trips. Not thread safe: the service calls every
  * function from one single-threaded dispatcher.
+ *
+ * [onFinished] is told the journey of every trip that ends while the recorder is running and is kept.
  */
 class Recorder(
     private val dao: TripDao,
     private val prefs: Prefs,
     private val vehicle: VehicleProvider,
+    private val onFinished: (Long) -> Unit,
 ) {
     private var detector = TripDetector(prefs.detectorConfig())
     private val acc = DistanceAccumulator()
@@ -42,26 +49,39 @@ class Recorder(
     /** Everything stored (in memory) for the open segment. */
     private val current = ArrayList<Fix>()
     private val unsaved = ArrayList<Fix>()
+
+    /** Fixes from before a trip starts, so the route begins where the car really set off. */
     private val prebuffer = ArrayDeque<GpsFix>()
 
     private var segment: SegmentEntity? = null
+
+    /** When a trip started without a position yet: the moment on the uptime clock. */
+    private var pendingSinceUptime = -1L
+
     private var lastStoredMs = -1L
     private var lastFlushMs = 0L
-    private var lastFixMs = 0L
-    private var lastRaw: GpsFix? = null
-    private var holdLat = Double.NaN
-    private var holdLon = Double.NaN
+    private var lastTrailMs = 0L
+    private var lastFix: GpsFix? = null
+    private var lastFixUptime = 0L
+
+    /** Last time anything (GPS or car) reported, on the uptime clock. */
+    private var lastSignalUptime = 0L
+    private var hold: GpsFix? = null
     private var maxSpeed = 0.0
     private var movingMs = 0L
     private var lastMovingCheckMs = -1L
 
-    // Offsets that turn the car's absolute counters into "since this segment started".
-    private var baseElectric: Double? = null
-    private var baseFuel: Double? = null
-    private var baseRegen: Double? = null
-    private var rebaseTo: Fix? = null
+    // The car's lifetime counters turned into "since this trip started".
+    private val electric = CounterTracker(maxStep = 20_000.0, maxDrop = 1_000.0)
+    private val fuel = CounterTracker(maxStep = 5_000.0, maxDrop = 0.0)
 
     val isRecording: Boolean get() = detector.state == TripDetector.State.RECORDING
+
+    /** Now, on the clock of the GPS fixes; the head unit's own clock can be off by a lot after a boot. */
+    private fun clock(): Long {
+        val f = lastFix ?: return System.currentTimeMillis()
+        return f.tMs + (SystemClock.elapsedRealtime() - lastFixUptime)
+    }
 
     /** Call once when the service starts: carries on with, or closes, a trip that was left open. */
     suspend fun restore(nowMs: Long) {
@@ -77,18 +97,19 @@ class Recorder(
         val last = fixes.last()
         val cfg = prefs.detectorConfig()
         if (nowMs - last.tMs < cfg.endStillMs) {
-            // Ignition went off and on again within the limit: still the same trip.
+            // The head unit restarted within the limit: still the same trip, unless the car is in P.
             detector.resumeRecording()
             acc.restore(last.distM, last.lat, last.lon, last.tMs, last.speedKmh)
             lastStoredMs = last.tMs
-            lastFixMs = last.tMs
+            lastSignalUptime = SystemClock.elapsedRealtime()
             lastFlushMs = nowMs
             maxSpeed = fixes.maxOf { it.speedKmh }
-            rebaseTo = last
+            electric.restore(fixes.lastOrNull { it.electricWh != null }?.electricWh)
+            fuel.restore(fixes.lastOrNull { it.fuelMl != null }?.fuelMl)
             publishTrail()
-            publish(null, RecStatus.RECORDING)
+            publish(RecStatus.RECORDING)
         } else {
-            finishSegment(last.tMs)
+            finishSegment(parked = false, tell = false)
         }
     }
 
@@ -98,95 +119,124 @@ class Recorder(
         if (wasRecording) detector.resumeRecording()
     }
 
-    suspend fun onGps(raw: GpsFix) {
-        lastRaw = raw
-        val accuracy = raw.accuracyM
+    /** A new position. [speedKmh] is null when the source has no speed (network positions). */
+    suspend fun onGps(position: GpsFix, speedKmh: Double?) {
+        val car = vehicle.read()
+        val accuracy = position.accuracyM
         if (accuracy != null && accuracy > MAX_ACCURACY_M) {
-            publish(raw, if (isRecording) RecStatus.RECORDING else RecStatus.WAITING)
+            publish(status(), accuracy)
             return
         }
-        lastFixMs = raw.tMs
+        val speed = car?.speedKmh ?: speedKmh ?: return
+        val raw = position.copy(speedKmh = speed)
 
-        // A stationary receiver wanders; keep the last position while the car is not moving.
-        val fix = if (raw.speedKmh < STILL_KMH && !holdLat.isNaN()) {
-            raw.copy(lat = holdLat, lon = holdLon)
+        // A stationary receiver wanders; keep the best position while the car is not moving.
+        val held = hold
+        val fix = if (speed < STILL_KMH && held != null && (held.accuracyM ?: 0.0) <= (accuracy ?: MAX_ACCURACY_M)) {
+            raw.copy(lat = held.lat, lon = held.lon, accuracyM = held.accuracyM)
         } else {
-            holdLat = raw.lat
-            holdLon = raw.lon
             raw
         }
+        hold = if (speed < STILL_KMH) fix else fix.copy(accuracyM = null)
+        val before = lastFix
+        val beforeUptime = lastFixUptime
+        lastFix = fix
+        lastFixUptime = SystemClock.elapsedRealtime()
+        lastSignalUptime = lastFixUptime
 
         if (!isRecording) {
             prebuffer.addLast(fix)
-            while (prebuffer.size > 12 || (prebuffer.isNotEmpty() && fix.tMs - prebuffer.first().tMs > 15_000)) {
-                prebuffer.removeFirst()
-            }
+            while (prebuffer.isNotEmpty() && fix.tMs - prebuffer.first().tMs > PREBUFFER_MS) prebuffer.removeFirst()
         }
 
-        var startedNow = false
-        when (val ev = detector.onFix(fix.tMs, fix.speedKmh)) {
+        var added = false
+        // The detector only measures durations, so it runs on the uptime clock, which never jumps.
+        when (val ev = detector.onFix(lastFixUptime, speed, car?.gear)) {
             is TripEvent.Start -> {
-                startSegment(ev.fromMs, fix.tMs)
-                startedNow = true
+                startTrip(lastFixUptime - ev.fromMs, car)
+                added = segment != null
             }
             is TripEvent.End -> {
-                finishSegment(ev.atMs)
-                publish(fix, RecStatus.WAITING)
+                endTrip(ev)
                 return
             }
             TripEvent.None -> Unit
         }
         if (isRecording) {
-            // The fix that started the trip was already added together with the ones before it.
-            if (!startedNow) append(fix)
+            count(car)
+            if (segment == null) {
+                openPending(fix, before, beforeUptime)
+            } else if (!added) {
+                append(fix, car)
+            }
             if (fix.tMs - lastFlushMs >= FLUSH_MS) flush(fix.tMs)
+            if (fix.tMs - lastTrailMs >= TRAIL_MS) publishTrail()
         }
-        publish(fix, if (isRecording) RecStatus.RECORDING else RecStatus.WAITING)
+        publish(status(), accuracy)
     }
 
-    /** Called about every 30 seconds so a trip also ends when the fixes stop coming. */
-    suspend fun tick(nowMs: Long) {
-        val ev = detector.endIfSilent(nowMs, lastFixMs)
+    /** Called about twice a second: starts and ends trips by gear even while GPS has nothing to say. */
+    suspend fun onVehicle() {
+        val car = vehicle.read() ?: return
+        val uptime = SystemClock.elapsedRealtime()
+        lastSignalUptime = uptime
+        // Without the car's speed, GPS drives the detector; only the gear is passed on here.
+        val speed = car.speedKmh ?: lastFix?.speedKmh ?: 0.0
+        when (val ev = detector.onFix(uptime, speed, car.gear)) {
+            is TripEvent.Start -> startTrip(uptime - ev.fromMs, car)
+            is TripEvent.End -> {
+                endTrip(ev)
+                return
+            }
+            TripEvent.None -> if (isRecording) count(car)
+        }
+        publish(status())
+    }
+
+    /** Called about every 30 seconds so a trip also ends when nothing reports any more. */
+    suspend fun tick() {
+        val now = clock()
+        val ev = detector.endIfSilent(SystemClock.elapsedRealtime(), lastSignalUptime)
         if (ev is TripEvent.End) {
-            finishSegment(ev.atMs)
-            publish(null, RecStatus.WAITING)
-        } else if (isRecording && nowMs - lastFlushMs >= FLUSH_MS) {
-            flush(nowMs)
+            endTrip(ev)
+        } else if (isRecording && now - lastFlushMs >= FLUSH_MS) {
+            flush(now)
         }
     }
 
     /** The person pressed "start now". */
     suspend fun manualStart() {
-        val raw = lastRaw ?: return
         if (isRecording) return
-        detector.resumeRecording()
-        prebuffer.clear()
-        prebuffer.addLast(raw)
-        startSegment(raw.tMs, raw.tMs)
-        publish(raw, RecStatus.RECORDING)
+        detector.manualStart()
+        lastSignalUptime = SystemClock.elapsedRealtime()
+        startTrip(0, vehicle.read())
+        publish(status())
     }
 
     /** The person pressed "finish". */
     suspend fun manualStop() {
         if (!isRecording) return
-        finishSegment(lastFixMs)
-        publish(lastRaw, RecStatus.WAITING)
+        detector.manualStop()
+        finishSegment(parked = true, tell = true)
+        publish(RecStatus.WAITING)
     }
 
     /** The service is going away: save what is in memory but leave the trip open so it can resume. */
-    suspend fun shutdown(nowMs: Long) {
-        if (isRecording) flush(nowMs)
+    suspend fun shutdown() {
+        if (isRecording) flush(clock())
     }
 
     // ---------------------------------------------------------------------------------------
 
-    private suspend fun startSegment(fromMs: Long, nowMs: Long) {
-        val start = prebuffer.firstOrNull { it.tMs >= fromMs } ?: prebuffer.lastOrNull() ?: return
-        val journeyId = dao.insertJourney(JourneyEntity(createdMs = nowMs))
-        val seed = emptySegment(journeyId, start)
-        val id = dao.insertSegment(seed)
-        segment = seed.copy(id = id)
+    private fun status() = if (isRecording) RecStatus.RECORDING else RecStatus.WAITING
 
+    private fun count(car: VehicleReading?) {
+        electric.update(car?.electricWhCounter)
+        fuel.update(car?.fuelMlCounter)
+    }
+
+    /** [agoMs] is how long ago the trip really began. */
+    private suspend fun startTrip(agoMs: Long, car: VehicleReading?) {
         current.clear()
         unsaved.clear()
         acc.reset()
@@ -194,15 +244,53 @@ class Recorder(
         maxSpeed = 0.0
         movingMs = 0
         lastMovingCheckMs = -1
-        baseElectric = null
-        baseFuel = null
-        baseRegen = null
-        rebaseTo = null
-        lastFlushMs = nowMs
+        electric.restore(null)
+        fuel.restore(null)
+        count(car)
 
-        val seedFixes = prebuffer.filter { it.tMs >= start.tMs }
+        val now = clock()
+        val recent = prebuffer.lastOrNull()
+        if (recent == null || now - recent.tMs > FRESH_MS) {
+            // No position yet (garage, or GPS still starting up). The trip opens with the first one.
+            pendingSinceUptime = SystemClock.elapsedRealtime() - agoMs.coerceIn(0, PREBUFFER_MS)
+            prebuffer.clear()
+            return
+        }
+        val seeds = prebuffer.filter { it.tMs >= now - agoMs - LEAD_IN_MS }.ifEmpty { listOf(recent) }
         prebuffer.clear()
-        for (f in seedFixes) append(f)
+        openSegment(seeds, car)
+    }
+
+    /**
+     * The first position after a start without one. When the car is still near the place it was last
+     * seen, the route begins there and not at the point where GPS woke up.
+     */
+    private suspend fun openPending(fix: GpsFix, before: GpsFix?, beforeUptime: Long) {
+        val sinceMs = SystemClock.elapsedRealtime() - pendingSinceUptime
+        val startMs = fix.tMs - sinceMs
+        val seenThisBoot = before != null && beforeUptime > 0
+        val parked = if (seenThisBoot) null else dao.lastClosedSegment()
+        val lat = before?.lat ?: parked?.endLat
+        val lon = before?.lon ?: parked?.endLon
+        val near = lat != null && lon != null && Geo.distanceM(lat, lon, fix.lat, fix.lon) <= ANCHOR_M
+        val seeds = if (near && sinceMs >= 1000) {
+            listOf(fix.copy(tMs = startMs, lat = lat!!, lon = lon!!, altM = before?.altM, speedKmh = 0.0, headingDeg = null), fix)
+        } else {
+            listOf(fix)
+        }
+        pendingSinceUptime = -1
+        openSegment(seeds, vehicle.read())
+    }
+
+    private suspend fun openSegment(seeds: List<GpsFix>, car: VehicleReading?) {
+        val start = seeds.first()
+        val journeyId = dao.insertJourney(JourneyEntity(createdMs = start.tMs))
+        val seed = emptySegment(journeyId, start)
+        val id = dao.insertSegment(seed)
+        segment = seed.copy(id = id)
+        lastFlushMs = seeds.last().tMs
+        for (f in seeds) append(f, car)
+        publishTrail()
     }
 
     private fun emptySegment(journeyId: Long, at: GpsFix) = SegmentEntity(
@@ -210,10 +298,10 @@ class Recorder(
         distanceM = 0.0, durationMs = 0, movingMs = 0, maxSpeedKmh = 0.0, ascentM = 0.0, descentM = 0.0,
         startLat = at.lat, startLon = at.lon, endLat = at.lat, endLon = at.lon,
         electricWh = null, fuelMl = null, regenWh = null, maxPowerKw = null,
-        batteryFromPct = null, batteryToPct = null, source = vehicle.name,
+        batteryFromPct = null, batteryToPct = null, rangeFromKm = null, rangeToKm = null, source = vehicle.name,
     )
 
-    private fun append(g: GpsFix) {
+    private fun append(g: GpsFix, car: VehicleReading?, force: Boolean = false) {
         val dist = acc.add(g.tMs, g.lat, g.lon, g.speedKmh)
         if (g.speedKmh > maxSpeed) maxSpeed = g.speedKmh
         if (lastMovingCheckMs >= 0 && g.speedKmh >= Timeline.MOVING_KMH) {
@@ -221,39 +309,30 @@ class Recorder(
         }
         lastMovingCheckMs = g.tMs
 
-        if (!SamplingPolicy.shouldStore(lastStoredMs, g.tMs, g.speedKmh)) return
-        val r = vehicle.read()
-        var elec: Double? = null
-        var fuel: Double? = null
-        var regen: Double? = null
-        if (r != null) {
-            val keep = rebaseTo
-            // Local copies: a property of a class from another module cannot be smart-cast.
-            val eCounter = r.electricWhCounter
-            val fCounter = r.fuelMlCounter
-            val rCounter = r.regenWhCounter
-            if (eCounter != null) {
-                val base = baseElectric ?: (eCounter - (keep?.electricWh ?: 0.0)).also { baseElectric = it }
-                elec = eCounter - base
-            }
-            if (fCounter != null) {
-                val base = baseFuel ?: (fCounter - (keep?.fuelMl ?: 0.0)).also { baseFuel = it }
-                fuel = fCounter - base
-            }
-            if (rCounter != null) {
-                val base = baseRegen ?: (rCounter - (keep?.regenWh ?: 0.0)).also { baseRegen = it }
-                regen = rCounter - base
-            }
-            rebaseTo = null
-        }
+        if (!force && !SamplingPolicy.shouldStore(lastStoredMs, g.tMs, g.speedKmh)) return
         val fix = Fix(
             tMs = g.tMs, lat = g.lat, lon = g.lon, altM = g.altM, speedKmh = g.speedKmh,
             headingDeg = g.headingDeg, accuracyM = g.accuracyM, distM = dist,
-            batteryPct = r?.batteryPct, electricWh = elec, fuelMl = fuel, regenWh = regen, powerKw = r?.powerKw,
+            batteryPct = car?.batteryPct, electricWh = electric.total, fuelMl = fuel.total,
+            powerKw = car?.powerKw, evRangeKm = car?.evRangeKm, fuelRangeKm = car?.fuelRangeKm,
         )
         current.add(fix)
         unsaved.add(fix)
         lastStoredMs = g.tMs
+    }
+
+    private fun SegmentEntity.withStats(fixes: List<Fix>): SegmentEntity {
+        val s = Timeline(listOf(fixes)).total()
+        val last = fixes.last()
+        return copy(
+            endMs = last.tMs,
+            distanceM = s.distanceM, durationMs = s.durationMs, movingMs = s.movingMs,
+            maxSpeedKmh = s.maxSpeedKmh, ascentM = s.ascentM, descentM = s.descentM,
+            endLat = last.lat, endLon = last.lon,
+            electricWh = s.electricWh, fuelMl = s.fuelMl, regenWh = s.regenWh, maxPowerKw = s.maxPowerKw,
+            batteryFromPct = s.batteryFromPct, batteryToPct = s.batteryToPct,
+            rangeFromKm = s.rangeFromKm, rangeToKm = s.rangeToKm,
+        )
     }
 
     private suspend fun flush(nowMs: Long) {
@@ -263,52 +342,51 @@ class Recorder(
             unsaved.clear()
         }
         if (current.isNotEmpty()) {
-            val s = Timeline(listOf(current)).total()
-            val updated = seg.copy(
-                endMs = current.last().tMs,
-                distanceM = s.distanceM, durationMs = s.durationMs, movingMs = s.movingMs,
-                maxSpeedKmh = s.maxSpeedKmh, ascentM = s.ascentM, descentM = s.descentM,
-                endLat = current.last().lat, endLon = current.last().lon,
-                electricWh = s.electricWh, fuelMl = s.fuelMl, regenWh = s.regenWh, maxPowerKw = s.maxPowerKw,
-                batteryFromPct = s.batteryFromPct, batteryToPct = s.batteryToPct,
-            )
+            val updated = seg.withStats(current)
             dao.updateSegment(updated)
             segment = updated
         }
         lastFlushMs = nowMs
-        publishTrail()
     }
 
-    private suspend fun finishSegment(atMs: Long) {
+    private suspend fun endTrip(ev: TripEvent.End) {
+        finishSegment(parked = ev.parked, tell = true)
+        publish(RecStatus.WAITING)
+    }
+
+    /**
+     * Closes the open trip. When the driver ended it ([parked]) it is kept up to this moment;
+     * otherwise the long standstill that ended it is cut off.
+     */
+    private suspend fun finishSegment(parked: Boolean, tell: Boolean) {
+        pendingSinceUptime = -1
         val seg = segment
-        if (seg == null) {
-            detector.reset()
-            return
-        }
-        flush(atMs)
-        val trimmed = SamplingPolicy.trimTrailingStill(current)
-        val distance = trimmed.lastOrNull()?.distM ?: 0.0
-        if (trimmed.isEmpty() || distance < MIN_TRIP_M) {
-            dao.deleteJourney(seg.journeyId)
-        } else {
-            dao.deleteSamplesAfter(seg.id, trimmed.last().tMs)
-            val s = Timeline(listOf(trimmed)).total()
-            dao.updateSegment(
-                (segment ?: seg).copy(
-                    open = false, endMs = trimmed.last().tMs,
-                    distanceM = s.distanceM, durationMs = s.durationMs, movingMs = s.movingMs,
-                    maxSpeedKmh = s.maxSpeedKmh, ascentM = s.ascentM, descentM = s.descentM,
-                    endLat = trimmed.last().lat, endLon = trimmed.last().lon,
-                    electricWh = s.electricWh, fuelMl = s.fuelMl, regenWh = s.regenWh, maxPowerKw = s.maxPowerKw,
-                    batteryFromPct = s.batteryFromPct, batteryToPct = s.batteryToPct,
-                ),
-            )
+        if (seg != null) {
+            val fix = lastFix
+            val now = clock()
+            // Not when GPS has been away for long: the last position could be far from here.
+            if (parked && fix != null && now > lastStoredMs && now - fix.tMs < FRESH_MS) {
+                val car = vehicle.read()
+                count(car)
+                append(fix.copy(tMs = now, speedKmh = 0.0), car, force = true)
+            }
+            flush(now)
+            val kept = if (parked) current.toList() else SamplingPolicy.trimTrailingStill(current)
+            val distance = kept.lastOrNull()?.distM ?: 0.0
+            if (kept.isEmpty() || distance < MIN_TRIP_M) {
+                dao.deleteJourney(seg.journeyId)
+            } else {
+                dao.deleteSamplesAfter(seg.id, kept.last().tMs)
+                dao.updateSegment((segment ?: seg).withStats(kept).copy(open = false))
+                if (tell) onFinished(seg.journeyId)
+            }
         }
         segment = null
         current.clear()
         unsaved.clear()
         prebuffer.clear()
-        detector.reset()
+        // The place it stands is where the next trip starts.
+        lastFix?.let { prebuffer.addLast(it.copy(speedKmh = 0.0)) }
         RecorderState.setTrail(DoubleArray(0), DoubleArray(0))
     }
 
@@ -317,26 +395,36 @@ class Recorder(
         val lat = DoubleArray(n) { current[it].lat }
         val lon = DoubleArray(n) { current[it].lon }
         RecorderState.setTrail(lat, lon)
+        lastTrailMs = lastStoredMs
     }
 
-    private fun publish(g: GpsFix?, status: RecStatus) {
+    private fun publish(status: RecStatus, accuracyM: Double? = null) {
+        val g = lastFix
+        val car = vehicle.read()
+        val ev = car?.evRangeKm
+        val fuelRange = car?.fuelRangeKm
         RecorderState.update { old ->
             val recording = status == RecStatus.RECORDING
             old.copy(
                 status = status,
-                gpsAccuracyM = g?.accuracyM?.toFloat() ?: old.gpsAccuracyM,
-                lastFixMs = g?.tMs ?: old.lastFixMs,
+                gpsAccuracyM = accuracyM?.toFloat() ?: old.gpsAccuracyM,
+                lastFixUptimeMs = if (g != null) lastFixUptime else old.lastFixUptimeMs,
                 lat = g?.lat ?: old.lat,
                 lon = g?.lon ?: old.lon,
-                speedKmh = g?.speedKmh ?: old.speedKmh,
+                speedKmh = car?.speedKmh ?: g?.speedKmh ?: old.speedKmh,
                 altM = g?.altM ?: old.altM,
                 headingDeg = g?.headingDeg ?: old.headingDeg,
                 distanceM = if (recording) acc.totalM else 0.0,
-                tripStartMs = if (recording) (segment?.startMs ?: old.tripStartMs) else 0,
+                elapsedMs = if (recording) segment?.let { clock() - it.startMs } ?: 0 else 0,
                 tripMovingMs = if (recording) movingMs else 0,
                 maxSpeedKmh = if (recording) maxSpeed else 0.0,
+                gear = car?.gear?.name,
+                batteryPct = car?.batteryPct,
+                rangeKm = if (ev == null && fuelRange == null) null else (ev ?: 0.0) + (fuelRange ?: 0.0),
+                electricWh = if (recording) electric.total else null,
+                fuelMl = if (recording) fuel.total else null,
                 source = vehicle.name,
-                vehicleData = vehicle.providesVehicleData,
+                vehicleData = car != null,
             )
         }
     }
@@ -346,5 +434,16 @@ class Recorder(
         private const val STILL_KMH = 1.0
         private const val MIN_TRIP_M = 50.0
         private const val FLUSH_MS = 10_000L
+        private const val TRAIL_MS = 2_000L
+
+        /** How much is remembered from before a trip starts. */
+        private const val PREBUFFER_MS = 120_000L
+
+        /** The route begins this much before the start signal. */
+        private const val LEAD_IN_MS = 5_000L
+        private const val FRESH_MS = 10_000L
+
+        /** A first position farther than this from the last known place does not belong to the same start. */
+        private const val ANCHOR_M = 1_500.0
     }
 }

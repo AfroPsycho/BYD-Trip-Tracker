@@ -54,6 +54,8 @@ data class SegmentEntity(
     val maxPowerKw: Double?,
     val batteryFromPct: Double?,
     val batteryToPct: Double?,
+    val rangeFromKm: Double?,
+    val rangeToKm: Double?,
     /** "gps" or the name of the vehicle data source. */
     val source: String,
 ) {
@@ -70,6 +72,8 @@ data class SegmentEntity(
         maxPowerKw = maxPowerKw,
         batteryFromPct = batteryFromPct,
         batteryToPct = batteryToPct,
+        rangeFromKm = rangeFromKm,
+        rangeToKm = rangeToKm,
     )
 }
 
@@ -101,11 +105,13 @@ data class SampleEntity(
     val fuelMl: Double?,
     val regenWh: Double?,
     val powerKw: Double?,
+    val evRangeKm: Double?,
+    val fuelRangeKm: Double?,
 ) {
     fun toFix() = Fix(
         tMs = tMs, lat = lat, lon = lon, altM = altM, speedKmh = speedKmh, headingDeg = headingDeg,
         accuracyM = accuracyM, distM = distM, batteryPct = batteryPct, electricWh = electricWh,
-        fuelMl = fuelMl, regenWh = regenWh, powerKw = powerKw,
+        fuelMl = fuelMl, regenWh = regenWh, powerKw = powerKw, evRangeKm = evRangeKm, fuelRangeKm = fuelRangeKm,
     )
 
     companion object {
@@ -113,7 +119,7 @@ data class SampleEntity(
             segmentId = segmentId, tMs = f.tMs, lat = f.lat, lon = f.lon, altM = f.altM,
             speedKmh = f.speedKmh, headingDeg = f.headingDeg, accuracyM = f.accuracyM, distM = f.distM,
             batteryPct = f.batteryPct, electricWh = f.electricWh, fuelMl = f.fuelMl,
-            regenWh = f.regenWh, powerKw = f.powerKw,
+            regenWh = f.regenWh, powerKw = f.powerKw, evRangeKm = f.evRangeKm, fuelRangeKm = f.fuelRangeKm,
         )
     }
 }

@@ -49,7 +49,7 @@ fun DiagnosticsScreen() {
     var report by remember { mutableStateOf("") }
     var savedPath by remember { mutableStateOf<String?>(null) }
     var reportFile by remember { mutableStateOf("byd-trip-tracker-diagnostics.txt") }
-    val chooser = stringResource(R.string.export_chooser)
+    val chooser = stringResource(R.string.share_chooser)
 
     // Runs a probe off the main thread, shows the text and saves it next to the app's files.
     fun runProbe(fileName: String, probe: () -> String) {

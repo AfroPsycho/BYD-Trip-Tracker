@@ -26,10 +26,10 @@
     <string name="label_max_speed">Maks. hız</string>
     <string name="label_altitude">Rakım</string>
     <string name="label_gps_accuracy">GPS doğruluğu</string>
-    <string name="label_ascent">Çıkış</string>
-    <string name="label_descent">İniş</string>
+    <string name="label_ascent">Toplam tırmanış</string>
+    <string name="label_descent">Toplam iniş</string>
     <string name="label_electric">Elektrik</string>
-    <string name="label_fuel">Yakıt</string>
+    <string name="label_fuel">Benzin</string>
     <string name="label_regen">Geri kazanım</string>
     <string name="label_kwh100">kWh / 100 km</string>
     <string name="label_l100">L / 100 km</string>
@@ -58,18 +58,18 @@
 
     <!-- Canlı ekran -->
     <string name="status_recording">Yolculuk kaydediliyor</string>
-    <string name="status_waiting">Aracın hareket etmesi bekleniyor</string>
+    <string name="status_waiting">Bekleniyor: D\'ye alınca kayıt başlar</string>
     <string name="status_no_gps">GPS sinyali bekleniyor</string>
     <string name="status_no_permission">Konum izni yok</string>
     <string name="status_stopped">Kayıt servisi çalışmıyor</string>
     <string name="source_gps">Veri kaynağı: GPS</string>
-    <string name="source_vehicle">Veri kaynağı: GPS ve araç verisi</string>
-    <string name="hint_no_vehicle_data">Elektrik, yakıt ve geri kazanım için aracın veri bağlantısı gerekir ve bu sürümde henüz yok. Eklenebilmesi için Teşhis ekranını bir kez çalıştırın.</string>
+    <string name="source_vehicle">Veri kaynağı: araç ve GPS</string>
+    <string name="hint_no_vehicle_data">Araç verisi şu an okunamıyor. Hız ve konum GPS\'ten alınır; elektrik, benzin, batarya ve menzil kaydedilmez.</string>
     <string name="hint_background_title">Arka planda kayıt için</string>
     <string name="hint_background_body">BYD\'nin \"Disable background Apps\" (arka plan uygulamalarını devre dışı bırak) anahtarı KAPALI olmalı; yoksa uygulama ekranda değilken kayıt durur. BYD bu anahtarı her kurulum veya güncellemede sıfırlar; her güncellemeden sonra kontrol edin ve multimedya ünitesini bir kez yeniden başlatın.</string>
 
     <!-- Yolculuk listesi -->
-    <string name="trips_empty">Henüz yolculuk yok. Araç hareket etmeye başlayınca otomatik kaydedilir.</string>
+    <string name="trips_empty">Henüz yolculuk yok. Aracı D\'ye alınca kayıt kendiliğinden başlar, P\'ye alınca biter.</string>
     <string name="badge_parts">%1$d parça</string>
     <string name="badge_recording">Kaydediliyor</string>
     <string name="hint_select_to_merge">Birbirine ait yolculuklara dokunun, sonra Birleştir\'e basın.</string>
@@ -97,16 +97,14 @@
     <string name="cursor_elapsed">Sürüş süresi</string>
     <string name="cursor_driven">Gidilen yol</string>
     <string name="cursor_on_break">Burada mola: %1$s, araç %2$s yer değiştirdi</string>
-    <string name="col_before">Başlangıçtan bu ana kadar</string>
-    <string name="col_after">Bu andan sona kadar</string>
+    <string name="col_before">Bu ana kadar</string>
+    <string name="col_after">Bu andan sonra</string>
     <string name="col_total">Toplam</string>
     <string name="col_range_before">Önce</string>
     <string name="col_range_selected">Seçili</string>
     <string name="col_range_after">Sonra</string>
     <string name="breaks_title">Molalar (%1$d)</string>
     <string name="break_moved">Molada araç konumu %1$s değişti</string>
-    <string name="export_chooser">Yolculuk dosyasını paylaş</string>
-    <string name="export_saved">Kaydedildi:</string>
     <string name="delete_title">Bu yolculuk silinsin mi?</string>
     <string name="delete_body">Rota ve tüm değerleri bu cihazdan silinir. Geri alınamaz.</string>
 
@@ -120,7 +118,7 @@
     <string name="record_duration">En uzun süre</string>
 
     <!-- Teşhis -->
-    <string name="diag_intro">Bu araç, bir uygulamanın hangi araç verilerini okumasına izin veriyor, onu denetler. Denediği sınıf adları topluluk notlarından alınmış adaylardır; sizin yazılımınızda farklı olabilir. Yalnızca okur, araçta hiçbir şeyi değiştirmez. Bir kez çalıştırıp raporu geliştiriciye gönderin; elektrik, yakıt ve geri kazanım desteği bu rapora göre eklenir.</string>
+    <string name="diag_intro">Bu aracın bir uygulamaya hangi verileri açtığını denetler. Yalnızca okur, araçta hiçbir şeyi değiştirmez. Araç verisiyle ilgili bir sorun olursa raporu geliştiriciye gönderin. Şasi numarası rapora yazılmaz.</string>
     <string name="diag_run">Teşhisi çalıştır</string>
     <string name="diag_share">Raporu paylaş</string>
     <string name="diag_saved">Kaydedildi: %1$s</string>
@@ -138,7 +136,7 @@
     <string name="set_price_kwh">TL / kWh</string>
     <string name="set_price_litre">TL / litre</string>
     <string name="set_recording">Kayıt ve birleştirme</string>
-    <string name="set_still_minutes">Durunca yolculuğu bitir (dk)</string>
+    <string name="set_still_minutes">Vites okunamazsa: durunca bitir (en az 5 dk)</string>
     <string name="set_merge_hours">Birleştirmeyi öner: süre (saat)</string>
     <string name="set_merge_metres">…ve uzaklık (metre)</string>
     <string name="set_map">Harita</string>
@@ -156,8 +154,30 @@
     <string name="about_license">GNU GPL sürüm 3 veya üzeri altında özgür yazılım.</string>
     <string name="about_warranty">HİÇBİR GARANTİ YOKTUR. Lisans koşulları içinde kopyalayabilir, değiştirebilir ve paylaşabilirsiniz. Tam metin kaynak koddaki LICENSE dosyasındadır.</string>
     <string name="about_libs">Kullanılanlar</string>
-    <string name="about_disclaimer">Bağımsız bir topluluk projesidir; BYD tarafından yapılmamıştır, onaylanmamıştır ve desteklenmez. Değerler GPS\'ten gelir ve aracın kendi göstergesinden farklı olabilir.</string>
+    <string name="about_disclaimer">Bağımsız bir topluluk projesidir; BYD tarafından yapılmamıştır, onaylanmamıştır ve desteklenmez. Değerler araçtan ve GPS\'ten okunur; aracın kendi göstergesinden farklı olabilir.</string>
     <string name="about_privacy">Hesap, reklam veya analiz yok. Yolculuklar bu cihazda kalır. Tek ağ trafiği, kullandığınız harita sunucusundan gelen harita karolarıdır.</string>
     <string name="qr_title">Güncellemeleri denetle</string>
     <string name="qr_hint">Telefonunuzla okutup sürüm sayfasını açın ve sürüm numarasını karşılaştırın.</string>
+
+    <!-- 0.2 -->
+    <string name="label_battery">Batarya</string>
+    <string name="label_range">Menzil</string>
+    <string name="label_range_from">Menzil (başta)</string>
+    <string name="label_range_to">Menzil (sonda)</string>
+    <string name="label_battery_from">Batarya (başta)</string>
+    <string name="label_battery_to">Batarya (sonda)</string>
+    <string name="summary_title">Yolculuk özeti</string>
+    <string name="status_recording_no_gps">Kaydediliyor, GPS sinyali yok</string>
+    <string name="map_offline">İnternet yok, harita yüklenemedi. Yalnızca GPS izi çiziliyor.</string>
+    <string name="map_failed">Harita yüklenemiyor. İnternet bağlantısını denetleyin.</string>
+    <string name="share_chooser">Raporu paylaş</string>
+    <string name="notif_channel_alerts">Sürüş sonu ve birleştirme</string>
+    <string name="trip_end_title">Yolculuk bitti</string>
+    <string name="btn_details">Ayrıntılar</string>
+    <string name="btn_merge_previous">Öncekiyle birleştir</string>
+    <string name="set_trip_end">Sürüş sonu penceresi</string>
+    <string name="set_trip_end_hint">P\'ye aldığınızda yolculuk özeti, açık olan uygulamanın üstünde pencere olarak görünebilir. Bunun için \"diğer uygulamaların üzerinde göster\" izni gerekir. İzin yoksa özet yalnızca bildirim olarak gelir.</string>
+    <string name="set_trip_end_on">Açık: P\'ye aldığınızda yolculuk özeti ekranda 30 saniye görünür.</string>
+    <string name="set_trip_end_allow">İzin ver</string>
+    <string name="set_trip_end_no_page">Bu multimedya izin sayfasını açmıyor. Özet bildirim olarak gelmeye devam eder.</string>
 </resources>

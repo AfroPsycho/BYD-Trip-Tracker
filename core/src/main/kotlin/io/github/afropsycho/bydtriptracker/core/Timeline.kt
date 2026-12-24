@@ -44,6 +44,9 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
     val fuelMl: DoubleArray
     val regenWh: DoubleArray
     val powerKw: DoubleArray
+
+    /** Remaining range in km, battery and fuel together. */
+    val rangeKm: DoubleArray
     val segmentOf: IntArray
     val breaks: List<Break>
 
@@ -68,6 +71,7 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
         fuelMl = DoubleArray(n)
         regenWh = DoubleArray(n)
         powerKw = DoubleArray(n)
+        rangeKm = DoubleArray(n)
         segmentOf = IntArray(n)
         cumMovingMs = LongArray(n)
         cumAscent = DoubleArray(n)
@@ -127,6 +131,9 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
                 fuelMl[idx] = f.fuelMl?.let { fuelBase + it } ?: Double.NaN
                 regenWh[idx] = f.regenWh?.let { regenBase + it } ?: Double.NaN
                 powerKw[idx] = f.powerKw ?: Double.NaN
+                val ev = f.evRangeKm
+                val fuel = f.fuelRangeKm
+                rangeKm[idx] = if (ev == null && fuel == null) Double.NaN else (ev ?: 0.0) + (fuel ?: 0.0)
                 segmentOf[idx] = si
                 cumMovingMs[idx] = moving
                 cumAscent[idx] = ascBase + gain[k]
@@ -173,6 +180,8 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
             maxPowerKw = if (maxPower.isNaN()) null else maxPower,
             batteryFromPct = firstValid(batteryPct, a, b),
             batteryToPct = lastValid(batteryPct, a, b),
+            rangeFromKm = firstValid(rangeKm, a, b),
+            rangeToKm = lastValid(rangeKm, a, b),
         )
     }
 
@@ -217,6 +226,9 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
         }
         return lo
     }
+
+    /** The smoothed route, used to draw the line and to move the car along it. Built on first use. */
+    val path: SmoothPath by lazy { SmoothPath(this) }
 
     /** The break that sits right after [index], if any. */
     fun breakAfter(index: Int): Break? = breaks.firstOrNull { it.afterIndex == index }

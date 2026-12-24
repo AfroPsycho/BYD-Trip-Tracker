@@ -563,34 +563,193 @@ class CoreTest {
         assertEquals(setOf(MergeWarning.FAR_APART), Merge.warningsFor(listOf(c, a, b)))
     }
 
-    // ---------- Export ----------
+    // ---------- Gear ----------
 
     @Test
-    fun gpxHasOneTrackSegmentPerSegmentAndEscapesName() {
-        val (a, b) = twoSegments(10 * 60_000L, withEnergy = false)
-        val gpx = Gpx.write("A & B <trip>", listOf(a, b))
-        assertTrue(gpx.contains("<name>A &amp; B &lt;trip&gt;</name>"))
-        assertEquals(2, Regex("<trkseg>").findAll(gpx).count())
-        assertEquals(a.size + b.size, Regex("<trkpt ").findAll(gpx).count())
-        assertTrue(gpx.contains("lat=\"41.0000000\""))
-        assertFalse(gpx.contains("<ele>"))
+    fun tripStartsInDAndEndsInP() {
+        val d = TripDetector()
+        assertEquals(TripEvent.None, d.onFix(t0, 0.0, Gear.P))
+        assertEquals(TripEvent.Start(t0 + 1000), d.onFix(t0 + 1000, 0.0, Gear.D))
+        assertEquals(TripEvent.None, d.onFix(t0 + 60_000, 50.0, Gear.D))
+        assertEquals(TripEvent.End(t0 + 61_000, parked = true), d.onFix(t0 + 61_000, 0.0, Gear.P))
+        assertEquals(TripDetector.State.IDLE, d.state)
+        assertEquals(TripEvent.None, d.onFix(t0 + 62_000, 0.0, Gear.P))
     }
 
     @Test
-    fun gpxWritesElevationWhenKnown() {
-        val f = drive(t0, 5, 40.0, altStart = 123.4)
-        assertTrue(Gpx.write("x", listOf(f)).contains("<ele>123.4</ele>"))
+    fun reversingOutBelongsToTheTripButDoesNotStartIt() {
+        val d = TripDetector()
+        d.onFix(t0, 0.0, Gear.P)
+        assertEquals(TripEvent.None, d.onFix(t0 + 1000, 0.0, Gear.R))
+        assertEquals(TripEvent.None, d.onFix(t0 + 8000, 6.0, Gear.R))
+        assertEquals(TripEvent.Start(t0 + 1000), d.onFix(t0 + 15_000, 0.0, Gear.D))
     }
 
     @Test
-    fun csvHasHeaderAndEmptyCellsForMissingValues() {
-        val t = Timeline(listOf(drive(t0, 3, 40.0)))
-        val lines = Csv.write(t).trim().lines()
-        assertEquals(Csv.HEADER, lines[0])
-        assertEquals(5, lines.size)
-        val cols = lines[1].split(',')
-        assertEquals(Csv.HEADER.split(',').size, cols.size)
-        assertEquals("", cols[3])
-        assertEquals("", cols[7])
+    fun redLightDoesNotEndATrip() {
+        val d = TripDetector()
+        d.onFix(t0, 0.0, Gear.D)
+        for (s in 1..25 * 60) assertEquals(TripEvent.None, d.onFix(t0 + s * 1000L, 0.0, if (s % 90 < 45) Gear.N else Gear.D))
+        val noGear = TripDetector()
+        noGear.onFix(t0, 30.0)
+        noGear.onFix(t0 + 3000, 30.0)
+        for (s in 4..5 * 60) assertEquals(TripEvent.None, noGear.onFix(t0 + s * 1000L, 0.0))
+    }
+
+    @Test
+    fun manualStopDoesNotRestartWhileStillInD() {
+        val d = TripDetector()
+        d.onFix(t0, 0.0, Gear.D)
+        d.manualStop()
+        assertEquals(TripEvent.None, d.onFix(t0 + 1000, 40.0, Gear.D))
+        assertEquals(TripEvent.None, d.onFix(t0 + 60_000, 40.0, Gear.D))
+        d.onFix(t0 + 70_000, 0.0, Gear.P)
+        assertTrue(d.onFix(t0 + 80_000, 0.0, Gear.D) is TripEvent.Start)
+    }
+
+    @Test
+    fun manualStartInParkIsNotEndedByThatPark() {
+        val d = TripDetector()
+        d.manualStart()
+        assertEquals(TripEvent.None, d.onFix(t0, 0.0, Gear.P))
+        assertEquals(TripEvent.None, d.onFix(t0 + 1000, 0.0, Gear.D))
+        assertTrue(d.onFix(t0 + 2000, 0.0, Gear.P) is TripEvent.End)
+    }
+
+    @Test
+    fun aStuckParkSignalFallsBackToSpeed() {
+        val d = TripDetector()
+        var started = false
+        for (s in 0..20) if (d.onFix(t0 + s * 1000L, 40.0, Gear.P) is TripEvent.Start) started = true
+        assertTrue(d.gearBroken)
+        assertTrue(started)
+        assertEquals(TripEvent.None, d.onFix(t0 + 30_000, 0.0, Gear.P))
+    }
+
+    @Test
+    fun losingTheGearSignalMidTripKeepsTheTrip() {
+        val d = TripDetector()
+        d.onFix(t0, 0.0, Gear.D)
+        assertEquals(TripEvent.None, d.onFix(t0 + 1000, 0.0, null))
+        assertEquals(TripDetector.State.RECORDING, d.state)
+    }
+
+    // ---------- Vehicle values ----------
+
+    @Test
+    fun fillerValuesAreDropped() {
+        for (v in listOf(65535.0, 255.0, -1.0, -10011.0, -2147482648.0, Double.NaN)) {
+            assertNull(VehicleDecode.speedKmh(v))
+            assertNull(VehicleDecode.percent(v))
+            assertNull(Gear.fromCode(v))
+        }
+        assertNull(VehicleDecode.rangeKm(65535.0))
+        assertNull(VehicleDecode.energyWh(65535.0))
+        assertNull(VehicleDecode.fuelMl(-1.0))
+        assertNull(VehicleDecode.powerKw(-10011.0))
+        assertEquals(135_100.0, VehicleDecode.energyWh(135.1)!!, 0.01)
+        assertEquals(35_100.0, VehicleDecode.fuelMl(35.1)!!, 0.01)
+        assertEquals(Gear.P, Gear.fromCode(1.0))
+        assertEquals(Gear.D, Gear.fromCode(4.0))
+        assertTrue(VehicleReading().isEmpty)
+        assertFalse(VehicleReading(speedKmh = 0.0).isEmpty)
+    }
+
+    @Test
+    fun counterCountsFromTheStartAndSurvivesAReset() {
+        val c = CounterTracker(maxStep = 2000.0, maxDrop = 0.0)
+        assertNull(c.update(null))
+        assertEquals(0.0, c.update(35_100.0)!!, 0.001)
+        assertEquals(100.0, c.update(35_200.0)!!, 0.001)
+        assertEquals(100.0, c.update(null)!!, 0.001)
+        assertEquals(100.0, c.update(0.0)!!, 0.001)
+        assertEquals(200.0, c.update(100.0)!!, 0.001)
+        assertEquals("impossible jump", 200.0, c.update(90_000.0)!!, 0.001)
+        c.restore(500.0)
+        assertEquals(500.0, c.update(90_100.0)!!, 0.001)
+        assertEquals(600.0, c.update(90_200.0)!!, 0.001)
+    }
+
+    @Test
+    fun netBatteryCounterMayGoBackALittle() {
+        val c = CounterTracker(maxStep = 5000.0, maxDrop = 1000.0)
+        c.update(10_000.0)
+        c.update(10_500.0)
+        assertEquals(300.0, c.update(10_300.0)!!, 0.001)
+        assertEquals(300.0, c.update(0.0)!!, 0.001)
+    }
+
+    @Test
+    fun chassisNumberIsHidden() {
+        assertEquals(Redact.HIDDEN, Redact.value("getAutoVIN", "anything"))
+        assertEquals(Redact.HIDDEN, Redact.value("getRealAutoVIN", "x"))
+        assertEquals("id " + Redact.HIDDEN, Redact.value("getOther", "id ABCDE12345FGH6789"))
+        assertEquals("19.0", Redact.value("getDrivingTimeValue", "19.0"))
+        assertEquals("25340", Redact.value("getTotalMileageValue", "25340"))
+    }
+
+    @Test
+    fun rangeAndBatteryFollowTheCursor() {
+        val f = drive(t0, 100, 60.0).mapIndexed { i, x ->
+            x.copy(batteryPct = 80.0 - i * 0.1, evRangeKm = 60.0 - i * 0.1, fuelRangeKm = 900.0)
+        }
+        val t = Timeline(listOf(f))
+        assertEquals(960.0, t.before(50).rangeFromKm!!, 0.001)
+        assertEquals(955.0, t.before(50).rangeToKm!!, 0.001)
+        assertEquals(955.0, t.after(50).rangeFromKm!!, 0.001)
+        assertEquals(950.0, t.total().rangeToKm!!, 0.001)
+        assertEquals(75.0, t.before(50).batteryToPct!!, 0.001)
+        assertNull(Timeline(listOf(drive(t0, 10, 60.0))).total().rangeFromKm)
+    }
+
+    // ---------- Smooth path ----------
+
+    @Test
+    fun carMovesEvenlyBetweenSamples() {
+        val t = Timeline(listOf(drive(t0, 60, 120.0)))
+        var last = t.path.at(0.0)
+        var x = 16.0
+        while (x <= t.axisLengthMs) {
+            val p = t.path.at(x)
+            // 120 km/h for 16 ms is 0.53 m
+            assertEquals("at $x", 0.533, Geo.distanceM(last.lat, last.lon, p.lat, p.lon), 0.08)
+            assertEquals(0.0, (p.headingDeg + 180) % 360 - 180, 0.5)
+            last = p
+            x += 16.0
+        }
+    }
+
+    @Test
+    fun smoothingReducesSidewaysNoiseAndKeepsTheEnds() {
+        val f = drive(t0, 100, 100.0).mapIndexed { i, x -> x.copy(lon = 29.0 + if (i % 2 == 0) 0.00004 else -0.00004) }
+        val t = Timeline(listOf(f))
+        for (i in 5..95) assertEquals(29.0, t.path.lon[i], 0.000012)
+        assertEquals(f.first().lon, t.path.lon[0], 0.0)
+        assertEquals(f.last().lat, t.path.lat[100], 0.0)
+    }
+
+    @Test
+    fun carStaysPutAtAStandstillAndKeepsItsHeading() {
+        val a = drive(t0, 30, 50.0)
+        val stop = (1..5).map { a.last().copy(tMs = a.last().tMs + it * 10_000L, speedKmh = 0.0) }
+        val t = Timeline(listOf(a + stop))
+        val p = t.path.at(55_000.0)
+        assertTrue(Geo.distanceM(p.lat, p.lon, a.last().lat, a.last().lon) < 0.5)
+        assertEquals(0.0, p.headingDeg, 0.5)
+        // never drives past the stop and back
+        for (x in 28_000..45_000 step 100) assertTrue(t.path.at(x.toDouble()).lat <= a.last().lat + 1e-6)
+    }
+
+    @Test
+    fun carDoesNotGlideAcrossABreak() {
+        val (a, b) = twoSegments(60 * 60_000L)
+        val far = b.map { it.copy(lat = it.lat + 0.5) }
+        val t = Timeline(listOf(a, far))
+        val p = t.path.at(t.axisMs[300].toDouble())
+        val d = minOf(
+            Geo.distanceM(p.lat, p.lon, a.last().lat, a.last().lon),
+            Geo.distanceM(p.lat, p.lon, far.first().lat, far.first().lon),
+        )
+        assertTrue(d < 1.0)
     }
 }

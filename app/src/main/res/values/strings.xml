@@ -27,8 +27,8 @@
     <string name="label_max_speed">Max speed</string>
     <string name="label_altitude">Altitude</string>
     <string name="label_gps_accuracy">GPS accuracy</string>
-    <string name="label_ascent">Ascent</string>
-    <string name="label_descent">Descent</string>
+    <string name="label_ascent">Total climb</string>
+    <string name="label_descent">Total descent</string>
     <string name="label_electric">Electricity</string>
     <string name="label_fuel">Fuel</string>
     <string name="label_regen">Regenerated</string>
@@ -59,18 +59,18 @@
 
     <!-- Live screen -->
     <string name="status_recording">Recording a trip</string>
-    <string name="status_waiting">Waiting for the car to move</string>
+    <string name="status_waiting">Waiting: recording starts in D</string>
     <string name="status_no_gps">Waiting for GPS signal</string>
     <string name="status_no_permission">Location permission missing</string>
     <string name="status_stopped">Recording service is not running</string>
     <string name="source_gps">Data source: GPS</string>
-    <string name="source_vehicle">Data source: GPS and vehicle data</string>
-    <string name="hint_no_vehicle_data">Electricity, fuel and regeneration need the car\'s data link and are not in this version yet. Run the diagnostics once so they can be added.</string>
+    <string name="source_vehicle">Data source: car and GPS</string>
+    <string name="hint_no_vehicle_data">The car\'s data cannot be read right now. Speed and position come from GPS; electricity, fuel, battery and range are not recorded.</string>
     <string name="hint_background_title">Keep recording in the background</string>
     <string name="hint_background_body">The BYD \"Disable background Apps\" switch must be OFF, otherwise recording stops when the app is not on screen. BYD resets it whenever an app is installed or updated, so check it after every update and restart the head unit once.</string>
 
     <!-- Trips list -->
-    <string name="trips_empty">No trips yet. They are recorded automatically when the car starts moving.</string>
+    <string name="trips_empty">No trips yet. Recording starts by itself in D and ends in P.</string>
     <string name="badge_parts">%1$d parts</string>
     <string name="badge_recording">Recording</string>
     <string name="hint_select_to_merge">Tap the trips that belong together, then press Merge.</string>
@@ -98,16 +98,14 @@
     <string name="cursor_elapsed">Driving time</string>
     <string name="cursor_driven">Driven</string>
     <string name="cursor_on_break">Break here: %1$s, car moved %2$s</string>
-    <string name="col_before">From start to now</string>
-    <string name="col_after">From now to end</string>
+    <string name="col_before">Up to now</string>
+    <string name="col_after">From now on</string>
     <string name="col_total">Total</string>
     <string name="col_range_before">Before</string>
     <string name="col_range_selected">Selected</string>
     <string name="col_range_after">After</string>
     <string name="breaks_title">Breaks (%1$d)</string>
     <string name="break_moved">Car position changed by %1$s during the break</string>
-    <string name="export_chooser">Share trip file</string>
-    <string name="export_saved">Saved to</string>
     <string name="delete_title">Delete this trip?</string>
     <string name="delete_body">The route and all its numbers are removed from this device. This cannot be undone.</string>
 
@@ -121,7 +119,7 @@
     <string name="record_duration">Longest drive</string>
 
     <!-- Diagnostics -->
-    <string name="diag_intro">Checks which vehicle data this car lets an app read. The class names it tries are candidates from community notes and may be wrong for your firmware. It only reads and changes nothing in the car. Run it once and send the report to the developer so electricity, fuel and regeneration can be added.</string>
+    <string name="diag_intro">Checks which data this car lets an app read. It only reads and changes nothing in the car. If something is wrong with the vehicle data, send the report to the developer. The chassis number is left out of the report.</string>
     <string name="diag_run">Run diagnostics</string>
     <string name="diag_share">Share report</string>
     <string name="diag_saved">Saved to: %1$s</string>
@@ -139,7 +137,7 @@
     <string name="set_price_kwh">TL per kWh</string>
     <string name="set_price_litre">TL per litre</string>
     <string name="set_recording">Recording and merging</string>
-    <string name="set_still_minutes">End a trip after standing still (min)</string>
+    <string name="set_still_minutes">If the gear can\'t be read: end after standing (min 5 minutes)</string>
     <string name="set_merge_hours">Suggest merging within (hours)</string>
     <string name="set_merge_metres">…and within (metres)</string>
     <string name="set_map">Map</string>
@@ -157,8 +155,30 @@
     <string name="about_license">Free software under the GNU GPL, version 3 or later.</string>
     <string name="about_warranty">There is NO WARRANTY. You may copy, change and share it under the terms of the license. The full text is in the LICENSE file of the source code.</string>
     <string name="about_libs">Built with</string>
-    <string name="about_disclaimer">An independent community project, not made, approved or supported by BYD. Numbers come from GPS and may differ from the car\'s own display.</string>
+    <string name="about_disclaimer">An independent community project, not made, approved or supported by BYD. Numbers are read from the car and from GPS and may differ from the car\'s own display.</string>
     <string name="about_privacy">No account, no ads, no analytics. Trips stay on this device. The only network traffic is the map tiles of the map server you use.</string>
     <string name="qr_title">Check for updates</string>
     <string name="qr_hint">Scan with your phone to open the releases page and compare the version number.</string>
+
+    <!-- 0.2 -->
+    <string name="label_battery">Battery</string>
+    <string name="label_range">Range</string>
+    <string name="label_range_from">Range (start)</string>
+    <string name="label_range_to">Range (end)</string>
+    <string name="label_battery_from">Battery (start)</string>
+    <string name="label_battery_to">Battery (end)</string>
+    <string name="summary_title">Trip summary</string>
+    <string name="status_recording_no_gps">Recording, no GPS signal</string>
+    <string name="map_offline">No internet, the map could not be loaded. Only the GPS track is drawn.</string>
+    <string name="map_failed">The map does not load. Check the internet connection.</string>
+    <string name="share_chooser">Share report</string>
+    <string name="notif_channel_alerts">End of drive and merging</string>
+    <string name="trip_end_title">Trip finished</string>
+    <string name="btn_details">Details</string>
+    <string name="btn_merge_previous">Merge with previous</string>
+    <string name="set_trip_end">End-of-drive window</string>
+    <string name="set_trip_end_hint">When you put the car in P, the trip summary can appear as a window over the app on screen. This needs the \"display over other apps\" permission. Without it the summary comes only as a notification.</string>
+    <string name="set_trip_end_on">On: the trip summary shows for 30 seconds when you put the car in P.</string>
+    <string name="set_trip_end_allow">Allow</string>
+    <string name="set_trip_end_no_page">This head unit does not open the permission page. The summary still comes as a notification.</string>
 </resources>

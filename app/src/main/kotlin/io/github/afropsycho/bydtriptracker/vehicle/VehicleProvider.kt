@@ -5,19 +5,15 @@ package io.github.afropsycho.bydtriptracker.vehicle
 
 import io.github.afropsycho.bydtriptracker.core.VehicleReading
 
-/**
- * Where energy, fuel and regeneration numbers come from.
- * Version 0.1 only has [GpsOnlyProvider]. A provider that talks to the car comes in phase 2,
- * once the diagnostics report shows what this car's firmware allows.
- */
+/** Where speed, gear, energy, fuel and range come from: [CarProvider], or GPS only on other devices. */
 interface VehicleProvider {
     /** Short name stored with each trip, for example "gps". */
     val name: String
 
-    /** True when [read] can return real car data. */
+    /** True while [read] returns real car data. */
     val providesVehicleData: Boolean
 
-    /** Latest counters from the car, or null when there are none. Must be quick and must not throw. */
+    /** Latest numbers from the car, or null when there are none. Must be quick and must not throw. */
     fun read(): VehicleReading?
 
     fun close() {}

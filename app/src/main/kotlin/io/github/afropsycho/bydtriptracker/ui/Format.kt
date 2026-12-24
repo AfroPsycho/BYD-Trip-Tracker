@@ -41,6 +41,8 @@ object Fmt {
 
     fun percent(v: Double?): String = if (v == null) DASH else f("%.0f %%", v)
 
+    fun km(v: Double?): String = if (v == null) DASH else f("%.0f km", v)
+
     fun money(v: Double?): String = if (v == null) DASH else f("%.2f TL", v)
 
     fun timeOfDay(ms: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(ms))
