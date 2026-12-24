@@ -3,6 +3,14 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.core
 
+import io.github.afropsycho.bydtriptracker.core.nav.Maneuver
+import io.github.afropsycho.bydtriptracker.core.nav.NavRoute
+import io.github.afropsycho.bydtriptracker.core.nav.Phrases
+import io.github.afropsycho.bydtriptracker.core.nav.Place
+import io.github.afropsycho.bydtriptracker.core.nav.Polyline
+import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
+import io.github.afropsycho.bydtriptracker.core.nav.RouteTracker
+import io.github.afropsycho.bydtriptracker.core.nav.VoicePlan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -820,5 +828,107 @@ class CoreTest {
         assertTrue(t.refill(t.breaks[0]).isEmpty)
         val none = Timeline(listOf(a.map { it.copy(batteryPct = null) }, b.map { it.copy(batteryPct = null) }))
         assertTrue(none.refill(none.breaks[0]).isEmpty)
+    }
+
+    // ---------- Navigation ----------
+
+    private val degPerM = 1.0 / 111_195.0
+    private val kx = Math.cos(Math.toRadians(41.0))
+
+    /** 2 km north, right turn, 1 km east. */
+    private fun route(): NavRoute {
+        val lat = DoubleArray(31) { if (it <= 20) 41.0 + it * 100 * degPerM else 41.0 + 2000 * degPerM }
+        val lon = DoubleArray(31) { if (it <= 20) 29.0 else 29.0 + (it - 20) * 100 * degPerM / kx }
+        return NavRoute(
+            lat, lon,
+            listOf(
+                RouteStep(0.0, 0.0, Maneuver.DEPART),
+                RouteStep(2000.0, 120.0, Maneuver.RIGHT, "Atatürk Caddesi"),
+                RouteStep(3000.0, 220.0, Maneuver.ARRIVE),
+            ),
+            220.0, Place("Hedef", "", lat[30], lon[30]),
+        )
+    }
+
+    private fun north(m: Double) = 41.0 + m * degPerM
+    private fun east(m: Double) = 29.0 + m * degPerM / kx
+
+    @Test
+    fun trackerFollowsTheRouteToTheEnd() {
+        val r = route()
+        assertEquals(3000.0, r.lengthM, 5.0)
+        val t = RouteTracker(r)
+        var p = t.onPosition(0, north(500.0), east(8.0), 5.0, 60.0)
+        assertEquals(500.0, p.alongM, 2.0)
+        assertEquals(Maneuver.RIGHT, p.next!!.maneuver)
+        assertEquals(1500.0, p.nextInM, 3.0)
+        assertEquals(190.0, p.remainingS, 1.0)
+        p = t.onPosition(60_000, north(1900.0), 29.0, 5.0, 60.0)
+        p = t.onPosition(70_000, north(2000.0), east(100.0), 5.0, 40.0)
+        assertEquals(Maneuver.ARRIVE, p.next!!.maneuver)
+        assertFalse(p.arrived)
+        p = t.onPosition(90_000, north(2000.0), east(980.0), 5.0, 20.0)
+        assertTrue(p.arrived)
+    }
+
+    @Test
+    fun missedTurnIsNoticedWithinSecondsButNoiseIsNot() {
+        val t = RouteTracker(route())
+        t.onPosition(0, north(1950.0), 29.0, 5.0, 50.0)
+        assertFalse(t.onPosition(1000, north(1960.0), east(70.0), 5.0, 50.0).offRoute)
+        assertFalse(t.onPosition(2000, north(1970.0), 29.0, 5.0, 50.0).offRoute)
+        var off = -1
+        for (s in 3..15) if (off < 0 && t.onPosition(s * 1000L, north(1970.0 + (s - 2) * 15.0), 29.0, 5.0, 54.0).offRoute) off = s
+        assertTrue("noticed at $off", off in 5..10)
+    }
+
+    @Test
+    fun drivingBackIsLeavingTheRoute() {
+        val t = RouteTracker(route())
+        t.onPosition(0, north(1000.0), 29.0, 5.0, 50.0)
+        var off = false
+        for (s in 1..15) off = t.onPosition(s * 1000L, north(1000.0 - s * 14.0), 29.0, 5.0, 50.0).offRoute || off
+        assertTrue(off)
+    }
+
+    @Test
+    fun tunnelMovesOnByDrivenDistance() {
+        val t = RouteTracker(route())
+        t.onPosition(0, north(1000.0), 29.0, 5.0, 72.0)
+        var p = t.advance(0.0)
+        repeat(10) { p = t.advance(20.0) }
+        assertEquals(1200.0, p.alongM, 2.0)
+        assertEquals(north(1200.0), p.lat, 1e-5)
+    }
+
+    @Test
+    fun voiceSpeaksThreeTimesPerTurn() {
+        val t = RouteTracker(route())
+        val v = VoicePlan(Phrases(turkish = true))
+        val said = ArrayList<Pair<Int, String>>()
+        for (m in 0..1990 step 10) v.next(t.onPosition(m * 72L, north(m.toDouble()), 29.0, 5.0, 50.0), 50.0)?.let { said.add(m to it) }
+        assertEquals(3, said.size)
+        assertEquals("550 metre sonra sağa dönün, Atatürk Caddesi.", said[0].second)
+        assertEquals("200 metre sonra sağa dönün, Atatürk Caddesi.", said[1].second)
+        assertEquals("Sağa dönün, Atatürk Caddesi.", said[2].second)
+    }
+
+    @Test
+    fun phrasesInBothLanguages() {
+        val tr = Phrases(true)
+        val en = Phrases(false)
+        val r = RouteStep(0.0, 0.0, Maneuver.ROUNDABOUT, exit = 2)
+        val l = RouteStep(0.0, 0.0, Maneuver.LEFT)
+        assertEquals("1,5 kilometre sonra dönel kavşakta ikinci çıkıştan çıkın. Ardından sola dönün.", tr.sentence(r, 1480.0, l))
+        assertEquals("At the roundabout take the second exit.", en.sentence(r, null, null))
+        assertEquals("In 1 kilometre, turn left.", en.sentence(l, 1010.0, null))
+        assertEquals("80 metre", tr.spokenDistance(78.0))
+    }
+
+    @Test
+    fun polylineDecodes() {
+        val (la, lo) = Polyline.decode("_p~iF~ps|U_ulLnnqC_mqNvxq`@", 5)
+        assertEquals(listOf(38.5, 40.7, 43.252), la.toList())
+        assertEquals(listOf(-120.2, -120.95, -126.453), lo.toList())
     }
 }
