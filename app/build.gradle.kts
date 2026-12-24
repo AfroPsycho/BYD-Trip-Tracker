@@ -65,6 +65,7 @@ val fetchVoice by tasks.registering(FetchFile::class) {
 }
 val voiceAssets = layout.buildDirectory.dir("voice-assets")
 val unpackVoice by tasks.registering(Sync::class) {
+    dependsOn(fetchVoice)
     from(tarTree(resources.bzip2(fetchVoice.flatMap { it.file }))) {
         // Of the pronunciation rules, only those for Turkish and for English words in between.
         include("*/*.onnx", "*/tokens.txt", "*/MODEL_CARD")
