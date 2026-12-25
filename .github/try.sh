@@ -37,7 +37,7 @@ adb shell cat /data/data/$P/shared_prefs/guidance.xml; echo
 adb shell input keyevent HOME
 adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n $P/.recorder.BootReceiver; sleep 14; shot 16-window
 adb emu geo fix 32.8002 39.9002 900; sleep 3
-at 1388 620 16; shot 17-after-start
+at 1388 620 16; shot 17-after-start; sleep 15; shot 18-later; adb emu geo fix 32.8004 39.9003 900; sleep 8; shot 19-moved; at 100 90 3; at 100 180 15; shot 20-reopened
 adb shell cat /data/data/$P/shared_prefs/starts.xml; echo
 adb shell cat /data/data/$P/shared_prefs/places.xml | sed 's/&quot;/"/g' | head -c 1500; echo
 adb logcat -d > out/logcat.txt
