@@ -18,6 +18,7 @@ jobs:
           gh run download 51667791051 -D old
           gh run download $(cat .github/new-run) -D new
           find old new -name '*.apk'
+      - run: sudo apt-get install -y imagemagick >/dev/null
       - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
