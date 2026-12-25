@@ -60,6 +60,7 @@ class AskWindow(private val context: Context) {
                 Button(context).apply {
                     setText(label)
                     isAllCaps = false
+                    setSingleLine()
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
                     setTextColor(if (a == Answer.YES) Color.rgb(61, 220, 151) else Color.rgb(200, 212, 221))
                     setBackgroundColor(Color.TRANSPARENT)

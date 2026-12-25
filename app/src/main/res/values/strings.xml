@@ -152,7 +152,7 @@
     <string name="about_warranty">There is NO WARRANTY. You may copy, change and share it under the terms of the license. The full text is in the LICENSE file of the source code.</string>
     <string name="about_libs">Built with</string>
     <string name="about_disclaimer">An independent community project, not made, approved or supported by BYD. Numbers are read from the car and from GPS and may differ from the car\'s own display.</string>
-    <string name="about_privacy">No account, no ads, no analytics. Trips stay on this device. Network traffic is the map, and for navigation your search text, position and destination, which go to the map services (OpenFreeMap, Photon, Valhalla, and TomTom if you enter a key).</string>
+    <string name="about_privacy">No account, no ads, no analytics. Trips stay on this device. Network traffic is the map, and for navigation your search text, position and destination, which go to the map services (OpenFreeMap, Photon, Valhalla, and TomTom if you enter a key). If you pair a Telegram bot, saved places and the last parking place go to your own bot.</string>
     <string name="qr_title">Check for updates</string>
     <string name="qr_hint">Scan with your phone to open the releases page and compare the version number.</string>
 
@@ -268,6 +268,7 @@
     <!-- 0.5 -->
     <string name="nav_saved">Saved places</string>
     <string name="nav_add_stop">Add as a stop</string>
+    <string name="nav_add_another">Add a stop</string>
     <string name="nav_stops">Stops</string>
     <string name="nav_stops_hint">The route starts at the car and follows this order. The last one is the destination.</string>
     <string name="nav_stops_full">At most %1$d stops.</string>

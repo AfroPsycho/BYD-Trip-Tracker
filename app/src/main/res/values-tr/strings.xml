@@ -151,7 +151,7 @@
     <string name="about_warranty">HİÇBİR GARANTİ YOKTUR. Lisans koşulları içinde kopyalayabilir, değiştirebilir ve paylaşabilirsiniz. Tam metin kaynak koddaki LICENSE dosyasındadır.</string>
     <string name="about_libs">Kullanılanlar</string>
     <string name="about_disclaimer">Bağımsız bir topluluk projesidir; BYD tarafından yapılmamıştır, onaylanmamıştır ve desteklenmez. Değerler araçtan ve GPS\'ten okunur; aracın kendi göstergesinden farklı olabilir.</string>
-    <string name="about_privacy">Hesap, reklam veya analiz yok. Yolculuklar bu cihazda kalır. Ağ trafiği haritadır; yol tarifinde ayrıca arama metniniz, konumunuz ve hedefiniz harita servislerine gider (OpenFreeMap, Photon, Valhalla ve anahtar girerseniz TomTom).</string>
+    <string name="about_privacy">Hesap, reklam veya analiz yok. Yolculuklar bu cihazda kalır. Ağ trafiği haritadır; yol tarifinde ayrıca arama metniniz, konumunuz ve hedefiniz harita servislerine gider (OpenFreeMap, Photon, Valhalla ve anahtar girerseniz TomTom). Telegram botu eşleştirirseniz kayıtlı yerler ve son park yeri kendi botunuza gider.</string>
     <string name="qr_title">Güncellemeleri denetle</string>
     <string name="qr_hint">Telefonunuzla okutup sürüm sayfasını açın ve sürüm numarasını karşılaştırın.</string>
 
@@ -267,6 +267,7 @@
     <!-- 0.5 -->
     <string name="nav_saved">Kayıtlı yerler</string>
     <string name="nav_add_stop">Durak olarak ekle</string>
+    <string name="nav_add_another">Durak ekle</string>
     <string name="nav_stops">Duraklar</string>
     <string name="nav_stops_hint">Rota aracın konumundan başlar ve bu sırayla gider. Sonuncusu hedeftir.</string>
     <string name="nav_stops_full">En fazla %1$d durak eklenebilir.</string>
