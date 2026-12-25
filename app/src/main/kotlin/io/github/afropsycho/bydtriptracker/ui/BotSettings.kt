@@ -70,7 +70,7 @@ fun BotSettingsPanel() {
                 onValueChange = { code = it; result = null },
                 label = { Text(stringResource(R.string.set_bot_code)) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                 modifier = Modifier.weight(1f),
             )
         }
