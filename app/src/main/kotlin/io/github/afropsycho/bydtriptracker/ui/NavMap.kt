@@ -113,12 +113,14 @@ private class Layers(private val style: Style) {
         style.addLayer(
             CircleLayer("nav-stops-ring", STOPS).withProperties(
                 PropertyFactory.circleRadius(22f),
+                PropertyFactory.circlePitchScale(Property.CIRCLE_PITCH_SCALE_VIEWPORT),
                 PropertyFactory.circleColor(Expression.toColor(Expression.get("color"))),
             ),
         )
         style.addLayer(
             CircleLayer("nav-car-ring", CAR).withProperties(
                 PropertyFactory.circleRadius(30f),
+                PropertyFactory.circlePitchScale(Property.CIRCLE_PITCH_SCALE_VIEWPORT),
                 PropertyFactory.circleColor("#12A06A"),
                 PropertyFactory.circleOpacity(0.35f),
                 PropertyFactory.circleStrokeWidth(2f),
