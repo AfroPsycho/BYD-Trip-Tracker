@@ -5,7 +5,9 @@ adb shell wm size 1920x1080; adb shell wm density 240; sleep 2
 shot() { adb exec-out screencap -p > out/$1.png; convert out/$1.png -resize 960x -quality 60 out/$1.jpg; echo "IMG $1 $(base64 -w0 out/$1.jpg)"; }
 at() { adb shell input tap $1 $2; sleep ${3:-2}; }
 adb emu geo fix 32.8000 39.9000 900
-adb install -g native.apk && echo NATIVE-INSTALLED
+adb install -g "$(ls old/*/*.apk)" && echo OLD-INSTALLED
+adb shell am start -n $P/.MainActivity; sleep 6
+adb install -r -g "$(ls new/*/*.apk)" && echo NEW-INSTALLED-OVER-OLD
 PD=$(adb shell pm list packages | grep -i bydtriptracker | sed 's/package://' | tr -d '\r'); echo "package $PD"
 adb shell am start -n $PD/$P.MainActivity; sleep 8; at 52 960 5
 at 100 180 20; shot 03-map
