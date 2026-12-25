@@ -109,6 +109,22 @@ private class Layers(private val style: Style) {
                 PropertyFactory.circleStrokeColor("#FFFFFF"),
             ),
         )
+        // Coloured rings below the pictures: the car and the stops can be found even where a driver draws no pictures.
+        style.addLayer(
+            CircleLayer("nav-stops-ring", STOPS).withProperties(
+                PropertyFactory.circleRadius(22f),
+                PropertyFactory.circleColor(Expression.toColor(Expression.get("color"))),
+            ),
+        )
+        style.addLayer(
+            CircleLayer("nav-car-ring", CAR).withProperties(
+                PropertyFactory.circleRadius(30f),
+                PropertyFactory.circleColor("#12A06A"),
+                PropertyFactory.circleOpacity(0.35f),
+                PropertyFactory.circleStrokeWidth(2f),
+                PropertyFactory.circleStrokeColor("#12A06A"),
+            ),
+        )
         style.addLayer(
             SymbolLayer(STOPS, STOPS).withProperties(
                 PropertyFactory.iconImage(Expression.get("image")),
@@ -185,7 +201,10 @@ private class Layers(private val style: Style) {
                     val last = i == places.lastIndex
                     val name = "stop-${first + i}-$last"
                     if (images.add(name)) style.addImage(name, numberBitmap(first + i, last))
-                    Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addStringProperty("image", name) }
+                    Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also {
+                        it.addStringProperty("image", name)
+                        it.addStringProperty("color", if (last) "#DC464B" else "#D67614")
+                    }
                 },
             ),
         )

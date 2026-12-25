@@ -133,7 +133,7 @@ fun NavScreen() {
                         {
                             addressJob?.cancel()
                             pick(null)
-                            Navigator.start(context, listOf(chosen))
+                            Navigator.start(context, listOf(named(chosen)))
                         }
                     },
                     onAddStop = if ((list ?: nav.stops).size >= Stops.MAX) null else {
@@ -143,7 +143,7 @@ fun NavScreen() {
                             adding = false
                             val old = list ?: nav.stops
                             // On the way it is most likely a stop before the destination.
-                            draft = if (nav.destination != null && old.isNotEmpty()) old.dropLast(1) + chosen + old.last() else old + chosen
+                            draft = if (nav.destination != null && old.isNotEmpty()) old.dropLast(1) + named(chosen) + old.last() else old + named(chosen)
                         }
                     },
                 )
@@ -366,6 +366,9 @@ private fun PlaceRow(title: String, detail: String, distance: String?, onClick: 
     }
 }
 
+/** A place that is saved goes by the name it was saved under. */
+private fun named(p: Place): Place = PlaceStore.book.value.places.firstOrNull { it.lat == p.lat && it.lon == p.lon }?.toPlace() ?: p
+
 /** The saved places, as they are now. */
 @Composable
 private fun rememberPlaces(): PlaceBook {
@@ -526,7 +529,7 @@ private fun ColumnScope.StopsPanel(
         }
     }
     if (stops.size < Stops.MAX) {
-        BigOutlinedButton(stringResource(R.string.nav_add_stop), onAdd, Modifier.fillMaxWidth())
+        BigOutlinedButton(stringResource(R.string.nav_add_another), onAdd, Modifier.fillMaxWidth())
     } else {
         Text(stringResource(R.string.nav_stops_full, Stops.MAX), fontSize = 14.sp, color = AppColors.Warn)
     }
