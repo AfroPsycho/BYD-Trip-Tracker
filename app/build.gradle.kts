@@ -92,7 +92,7 @@ android {
         versionName = appVersionName
 
         // The map engine is native code; head units and phones with Android 10 are ARM.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
 
         buildConfigField("String", "REPO_URL", "\"$repoUrl\"")
         buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")

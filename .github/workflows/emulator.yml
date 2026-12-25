@@ -18,6 +18,12 @@ jobs:
           gh run download 51667791051 -D old
           gh run download $(cat .github/new-run) -D new
           find old new -name '*.apk'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew assembleDebug -PversionName=0.5.0 -PversionCode=99 && cp app/build/outputs/apk/debug/app-debug.apk native.apk
       - run: sudo apt-get install -y imagemagick >/dev/null
       - name: Allow KVM
         run: |
