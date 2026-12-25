@@ -27,6 +27,9 @@ data class Stats(
     /** Fuel gauge at the start (once it has settled) and at the end of the stretch. */
     val fuelFromPct: Double? = null,
     val fuelToPct: Double? = null,
+    /** Kilometres the car itself counted as electric and as hybrid. */
+    val evKm: Double? = null,
+    val hevKm: Double? = null,
 ) {
     /** Battery energy that went out, before what braking gave back. Null when the two cannot be told apart. */
     val spentWh: Double?
@@ -67,6 +70,8 @@ data class Stats(
         rangeToKm = o.rangeToKm ?: rangeToKm,
         fuelFromPct = fuelFromPct ?: o.fuelFromPct,
         fuelToPct = o.fuelToPct ?: fuelToPct,
+        evKm = sumNullable(evKm, o.evKm),
+        hevKm = sumNullable(hevKm, o.hevKm),
     )
 
     companion object {
@@ -77,6 +82,23 @@ data class Stats(
 
         private fun maxNullable(a: Double?, b: Double?): Double? =
             if (a == null) b else if (b == null) a else maxOf(a, b)
+    }
+}
+
+/**
+ * Electricity the way it is shown: what was used is negative, what was gained positive, and the net is
+ * their sum. In tenths of a kWh, rounded so that the sum of the shown numbers is always right.
+ */
+class EnergyShown private constructor(val spent: Int?, val gained: Int?, val net: Int) {
+    companion object {
+        fun of(s: Stats): EnergyShown? {
+            val net = tenths(-(s.electricWh ?: return null))
+            val regen = s.regenWh ?: return EnergyShown(null, null, net)
+            val gained = maxOf(tenths(regen), net)
+            return EnergyShown(net - gained, gained, net)
+        }
+
+        private fun tenths(wh: Double): Int = Math.round(wh / 100.0).toInt()
     }
 }
 

@@ -31,7 +31,7 @@ fun ManeuverArrow(maneuver: Maneuver, color: Color, modifier: Modifier = Modifie
             Maneuver.SHARP_RIGHT -> turn(135f, color)
             Maneuver.U_TURN -> uTurn(color)
             Maneuver.ROUNDABOUT -> roundabout(color)
-            Maneuver.FERRY, Maneuver.ARRIVE -> flag(color)
+            Maneuver.FERRY, Maneuver.WAYPOINT, Maneuver.ARRIVE -> flag(color)
         }
     }
 }

@@ -29,6 +29,10 @@ data class Progress(
     /** The car's place on the line. */
     val lat: Double,
     val lon: Double,
+    /** How many stops on the way have been reached. */
+    val stopsDone: Int = 0,
+    /** To the next stop, or to the destination when no stop is left. */
+    val toStopM: Double = 0.0,
 )
 
 /**
@@ -38,6 +42,9 @@ data class Progress(
  *
  * The car has left the route when it is away from the line, or beside it and heading elsewhere. The
  * direction gives a missed turn away before the distance does.
+ *
+ * A route may go back the way it came after a stop. So until a stop is reached only the part up to it
+ * counts, and right after it the direction tells whether the car still arrives or already leaves.
  *
  * A route may be asked for from a point ahead of the car; [slackM] is how far ahead it may begin.
  */
@@ -54,19 +61,45 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
     private var firstMs = -1L
     private var noticedAfterMs = 0L
 
+    /** Stops reached. */
+    private var stops = 0
+
+    /** Where the stop just reached is, until the car is clearly past it; -1 otherwise. */
+    private var leavingM = -1.0
+
+    /** The part before this is done with: it lies before a stop the car has left. */
+    private var floorM = 0.0
+
+    /** End of the part the car can be on: the next stop, or the end. */
+    private val limitM: Double get() = route.via.getOrNull(stops)?.offsetM ?: route.lengthM
+
     /** [headingDeg] is null when the direction is not known. */
     fun onPosition(
         tMs: Long, lat: Double, lon: Double, accuracyM: Double, speedKmh: Double, headingDeg: Double? = null,
     ): Progress {
         if (arrived) return progress()
         if (firstMs < 0) firstMs = tMs
-        val near = if (located) match(lat, lon, alongM - BACK_M, alongM + AHEAD_M) else match(lat, lon, 0.0, route.lengthM)
+        var end = limitM
+        var near = if (located) match(lat, lon, max(floorM, alongM - BACK_M), minOf(alongM + AHEAD_M, end)) else match(lat, lon, 0.0, end)
         if (!located && near.first < 1.0 && near.second > NEAR_M && near.second <= slackM + NEAR_M && tMs - firstMs < REACH_START_MS) {
             // Still on the way to where the route begins.
             onLine = false
             return progress()
         }
-        val misfit = misfit(near, accuracyM, speedKmh, headingDeg)
+        if (leavingM >= 0) {
+            val coming = match(lat, lon, max(floorM, leavingM - BACK_M), leavingM)
+            val going = match(lat, lon, leavingM, minOf(leavingM + AHEAD_M, end))
+            val comes = misfit(coming, accuracyM, speedKmh, headingDeg, leavingM) == Misfit.NONE
+            val goes = misfit(going, accuracyM, speedKmh, headingDeg, end) == Misfit.NONE
+            val sure = headingDeg != null && speedKmh >= HEADING_KMH
+            if (goes && (sure || !comes || going.second < coming.second)) {
+                near = going
+            } else {
+                near = coming
+                end = leavingM
+            }
+        }
+        val misfit = misfit(near, accuracyM, speedKmh, headingDeg, end)
         if (misfit == Misfit.NONE) {
             alongM = near.first
             bestAlongM = max(bestAlongM, alongM)
@@ -91,23 +124,23 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
 
     /** Whether a car at this place and heading could be driving this route. */
     fun fits(lat: Double, lon: Double, accuracyM: Double, speedKmh: Double, headingDeg: Double?): Boolean {
-        val near = match(lat, lon, 0.0, route.lengthM)
+        val near = match(lat, lon, 0.0, limitM)
         if (near.first < 1.0 && near.second <= slackM + NEAR_M) {
             // Before the start: right as long as the start is not behind the car.
             if (headingDeg == null || near.second <= NEAR_M) return true
             return angle(headingDeg, bearing(lat, lon, route.lat[0], route.lon[0])) < 90
         }
-        return misfit(near, accuracyM, speedKmh, headingDeg) == Misfit.NONE
+        return misfit(near, accuracyM, speedKmh, headingDeg, limitM) == Misfit.NONE
     }
 
     private enum class Misfit { NONE, FAR, DIRECTION, BOTH }
 
-    private fun misfit(near: Pair<Double, Double>, accuracyM: Double, speedKmh: Double, headingDeg: Double?): Misfit {
+    private fun misfit(near: Pair<Double, Double>, accuracyM: Double, speedKmh: Double, headingDeg: Double?, endM: Double): Misfit {
         val far = near.second > OFF_ROUTE_M + (accuracyM / 2).coerceIn(0.0, 25.0) ||
             // Driving back along the route is leaving it too.
             located && near.first < bestAlongM - BACKWARDS_M
         var wrong = false
-        if (headingDeg != null && speedKmh >= HEADING_KMH && route.lengthM - near.first > LOOK_M) {
+        if (headingDeg != null && speedKmh >= HEADING_KMH && endM - near.first > LOOK_M) {
             // Where the route goes from here on, so that a turn just missed already counts.
             val a = route.pointAt(near.first)
             val b = route.pointAt(near.first + LOOK_M)
@@ -133,7 +166,7 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
     /** No position, but the car drove [metres] more. */
     fun advance(metres: Double): Progress {
         if (located && !arrived && !offRoute) {
-            alongM = (alongM + metres).coerceAtMost(route.lengthM)
+            alongM = (alongM + metres).coerceAtMost(limitM)
             bestAlongM = max(bestAlongM, alongM)
             onLine = true
             checkArrival()
@@ -142,7 +175,19 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
     }
 
     private fun checkArrival() {
-        if (located && !offRoute && route.lengthM - alongM <= ARRIVED_M) arrived = true
+        if (!located || offRoute) return
+        if (leavingM >= 0 && alongM > leavingM + LEFT_M) {
+            floorM = leavingM
+            leavingM = -1.0
+        }
+        val stop = route.via.getOrNull(stops)
+        if (stop == null) {
+            if (route.lengthM - alongM <= ARRIVED_M) arrived = true
+        } else if (stop.offsetM - alongM <= ARRIVED_M) {
+            if (leavingM >= 0) floorM = leavingM
+            leavingM = stop.offsetM
+            stops++
+        }
     }
 
     /** Closest point of the line between two distances: how far along it is and how far from the car. */
@@ -153,8 +198,8 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
         var bestD = Double.MAX_VALUE
         var bestM = alongM
         for (i in 0 until r.lat.size - 1) {
-            if (r.cumM[i + 1] < fromM) continue
-            if (r.cumM[i] > toM) break
+            if (r.cumM[i + 1] <= fromM && fromM > 0) continue
+            if (r.cumM[i] >= toM) break
             val ax = (r.lon[i] - lon) * kx
             val ay = (r.lat[i] - lat) * ky
             val dx = (r.lon[i + 1] - r.lon[i]) * kx
@@ -173,7 +218,11 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
     private fun progress(): Progress {
         val r = route
         // The start is not something to do, and a point just passed is done.
-        val i = r.steps.indexOfFirst { it.maneuver != Maneuver.DEPART && it.offsetM > alongM + PASSED_M || it.maneuver == Maneuver.ARRIVE }
+        val reachedM = if (stops > 0) r.via[stops - 1].offsetM else -1.0
+        val i = r.steps.indexOfFirst {
+            it.maneuver == Maneuver.ARRIVE || it.maneuver != Maneuver.DEPART && it.offsetM > alongM + PASSED_M &&
+                !(it.maneuver == Maneuver.WAYPOINT && it.offsetM <= reachedM)
+        }
         val next = if (i >= 0) r.steps[i] else null
         val after = if (i >= 0) r.steps.getOrNull(i + 1) else null
         val then = if (next != null && after != null && after.offsetM - next.offsetM <= THEN_M) after else null
@@ -191,6 +240,8 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
             noticedAfterMs = noticedAfterMs,
             lat = at.first,
             lon = at.second,
+            stopsDone = stops,
+            toStopM = max(0.0, limitM - alongM),
         )
     }
 
@@ -216,6 +267,9 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
         const val MOVING_KMH = 5.0
         const val ARRIVED_M = 30.0
         const val PASSED_M = 8.0
+
+        /** This far past a stop, the car has left it. */
+        const val LEFT_M = 60.0
         const val THEN_M = 200.0
     }
 }

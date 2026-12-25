@@ -33,6 +33,7 @@ class Phrases(private val turkish: Boolean) {
         Maneuver.EXIT_RIGHT -> "sağdaki çıkıştan çıkın"
         Maneuver.MERGE -> "yola katılın"
         Maneuver.FERRY -> "feribota binin"
+        Maneuver.WAYPOINT -> "durağa varacaksınız"
         Maneuver.ARRIVE -> "hedefinize varacaksınız"
     }
 
@@ -53,16 +54,24 @@ class Phrases(private val turkish: Boolean) {
         Maneuver.EXIT_RIGHT -> "take the exit on the right"
         Maneuver.MERGE -> "merge onto the road"
         Maneuver.FERRY -> "take the ferry"
+        Maneuver.WAYPOINT -> "you will reach the stop"
         Maneuver.ARRIVE -> "you will reach your destination"
     }
 
     val arrived: String get() = if (turkish) "Hedefinize vardınız." else "You have arrived."
+    /** [number] counts from 1. */
+    fun stopReached(number: Int): String = if (turkish) {
+        TR_STOPS.getOrNull(number - 1)?.let { "$it durağa vardınız." } ?: "Durağa vardınız."
+    } else {
+        "You have reached stop $number."
+    }
+
     val rerouting: String get() = if (turkish) "Rota yeniden hesaplanıyor." else "Finding a new route."
 
     /** "300 metre sonra sağa dönün, Atatürk Caddesi. Ardından sola dönün." [distanceM] null: do it now. */
     fun sentence(step: RouteStep, distanceM: Double?, then: RouteStep?): Spoken {
         val parts = ArrayList<String>()
-        val road = if (step.maneuver == Maneuver.ARRIVE) "" else spokenRoad(step.road)
+        val road = if (step.maneuver == Maneuver.ARRIVE || step.maneuver == Maneuver.WAYPOINT) "" else spokenRoad(step.road)
         val sb = StringBuilder()
         if (distanceM != null) {
             val d = spokenDistance(distanceM)
@@ -71,7 +80,7 @@ class Phrases(private val turkish: Boolean) {
         sb.append(action(step)).append(if (road.isEmpty()) '.' else ',')
         parts.add(sb.substring(0, 1).uppercase(if (turkish) TR else Locale.ENGLISH) + sb.substring(1))
         if (road.isNotEmpty()) parts.add("$road.")
-        if (then != null && then.maneuver != Maneuver.ARRIVE) {
+        if (then != null && then.maneuver != Maneuver.ARRIVE && then.maneuver != Maneuver.WAYPOINT) {
             parts.add((if (turkish) "Ardından " else "Then ") + action(then) + ".")
         }
         return Spoken(parts)
@@ -105,6 +114,7 @@ class Phrases(private val turkish: Boolean) {
             "blv" to "Bulvarı", "bulv" to "Bulvarı", "mah" to "Mahallesi", "mh" to "Mahallesi",
         )
         val TR_ORDER = listOf("birinci", "ikinci", "üçüncü", "dördüncü", "beşinci", "altıncı", "yedinci", "sekizinci")
+        val TR_STOPS = listOf("Birinci", "İkinci", "Üçüncü", "Dördüncü", "Beşinci", "Altıncı", "Yedinci", "Sekizinci", "Dokuzuncu", "Onuncu")
         val EN_ORDER = listOf("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth")
     }
 }
@@ -159,7 +169,7 @@ class VoicePlan(private val phrases: Phrases) {
 
     private fun silent(s: RouteStep, stage: Stage, before: Stage): Boolean =
         // "You have arrived" is said on arrival; saying it twice within seconds is only noise.
-        stage == Stage.NOW && s.maneuver == Maneuver.ARRIVE ||
+        stage == Stage.NOW && (s.maneuver == Maneuver.ARRIVE || s.maneuver == Maneuver.WAYPOINT) ||
             // Straight on needs one hint, not three.
             s.maneuver == Maneuver.STRAIGHT && before != Stage.NONE
 

@@ -1,0 +1,257 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Room } from "../src/index.js";
+
+const OWNER = 7;
+const ORIGIN = "https://bot.example.workers.dev";
+
+/** A bot with a made-up clock, storage and Telegram. */
+async function setup({ paired = true } = {}) {
+  const data = new Map();
+  const w = { now: 1_800_000_000_000, sent: [], alarmAt: null, id: 0, docs: 0, links: {}, photon: null };
+  const storage = {
+    get: async (k) => structuredClone(data.get(k)), put: async (k, v) => void data.set(k, structuredClone(v)), delete: async (k) => data.delete(k),
+    setAlarm: async (t) => { w.alarmAt = t; }, deleteAlarm: async () => { w.alarmAt = null; },
+  };
+  const net = async (url, o) => {
+    if (url.startsWith("https://api.telegram.org/")) {
+      const method = url.split("/").pop();
+      if (method === "sendDocument") w.docs++;
+      if (method === "sendMessage") w.sent.push(JSON.parse(o.body));
+      return Response.json({ ok: true, result: { username: "deneme_bot" } });
+    }
+    if (url.startsWith("https://photon")) return Response.json(w.photon ?? { features: [] });
+    return { status: w.links[url] ? 302 : 200, headers: new Headers(w.links[url] ? { location: w.links[url] } : {}) };
+  };
+  const env = { BOT_TOKEN: "1:x", FETCH: net, NOW: () => w.now };
+  w.room = new Room({ storage }, env);
+  /** The object was put away and comes back from storage. */
+  w.sleep = () => { w.room = new Room({ storage }, env); };
+  w.post = async (path, body, headers = {}) => {
+    const r = await w.room.fetch(new Request(ORIGIN + path, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers }));
+    return { status: r.status, body: await r.json() };
+  };
+  w.update = async (u, id = ++w.id) => w.post("/telegram", { update_id: id, ...u }, { "X-Telegram-Bot-Api-Secret-Token": await w.room.hookSecret() });
+  w.text = (text, from = OWNER, id) => w.update({ message: { from: { id: from }, chat: { id: from, type: "private" }, text } }, id);
+  w.place = (latitude, longitude) => w.update({ message: { from: { id: OWNER }, chat: { type: "private" }, location: { latitude, longitude } } });
+  w.press = (d) => w.update({ callback_query: { id: "1", from: { id: OWNER }, message: { chat: { type: "private" } }, data: d } });
+  w.button = () => w.sent.at(-1).reply_markup.inline_keyboard.flat();
+  w.last = () => w.sent.at(-1)?.text ?? "";
+  w.page = async () => (await w.room.fetch(new Request(ORIGIN + "/"))).text();
+  w.car = (body = {}) => w.post("/car/sync", { rev: 0, ...body }, { Authorization: "Bearer " + w.token }).then((r) => r.body);
+  /** Lets time pass and rings the alarms on the way. */
+  w.wait = async (ms) => {
+    const end = w.now + ms;
+    while (w.alarmAt !== null && w.alarmAt <= end) {
+      w.now = Math.max(w.now, w.alarmAt);
+      w.alarmAt = null;
+      await w.room.alarm();
+    }
+    w.now = end;
+  };
+  const claim = /start=(\w+)/.exec(await w.page())[1];
+  await w.text("/start " + claim);
+  if (paired) {
+    w.token = (await w.post("/car/pair", { code: /kodu: (\S+)/.exec(w.last())[1] })).body.token;
+    await w.wait(3_600_000);
+  }
+  w.sent.length = 0;
+  return w;
+}
+
+test("only the owner gets answers", async () => {
+  const w = await setup();
+  await w.text("merhaba", 99);
+  await w.text("/start", 99);
+  assert.equal(w.sent.length, 0);
+  await w.text("/yardim");
+  assert.equal(w.sent.length, 1);
+  assert.ok(!(await w.page()).includes("start="));
+  const r = await w.post("/telegram", { update_id: 500, message: { from: { id: OWNER }, chat: { type: "private" }, text: "/durum" } });
+  assert.equal(r.status, 403);
+});
+
+test("pairing needs the right code and works once", async () => {
+  const w = await setup({ paired: false });
+  await w.text("41.111, 29.111");
+  assert.match(w.last(), /eşleştirilmedi/);
+  await w.text("/arac");
+  const code = /kodu: (\S+)/.exec(w.last())[1];
+  assert.equal((await w.post("/car/pair", { code: "AAAA-AAAA" })).status, 403);
+  assert.equal((await w.post("/car/pair", { code: code.toLowerCase().replace("-", " ") })).status, 200);
+  assert.equal((await w.post("/car/pair", { code })).status, 403);
+  assert.equal((await w.post("/car/sync", {}, { Authorization: "Bearer wrong" })).status, 401);
+  await w.text("/arac");
+  for (let i = 0; i < 8; i++) await w.post("/car/pair", { code: "X" });
+  assert.equal((await w.post("/car/pair", { code: /kodu: (\S+)/.exec(w.last())[1] })).status, 403);
+});
+
+test("a destination is delivered once and its answer reported", async () => {
+  const w = await setup();
+  await w.car();
+  await w.text("41.111, 29.111");
+  const t = (await w.car()).target;
+  assert.equal(t.stops[0].lat, 41.111);
+  // The answer got lost: the same one comes again.
+  assert.equal((await w.car()).target.id, t.id);
+  const after = await w.car({ events: [{ target: t.id, type: "received" }] });
+  assert.equal(after.target, undefined);
+  assert.match(w.last(), /iletildi, onay bekleniyor/);
+  const n = w.sent.length;
+  await w.car({ events: [{ target: t.id, type: "received" }] });
+  assert.equal(w.sent.length, n);
+  await w.car({ events: [{ target: t.id, type: "started" }] });
+  assert.equal(w.last(), "Yol tarifi başladı.");
+  await w.wait(3_600_000);
+  assert.equal(w.last(), "Yol tarifi başladı.");
+});
+
+test("car off: told after 20 seconds, given up after 10 minutes, sent again on request", async () => {
+  const w = await setup();
+  await w.text("41.111, 29.111");
+  await w.wait(19_000);
+  assert.match(w.last(), /gönderiliyor/);
+  w.sleep();
+  await w.wait(2_000);
+  assert.equal(w.last(), "Araca ulaşılamıyor, 10 dakika boyunca yeniden denenecek.");
+  await w.wait(570_000);
+  assert.match(w.last(), /denenecek/);
+  await w.wait(20_000);
+  assert.match(w.last(), /ulaşılamadı, konum iptal edildi/);
+  assert.equal((await w.car()).target, undefined);
+  await w.press("again");
+  assert.equal((await w.car()).target.stops[0].lat, 41.111);
+  await w.wait(48 * 3_600_000);
+  assert.equal(w.room.s.last, null);
+});
+
+test("car comes on within the time", async () => {
+  const w = await setup();
+  await w.text("41.111, 29.111");
+  await w.wait(300_000);
+  const t = (await w.car()).target;
+  await w.car({ events: [{ target: t.id, type: "received" }, { target: t.id, type: "cancelled" }] });
+  assert.equal(w.last(), "Araçta iptal edildi.");
+  await w.wait(900_000);
+  assert.equal(w.last(), "Araçta iptal edildi.");
+});
+
+test("the same message or place twice is one destination", async () => {
+  const w = await setup();
+  await w.text("41.111, 29.111", OWNER, 900);
+  await w.text("41.111, 29.111", OWNER, 900);
+  assert.equal(w.sent.length, 1);
+  const id = (await w.car()).target.id;
+  await w.text("https://maps.google.com/?q=41.1111,29.1111");
+  assert.match(w.last(), /Zaten gönderildi/);
+  assert.equal((await w.car()).target.id, id);
+  await w.text("42.111, 29.111");
+  assert.notEqual((await w.car()).target.id, id);
+});
+
+test("several stops, and leaving out the first", async () => {
+  const w = await setup();
+  w.links["https://maps.app.goo.gl/r"] = "https://maps.google.com/?saddr=41.1,29.1&daddr=41.2,29.2+to:41.3,29.3";
+  await w.text("https://maps.app.goo.gl/r");
+  assert.match(w.last(), /1\. .*\n2\. .*\n3\. /);
+  assert.equal((await w.car()).target.fromStart, true);
+  await w.press(w.button()[0].callback_data);
+  const t = (await w.car()).target;
+  assert.deepEqual(t.stops.map((s) => s.lat), [41.2, 41.3]);
+  await w.text("41.111, 29.111 https://maps.app.goo.gl/bos");
+  assert.match(w.last(), /gönderilmedi/);
+});
+
+test("saving places from Telegram", async () => {
+  const w = await setup();
+  await w.text("Yeni konum kaydet:\nKonum adı: Ev\nKonum linki: 41.111, 29.111");
+  assert.match(w.last(), /Ev kaydedildi\. Araca ulaşılamıyor, araç bağlanınca/);
+  assert.equal(w.sent.at(-1).reply_markup.keyboard[0][0].text, "📍 Ev");
+  const got = await w.car();
+  assert.deepEqual(got.places, [{ id: "home", name: "Ev", lat: 41.111, lon: 29.111 }]);
+  assert.equal((await w.car({ rev: got.rev })).places, undefined);
+  await w.text("Eve yol tarifi al");
+  assert.equal((await w.car()).target.stops[0].name, "Ev");
+  await w.text("Yeni konum kaydet: Konum adı: ev Konum linki: 42.111, 29.111");
+  assert.match(w.last(), /zaten kayıtlı/);
+  assert.equal(w.room.s.places[0].lat, 41.111);
+  await w.press("save");
+  assert.equal(w.room.s.places[0].lat, 42.111);
+  // Step by step, and the location shared from the phone.
+  await w.text("➕ Yeni konum kaydet");
+  await w.text("Serhatlar");
+  await w.place(41.5, 29.5);
+  assert.match(w.last(), /Serhatlar kaydedildi/);
+  await w.text("Serhatlra yol tarifi al");
+  assert.equal(w.button()[0].text, "📍 Serhatlar");
+  const n = w.room.s.places[1].n;
+  await w.press("rename:" + n);
+  await w.text("Yazlık");
+  await w.press("delete:" + w.room.s.places[0].n);
+  assert.deepEqual((await w.car()).places.map((p) => p.id), ["yazlik"]);
+});
+
+test("a sent place can be kept", async () => {
+  const w = await setup();
+  await w.text("41.111, 29.111");
+  assert.equal(w.button()[0].callback_data, "keep");
+  await w.press("keep");
+  await w.text("Kafe");
+  assert.equal(w.room.s.places[0].name, "Kafe");
+});
+
+test("the car's own position", async () => {
+  const w = await setup();
+  await w.car();
+  await w.text("Yeni konum kaydet:\nKonum adı: Otopark\nKonum linki: mevcut konum");
+  assert.equal((await w.car()).locate, true);
+  assert.equal((await w.car({ here: { lat: 41.7, lon: 29.7 } })).places[0].name, "Otopark");
+  await w.car({ parked: { lat: 41.8, lon: 29.8, at: w.now } });
+  await w.wait(3_600_000);
+  await w.text("Yeni konum kaydet:\nKonum adı: Site\nmevcut konum");
+  assert.match(w.last(), /Son park yeri/);
+  await w.press("save");
+  assert.equal(w.room.s.places[1].lat, 41.8);
+});
+
+test("places saved in the car", async () => {
+  const w = await setup();
+  const r = await w.car({ changes: [{ op: "put", name: "İş", lat: 41.2, lon: 29.2 }] });
+  assert.equal(r.places[0].id, "work");
+  assert.match(w.last(), /Araçta kaydedildi: İş/);
+  const n = w.sent.length;
+  await w.car({ changes: [{ op: "put", name: "İş", lat: 41.2, lon: 29.2 }, { op: "add", name: "iş", lat: 1, lon: 1 }] });
+  assert.equal(w.sent.length, n);
+  assert.deepEqual((await w.car({ changes: [{ op: "delete", id: "work" }] })).places, []);
+});
+
+test("links with only a name", async () => {
+  const w = await setup();
+  await w.text("https://maps.google.com/?q=Bir+Yer&ftid=0x1:0x2");
+  const t = (await w.car()).target;
+  assert.deepEqual(t.stops, [{ name: "Bir Yer" }]);
+  await w.car({ events: [{ target: t.id, type: "missing", name: "Bir Yer" }] });
+  assert.match(w.last(), /Bulunamayan durak: Bir Yer/);
+  assert.equal((await w.car()).target, undefined);
+  w.photon = { features: [{ geometry: { coordinates: [29.9, 41.9] }, properties: { name: "Bir Yer", city: "Örnek" } }] };
+  await w.text("Yeni konum kaydet:\nKonum adı: X1\nKonum linki: https://maps.google.com/?q=Bir+Yer");
+  assert.match(w.last(), /Bulunan yer: Bir Yer, Örnek/);
+  await w.press("save");
+  assert.equal(w.room.s.places[0].lat, 41.9);
+});
+
+test("settings, files and forgetting", async () => {
+  const w = await setup();
+  await w.text("/sure 15");
+  await w.text("41.111, 29.111");
+  await w.wait(25_000);
+  assert.match(w.last(), /15 dakika/);
+  await w.text("/iptal");
+  assert.equal((await w.car()).target, undefined);
+  assert.equal((await w.post("/car/file?name=a.csv", "x,y", { Authorization: "Bearer " + w.token })).status, 200);
+  assert.equal(w.docs, 1);
+  await w.press("wipe");
+  assert.equal((await w.post("/car/sync", {}, { Authorization: "Bearer " + w.token })).status, 401);
+  await w.text("/durum");
+  assert.match(w.last(), /eşleştirilmedi/);
+});

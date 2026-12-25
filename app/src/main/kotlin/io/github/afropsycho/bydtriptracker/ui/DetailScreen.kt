@@ -356,6 +356,10 @@ private fun TripSummary(tl: Timeline, journey: JourneyItem?, onBack: () -> Unit)
                     (journey?.let { if (it.isMerged) "  ·  " + stringResource(R.string.badge_parts, it.segments.size) else "" } ?: ""),
                 fontSize = 13.sp, color = AppColors.Muted,
             )
+            val driven = journey?.stats
+            if (driven?.evKm != null || driven?.hevKm != null) {
+                Text(stringResource(R.string.detail_ev_hev, Fmt.km(driven?.evKm), Fmt.km(driven?.hevKm)), fontSize = 13.sp, color = AppColors.Muted)
+            }
         }
         Stat(stringResource(R.string.label_time), Fmt.duration(total.durationMs), Modifier.weight(1f), 20.sp)
         Stat(stringResource(R.string.label_distance), Fmt.distance(total.distanceM), Modifier.weight(1f), 20.sp)
@@ -400,9 +404,9 @@ private fun StatsTable(tl: Timeline, cursor: Int, range: IntRange?, prefs: Prefs
         Row3(stringResource(R.string.label_avg_speed)) { Fmt.speed(it.avgSpeedKmh) },
         Row3(stringResource(R.string.label_ascent)) { Fmt.meters(it.ascentM) },
         Row3(stringResource(R.string.label_descent)) { Fmt.meters(it.descentM) },
-        Row3(stringResource(R.string.label_electric_spent)) { Fmt.kwh(it.spentWh) },
-        Row3(stringResource(R.string.label_electric_gained)) { Fmt.kwh(it.regenWh) },
-        Row3(stringResource(R.string.label_electric_net)) { Fmt.kwh(it.electricWh) },
+        Row3(stringResource(R.string.label_electric_spent)) { Fmt.spent(it) },
+        Row3(stringResource(R.string.label_electric_gained)) { Fmt.gained(it) },
+        Row3(stringResource(R.string.label_electric_net)) { Fmt.net(it) },
         Row3(stringResource(R.string.label_fuel)) { Fmt.litres(it.fuelMl) },
         Row3(stringResource(R.string.label_range_from)) { Fmt.km(it.rangeFromKm) },
         Row3(stringResource(R.string.label_range_to)) { Fmt.km(it.rangeToKm) },

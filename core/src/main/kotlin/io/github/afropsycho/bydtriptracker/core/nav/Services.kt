@@ -99,23 +99,31 @@ object TomTom {
 
     fun parseReverse(json: String): String = Json.parse(json)["addresses"][0]["address"]["freeformAddress"].text
 
-    fun route(key: String, from: Origin, to: Place): ServiceRequest {
+    /** [stops] in driving order, the destination last. */
+    fun route(key: String, from: Origin, stops: List<Place>): ServiceRequest {
         val sb = StringBuilder("https://api.tomtom.com/routing/1/calculateRoute/")
-        sb.append("${c(from.lat)},${c(from.lon)}:${c(to.lat)},${c(to.lon)}/json")
+        sb.append("${c(from.lat)},${c(from.lon)}")
+        for (p in stops) sb.append(":${c(p.lat)},${c(p.lon)}")
+        sb.append("/json")
         sb.append("?key=${enc(key)}&instructionsType=coded&traffic=true&travelMode=car&routeType=fastest")
         from.headingDeg?.let { sb.append("&vehicleHeading=${heading(it)}") }
         return ServiceRequest(sb.toString())
     }
 
-    fun parseRoute(json: String, to: Place): NavRoute? {
+    fun parseRoute(json: String, stops: List<Place>): NavRoute? {
         val r = Json.parse(json)["routes"][0]
         val lat = ArrayList<Double>()
         val lon = ArrayList<Double>()
-        for (leg in r["legs"].list) for (p in leg["points"].list) {
-            lat.add(p["latitude"].number ?: continue)
-            lon.add(p["longitude"].number ?: continue)
+        val ends = ArrayList<Int>()
+        for (leg in r["legs"].list) {
+            for (p in leg["points"].list) {
+                lat.add(p["latitude"].number ?: continue)
+                lon.add(p["longitude"].number ?: continue)
+            }
+            ends.add(lat.size - 1)
         }
-        if (lat.size < 2) return null
+        // One leg for each stop, otherwise the route is not the one asked for.
+        if (lat.size < 2 || ends.size != stops.size) return null
         val duration = r["summary"]["travelTimeInSeconds"].number ?: return null
         val a = lat.toDoubleArray()
         val o = lon.toDoubleArray()
@@ -131,7 +139,7 @@ object TomTom {
                 exit = i["roundaboutExitNumber"].text.toIntOrNull() ?: 0,
             )
         }
-        return NavRoute(a, o, steps, duration, to)
+        return NavRoute(a, o, steps, duration, stops.last(), via(stops, ends, cum))
     }
 
     /** Null for things that need no word, such as following the road. */
@@ -200,39 +208,51 @@ object OpenServices {
         return title to detail
     }
 
-    fun route(from: Origin, to: Place): ServiceRequest {
+    fun route(from: Origin, stops: List<Place>): ServiceRequest {
         val head = from.headingDeg?.let { ",\"heading\":${heading(it)}" } ?: ""
-        val body = "{\"locations\":[{\"lat\":${c(from.lat)},\"lon\":${c(from.lon)}$head}," +
-            "{\"lat\":${c(to.lat)},\"lon\":${c(to.lon)}}],\"costing\":\"auto\",\"units\":\"kilometers\"}"
+        val to = stops.joinToString("") { ",{\"lat\":${c(it.lat)},\"lon\":${c(it.lon)}}" }
+        val body = "{\"locations\":[{\"lat\":${c(from.lat)},\"lon\":${c(from.lon)}$head}$to]," +
+            "\"costing\":\"auto\",\"units\":\"kilometers\"}"
         return ServiceRequest("https://valhalla1.openstreetmap.de/route", mapOf("X-Client-Id" to CLIENT_ID), body)
     }
 
-    fun parseRoute(json: String, to: Place): NavRoute? {
+    fun parseRoute(json: String, stops: List<Place>): NavRoute? {
         val trip = Json.parse(json)["trip"]
-        val leg = trip["legs"][0]
-        val (lat, lon) = Polyline.decode(leg["shape"].text, 6)
+        val legs = trip["legs"].list
+        if (legs.isEmpty() || legs.size != stops.size) return null
+        val lines = legs.map { Polyline.decode(it["shape"].text, 6) }
+        val lat = lines.flatMap { it.first.asList() }.toDoubleArray()
+        val lon = lines.flatMap { it.second.asList() }.toDoubleArray()
         if (lat.size < 2) return null
         val duration = trip["summary"]["time"].number ?: return null
         val cum = along(lat, lon)
         val steps = ArrayList<RouteStep>()
+        val ends = ArrayList<Int>()
         var s = 0.0
-        for (m in leg["maneuvers"].list) {
-            val at = s
-            s += m["time"].number ?: 0.0
-            val maneuver = maneuver(m["type"].int ?: 0) ?: continue
-            val sign = m["sign"]
-            val road = sequenceOf(
-                m["begin_street_names"][0], m["street_names"][0],
-                sign["exit_toward_elements"][0]["text"], sign["exit_branch_elements"][0]["text"],
-            ).map { it.text }.firstOrNull { it.isNotEmpty() } ?: ""
-            steps.add(
-                RouteStep(
-                    cum.getOrNull(m["begin_shape_index"].int ?: continue) ?: continue,
-                    at, maneuver, road, m["roundabout_exit_count"].int ?: 0,
-                ),
-            )
+        var first = 0
+        for ((n, leg) in legs.withIndex()) {
+            for (m in leg["maneuvers"].list) {
+                val at = s
+                s += m["time"].number ?: 0.0
+                val maneuver = maneuver(m["type"].int ?: 0) ?: continue
+                // Arriving at a stop and leaving it again is told by the stop itself.
+                if (maneuver == Maneuver.ARRIVE && n < legs.size - 1 || maneuver == Maneuver.DEPART && n > 0) continue
+                val sign = m["sign"]
+                val road = sequenceOf(
+                    m["begin_street_names"][0], m["street_names"][0],
+                    sign["exit_toward_elements"][0]["text"], sign["exit_branch_elements"][0]["text"],
+                ).map { it.text }.firstOrNull { it.isNotEmpty() } ?: ""
+                steps.add(
+                    RouteStep(
+                        cum.getOrNull(first + (m["begin_shape_index"].int ?: continue)) ?: continue,
+                        at, maneuver, road, m["roundabout_exit_count"].int ?: 0,
+                    ),
+                )
+            }
+            first += lines[n].first.size
+            ends.add((first - 1).coerceAtLeast(0))
         }
-        return NavRoute(lat, lon, steps, duration, to)
+        return NavRoute(lat, lon, steps, duration, stops.last(), via(stops, ends, cum))
     }
 
     /** Valhalla's maneuver numbers. Null for a change of road name, and for leaving a roundabout. */
@@ -257,6 +277,9 @@ object OpenServices {
         else -> null
     }
 }
+
+private fun via(stops: List<Place>, ends: List<Int>, cum: DoubleArray): List<RouteStop> =
+    stops.dropLast(1).mapIndexed { i, p -> RouteStop(p, cum[ends[i]]) }
 
 private fun along(lat: DoubleArray, lon: DoubleArray): DoubleArray {
     val cum = DoubleArray(lat.size)

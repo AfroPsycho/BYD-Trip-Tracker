@@ -31,6 +31,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Run tests
         run: ./gradlew :core:test --stacktrace
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test the Telegram bot
+        working-directory: bot
+        run: node --test test/*.test.js
 
   apk:
     name: Build APK

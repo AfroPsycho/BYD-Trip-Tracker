@@ -27,6 +27,8 @@ import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.data.AppDatabase
 import io.github.afropsycho.bydtriptracker.data.Repository
+import io.github.afropsycho.bydtriptracker.nav.BotLink
+import io.github.afropsycho.bydtriptracker.nav.IncomingRoutes
 import io.github.afropsycho.bydtriptracker.nav.Navigator
 import io.github.afropsycho.bydtriptracker.vehicle.CarProvider
 import io.github.afropsycho.bydtriptracker.vehicle.VehicleProvider
@@ -51,6 +53,7 @@ class RecordingService : Service(), LocationListener {
     private var locationManager: LocationManager? = null
     private var listening = false
     private var lastGpsUptime = 0L
+    private var startKnown = false
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
@@ -66,18 +69,29 @@ class RecordingService : Service(), LocationListener {
         }
         RecorderState.update { it.copy(status = RecStatus.WAITING, source = vehicle.name, vehicleData = vehicle.providesVehicleData) }
 
+        BotLink.start(this)
+        IncomingRoutes.offerInterrupted(this)
+
         scope.launch {
             recorder.restore(System.currentTimeMillis())
             startListening()
             var nextTick = SystemClock.elapsedRealtime() + TICK_MS
+            val measure = MeasureLog(this@RecordingService)
+            var nextMeasure = 0L
             while (true) {
                 delay(VEHICLE_MS)
                 recorder.onVehicle()
                 launch(Dispatchers.Main) {
                     val live = RecorderState.live.value
                     Navigator.tick(if (live.vehicleData) live.speedKmh else null, live.gear)
+                    BotLink.onGear(live.gear)
                 }
                 val now = SystemClock.elapsedRealtime()
+                if (now >= nextMeasure) {
+                    nextMeasure = now + MEASURE_MS
+                    vehicle.measuring = recorder.isRecording
+                    measure.tick(recorder.isRecording, vehicle.measured())
+                }
                 if (now >= nextTick) {
                     nextTick = now + TICK_MS
                     recorder.tick()
@@ -87,6 +101,13 @@ class RecordingService : Service(), LocationListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!startKnown) {
+            startKnown = true
+            val by = intent?.getStringExtra(EXTRA_BY)
+            StartLog(this).started(
+                if (intent == null) StartLog.By.SYSTEM else StartLog.By.values().firstOrNull { it.name == by } ?: StartLog.By.PERSON,
+            )
+        }
         when (intent?.action) {
             ACTION_MANUAL_START -> scope.launch { recorder.manualStart() }
             ACTION_MANUAL_STOP -> scope.launch { recorder.manualStop() }
@@ -178,6 +199,7 @@ class RecordingService : Service(), LocationListener {
         } catch (_: Exception) {
         }
         vehicle.close()
+        BotLink.stop()
         alerts.close()
         scope.cancel()
         executor.shutdown()
@@ -215,7 +237,9 @@ class RecordingService : Service(), LocationListener {
         const val ACTION_KEEP_APART = "io.github.afropsycho.bydtriptracker.KEEP_APART"
         const val EXTRA_FIRST = "first"
         const val EXTRA_SECOND = "second"
+        const val EXTRA_BY = "by"
         private const val VEHICLE_MS = 500L
+        private const val MEASURE_MS = 950L
         private const val TICK_MS = 30_000L
         private const val GPS_LOST_MS = 10_000L
         const val ACTION_RETRY_LOCATION = "io.github.afropsycho.bydtriptracker.RETRY_LOCATION"

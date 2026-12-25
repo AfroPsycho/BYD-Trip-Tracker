@@ -30,12 +30,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.afropsycho.bydtriptracker.R
+import io.github.afropsycho.bydtriptracker.nav.BotLink
+import io.github.afropsycho.bydtriptracker.recorder.MeasureLog
 import io.github.afropsycho.bydtriptracker.vehicle.Probe
 import io.github.afropsycho.bydtriptracker.vehicle.Probe2
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 /**
  * Reads what this car allows an ordinary app to see and writes it as a text report. The report is
@@ -93,6 +96,7 @@ fun DiagnosticsScreen() {
             if (running) CircularProgressIndicator()
         }
         Text(stringResource(R.string.diag2_intro), fontSize = 13.sp, color = AppColors.Muted)
+        MeasurePanel()
         savedPath?.let { Text(stringResource(R.string.diag_saved, it), fontSize = 13.sp, color = AppColors.Accent) }
 
         Column(
@@ -110,5 +114,47 @@ fun DiagnosticsScreen() {
                 fontSize = 12.sp,
             )
         }
+    }
+}
+
+/** The engine and battery numbers of the last drive, to send to the person's own Telegram or to another app. */
+@Composable
+private fun MeasurePanel() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val file = remember { MeasureLog.files(context).firstOrNull() }
+    val chooser = stringResource(R.string.share_chooser)
+    var note by remember { mutableStateOf<Int?>(null) }
+    Panel(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.measure_title), fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.measure_hint), fontSize = 13.sp, color = AppColors.Muted)
+        if (file == null) {
+            Text(stringResource(R.string.measure_none), fontSize = 14.sp)
+            return@Panel
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(file.name, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            if (BotLink.isPaired(context)) {
+                BigOutlinedButton(stringResource(R.string.measure_telegram), {
+                    if (note != R.string.measure_sending) {
+                        note = R.string.measure_sending
+                        scope.launch { note = if (BotLink.sendFile(context, file)) R.string.measure_sent else R.string.measure_failed }
+                    }
+                })
+            }
+            BigOutlinedButton(stringResource(R.string.measure_share), {
+                scope.launch {
+                    val text = withContext(Dispatchers.IO) {
+                        try {
+                            file.readText()
+                        } catch (_: IOException) {
+                            null
+                        }
+                    }
+                    if (text != null) FileShare.saveAndShare(context, file.name, "text/csv", text, chooser)
+                }
+            })
+        }
+        note?.let { Text(stringResource(it), fontSize = 14.sp, color = if (it == R.string.measure_failed) AppColors.Warn else AppColors.Accent) }
     }
 }

@@ -64,6 +64,7 @@ private const val ROUTE = "nav-route"
 private const val DRIVEN = "nav-driven"
 private const val DRIVEN_NOW = "nav-driven-now"
 private const val TARGET = "nav-target"
+private const val STOPS = "nav-stops"
 private const val CAR = "nav-car"
 
 private const val DAY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
@@ -79,11 +80,12 @@ private fun tomTomStyle(key: String) =
         """"layers":[{"id":"t","type":"raster","source":"t"}]}"""
 
 /** The map with our own layers on it. */
-private class Layers(style: Style) {
+private class Layers(private val style: Style) {
     private val route = GeoJsonSource(ROUTE)
     private val driven = GeoJsonSource(DRIVEN)
     private val drivenNow = GeoJsonSource(DRIVEN_NOW)
     private val target = GeoJsonSource(TARGET)
+    private val stops = GeoJsonSource(STOPS)
     private val car = GeoJsonSource(CAR)
 
     init {
@@ -92,6 +94,7 @@ private class Layers(style: Style) {
         style.addSource(driven)
         style.addSource(drivenNow)
         style.addSource(target)
+        style.addSource(stops)
         style.addSource(car)
         style.addLayer(line("nav-route-edge", ROUTE, 15f, "#0B4F8A"))
         style.addLayer(line("nav-route-line", ROUTE, 10f, "#2F9BFF"))
@@ -104,6 +107,13 @@ private class Layers(style: Style) {
                 PropertyFactory.circleColor("#DC464B"),
                 PropertyFactory.circleStrokeWidth(4f),
                 PropertyFactory.circleStrokeColor("#FFFFFF"),
+            ),
+        )
+        style.addLayer(
+            SymbolLayer(STOPS, STOPS).withProperties(
+                PropertyFactory.iconImage(Expression.get("image")),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
             ),
         )
         style.addLayer(
@@ -165,6 +175,38 @@ private class Layers(style: Style) {
         }
     }
 
+    private val images = HashSet<String>()
+
+    /** Numbered from [first]; the destination is red, the stops before it are orange. */
+    fun show(places: List<Place>, first: Int) {
+        stops.setGeoJson(
+            FeatureCollection.fromFeatures(
+                places.mapIndexed { i, p ->
+                    val last = i == places.lastIndex
+                    val name = "stop-${first + i}-$last"
+                    if (images.add(name)) style.addImage(name, numberBitmap(first + i, last))
+                    Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addStringProperty("image", name) }
+                },
+            ),
+        )
+    }
+
+    private fun numberBitmap(number: Int, last: Boolean): Bitmap {
+        val n = 56
+        val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+        c.drawCircle(n / 2f, n / 2f, n / 2f, paint)
+        paint.color = if (last) android.graphics.Color.rgb(220, 70, 75) else android.graphics.Color.rgb(214, 118, 20)
+        c.drawCircle(n / 2f, n / 2f, n / 2f - 5f, paint)
+        paint.color = android.graphics.Color.WHITE
+        paint.textSize = 28f
+        paint.isFakeBoldText = true
+        paint.textAlign = Paint.Align.CENTER
+        c.drawText(number.toString(), n / 2f, n / 2f - (paint.ascent() + paint.descent()) / 2, paint)
+        return b
+    }
+
     fun show(c: CarPose) {
         val f = Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat))
         f.addNumberProperty("bearing", c.headingDeg)
@@ -204,6 +246,10 @@ fun NavMap(
     /** How much of [route] is behind the car, and what was driven of the routes before it. */
     alongM: Double,
     driven: List<RouteLine>,
+    /** The stops ahead with the destination last, and the number of the first. */
+    stops: List<Place>,
+    firstStop: Int,
+    /** A place that was picked but is not part of the route. */
     target: Place?,
     /** A search result to look at, when the map is not following the car. */
     lookAt: Place?,
@@ -279,6 +325,7 @@ fun NavMap(
     LaunchedEffect(layers, route) { layers?.show(route) }
     LaunchedEffect(layers, route, alongM, driven) { layers?.showDriven(route, alongM, driven) }
     LaunchedEffect(layers, target) { layers?.show(target) }
+    LaunchedEffect(layers, stops, firstStop) { layers?.show(stops, firstStop) }
 
     LaunchedEffect(map, lookAt) {
         val p = lookAt ?: return@LaunchedEffect

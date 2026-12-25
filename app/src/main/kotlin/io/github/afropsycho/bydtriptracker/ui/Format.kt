@@ -3,6 +3,7 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.ui
 
+import io.github.afropsycho.bydtriptracker.core.EnergyShown
 import io.github.afropsycho.bydtriptracker.core.Stats
 import java.text.DateFormat
 import java.util.Calendar
@@ -32,12 +33,24 @@ object Fmt {
 
     fun kwh(wh: Double?): String = if (wh == null) DASH else f("%.2f kWh", wh / 1000.0)
 
-    /** Used, gained and net electricity in one line: "5,1 − 2,0 = 3,1 kWh". Only the net when the parts are unknown. */
+    /** Used, gained and net electricity in one line: "−5,1 + 2,0 = −3,1 kWh". Only the net when the parts are unknown. */
     fun energy(s: Stats): String {
-        val net = s.electricWh ?: return DASH
-        val spent = s.spentWh ?: return kwh(net)
-        return f("%.1f − %.1f = %.1f kWh", spent / 1000.0, (s.regenWh ?: 0.0) / 1000.0, net / 1000.0)
+        val e = EnergyShown.of(s) ?: return DASH
+        val gained = e.gained ?: return net(s)
+        return "${signed(e.spent ?: 0)} + ${f("%.1f", gained / 10.0)} = ${signed(e.net)} kWh"
     }
+
+    /** What the battery lost (−) or won (+) altogether. */
+    fun net(s: Stats): String = EnergyShown.of(s)?.let { signed(it.net) + " kWh" } ?: DASH
+
+    fun spent(s: Stats): String = EnergyShown.of(s)?.spent?.let { signed(it) + " kWh" } ?: DASH
+
+    fun gained(s: Stats): String = EnergyShown.of(s)?.gained?.let { signed(it) + " kWh" } ?: DASH
+
+    private fun signed(tenths: Int): String = (if (tenths < 0) "−" else if (tenths > 0) "+" else "") + f("%.1f", Math.abs(tenths) / 10.0)
+
+    /** "64 → 45 %" */
+    fun fromTo(a: Double?, b: Double?): String = if (a == null || b == null) DASH else f("%.0f → %.0f %%", a, b)
 
     fun litresShort(ml: Double): String = f("%.0f L", ml / 1000.0)
 

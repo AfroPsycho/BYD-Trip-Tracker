@@ -100,11 +100,11 @@ class MapServices(context: Context) {
     ).value ?: ""
 
     /** [hurry]: the car is driving without a route, so the other service is asked when TomTom takes long. */
-    suspend fun route(from: Origin, to: Place, hurry: Boolean = false): Answer<NavRoute> {
+    suspend fun route(from: Origin, stops: List<Place>, hurry: Boolean = false): Answer<NavRoute> {
         val a = withFallback(
             {
                 val ask: suspend () -> Answer<NavRoute> =
-                    { tomTom(Quota.ROUTE, { TomTom.route(it, from, to) }) { TomTom.parseRoute(it, to) } }
+                    { tomTom(Quota.ROUTE, { TomTom.route(it, from, stops) }) { TomTom.parseRoute(it, stops) } }
                 if (hurry) {
                     // A blocked connection cannot be interrupted, so it is left behind rather than waited for.
                     val answer = background.async { ask() }
@@ -113,7 +113,7 @@ class MapServices(context: Context) {
                     ask()
                 }
             },
-            { open(OpenServices.route(from, to)) { OpenServices.parseRoute(it, to) } },
+            { open(OpenServices.route(from, stops)) { OpenServices.parseRoute(it, stops) } },
         )
         return if (a.value == null && a.problem == null) Answer(null, NavProblem.NO_ROUTE) else a
     }

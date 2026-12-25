@@ -156,8 +156,9 @@ class TripAlerts(
         context.getString(R.string.label_distance) to Fmt.distance(s.distanceM),
         context.getString(R.string.label_avg_speed) to Fmt.speed(s.avgSpeedKmh),
         context.getString(R.string.label_max_speed) to Fmt.speed(s.maxSpeedKmh),
-        context.getString(if (s.spentWh == null) R.string.label_electric_net else R.string.label_energy_split) to Fmt.energy(s),
+        context.getString(R.string.label_electric_net) to Fmt.net(s),
         context.getString(R.string.label_fuel) to Fmt.litres(s.fuelMl),
+        context.getString(R.string.label_battery) to Fmt.fromTo(s.batteryFromPct, s.batteryToPct),
     )
 
     private fun openIntent(journeyId: Long) = Intent(context, MainActivity::class.java)

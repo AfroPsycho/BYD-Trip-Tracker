@@ -22,6 +22,9 @@ class MainActivity : ComponentActivity() {
     /** A trip to open, set when the person comes here from an end-of-drive notice. */
     private val journeyToOpen = mutableStateOf<Long?>(null)
 
+    /** The map screen was asked for, by a route that starts. */
+    private val mapToOpen = mutableStateOf(false)
+
     private val locationGranted = mutableStateOf(false)
 
     private val permissionLauncher =
@@ -43,6 +46,8 @@ class MainActivity : ComponentActivity() {
                 AppRoot(
                     openJourney = journeyToOpen.value,
                     onJourneyOpened = { journeyToOpen.value = null },
+                    openMap = mapToOpen.value,
+                    onMapOpened = { mapToOpen.value = false },
                     permissionGranted = locationGranted.value,
                     onRequestPermission = ::requestPermissions,
                     onLanguageChanged = { recreate() },
@@ -59,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private fun readJourney(intent: Intent?) {
         val id = intent?.getLongExtra(EXTRA_JOURNEY, -1L) ?: -1L
         if (id > 0) journeyToOpen.value = id
+        if (intent?.getBooleanExtra(EXTRA_MAP, false) == true) mapToOpen.value = true
     }
 
     override fun onResume() {
@@ -94,5 +100,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_JOURNEY = "journey"
+        const val EXTRA_MAP = "map"
     }
 }

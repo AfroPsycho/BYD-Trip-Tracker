@@ -1,0 +1,23 @@
+{
+  "name": "byd-trip-bot",
+  "version": "0.5.0",
+  "description": "Telegram bot that sends destinations to BYD Trip Tracker",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "BOT_TOKEN": {
+        "description": "Telegram'da @BotFather'ın verdiği bot anahtarı (*token*). Kimseyle paylaşmayın."
+      }
+    }
+  }
+}

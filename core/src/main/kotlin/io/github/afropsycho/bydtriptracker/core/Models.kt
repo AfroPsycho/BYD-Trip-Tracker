@@ -42,6 +42,9 @@ data class VehicleReading(
     val evRangeKm: Double? = null,
     val fuelRangeKm: Double? = null,
     val fuelPct: Double? = null,
+    /** Odometers of electric and hybrid driving, in whole kilometres. */
+    val evKmCounter: Double? = null,
+    val hevKmCounter: Double? = null,
 ) {
     val isEmpty: Boolean get() = this == NOTHING
 

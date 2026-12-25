@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -50,13 +51,21 @@ import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.Geo
 import io.github.afropsycho.bydtriptracker.core.nav.Phrases
 import io.github.afropsycho.bydtriptracker.core.nav.Place
+import io.github.afropsycho.bydtriptracker.core.nav.PlaceBook
+import io.github.afropsycho.bydtriptracker.core.nav.PlaceNames
 import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
+import io.github.afropsycho.bydtriptracker.core.nav.SavedPlace
+import io.github.afropsycho.bydtriptracker.core.nav.Stops
 import io.github.afropsycho.bydtriptracker.core.nav.Suggestion
+import io.github.afropsycho.bydtriptracker.nav.BotLink
+import io.github.afropsycho.bydtriptracker.nav.IncomingRoute
+import io.github.afropsycho.bydtriptracker.nav.IncomingRoutes
 import io.github.afropsycho.bydtriptracker.nav.MapServices
 import io.github.afropsycho.bydtriptracker.nav.NavProblem
 import io.github.afropsycho.bydtriptracker.nav.NavState
 import io.github.afropsycho.bydtriptracker.nav.Navigator
-import io.github.afropsycho.bydtriptracker.nav.SavedPlaces
+import io.github.afropsycho.bydtriptracker.nav.PlaceStore
+import io.github.afropsycho.bydtriptracker.nav.RecentPlaces
 import io.github.afropsycho.bydtriptracker.nav.Voice
 import io.github.afropsycho.bydtriptracker.nav.VoiceStatus
 import io.github.afropsycho.bydtriptracker.recorder.RecorderState
@@ -76,6 +85,12 @@ fun NavScreen() {
     var picked by remember { mutableStateOf<Place?>(null) }
     var following by remember { mutableStateOf(true) }
     var addressJob by remember { mutableStateOf<Job?>(null) }
+    val incoming by IncomingRoutes.waiting.collectAsStateWithLifecycle()
+    // The list of stops while the person works on it; null when it is not open.
+    var draft by remember { mutableStateOf<List<Place>?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    // The stops of the guidance as the list knows them, to notice one that was reached meanwhile.
+    var known by remember { mutableStateOf<List<Place>>(emptyList()) }
 
     val progress = nav.progress
     val fix = nav.fix
@@ -91,6 +106,11 @@ fun NavScreen() {
     }
     val chosen = picked
     LaunchedEffect(guiding) { if (guiding) following = true }
+    LaunchedEffect(nav.stops) {
+        val reached = known.filter { it !in nav.stops }
+        known = nav.stops
+        draft?.let { d -> draft = d.filter { it !in reached }.takeIf { it.isNotEmpty() || reached.isEmpty() } }
+    }
 
     var lookAt by remember { mutableStateOf<Place?>(null) }
 
@@ -103,18 +123,50 @@ fun NavScreen() {
 
     Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.width(380.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (nav.destination != null) {
-                GuidancePanel(nav)
-            } else {
-                nav.arrivedAt?.let { ArrivedPanel(it) }
-                if (chosen != null) {
-                    PlacePanel(chosen, lat, lon, onClose = { addressJob?.cancel(); pick(null) }) {
-                        addressJob?.cancel()
-                        pick(null)
-                        Navigator.start(context, chosen)
-                    }
-                } else {
-                    SearchPanel(services, lat, lon) { pick(it, look = true) }
+            val list = draft
+            when {
+                chosen != null -> PlacePanel(
+                    chosen, lat, lon,
+                    onClose = { addressJob?.cancel(); pick(null) },
+                    // With guidance running or a list open, a place can only become a stop.
+                    onGo = if (nav.destination != null || list != null) null else {
+                        {
+                            addressJob?.cancel()
+                            pick(null)
+                            Navigator.start(context, listOf(chosen))
+                        }
+                    },
+                    onAddStop = if ((list ?: nav.stops).size >= Stops.MAX) null else {
+                        {
+                            addressJob?.cancel()
+                            pick(null)
+                            adding = false
+                            val old = list ?: nav.stops
+                            // On the way it is most likely a stop before the destination.
+                            draft = if (nav.destination != null && old.isNotEmpty()) old.dropLast(1) + chosen + old.last() else old + chosen
+                        }
+                    },
+                )
+                adding -> SearchPanel(services, lat, lon, onBack = { adding = false }) { pick(it, look = true) }
+                list != null -> StopsPanel(
+                    list, nav.stopsDone, running = nav.destination != null,
+                    onChange = { draft = it },
+                    onAdd = { adding = true },
+                    onDone = {
+                        draft = null
+                        following = true
+                        if (nav.destination == null) Navigator.start(context, list) else if (list != nav.stops) Navigator.change(list)
+                    },
+                    onCancel = { draft = null },
+                )
+                nav.destination != null -> {
+                    incoming?.let { IncomingPanel(it) }
+                    GuidancePanel(nav) { draft = nav.stops }
+                }
+                else -> {
+                    incoming?.let { IncomingPanel(it) }
+                    nav.arrivedAt?.let { ArrivedPanel(it) }
+                    SearchPanel(services, lat, lon, onBack = null) { pick(it, look = true) }
                 }
             }
         }
@@ -125,14 +177,16 @@ fun NavScreen() {
                 route = nav.route,
                 alongM = progress?.alongM ?: 0.0,
                 driven = nav.driven,
-                target = nav.destination ?: chosen,
+                stops = draft ?: nav.stops,
+                firstStop = nav.stopsDone + 1,
+                target = chosen,
                 lookAt = lookAt,
                 guiding = guiding,
                 following = following,
                 onMovedByHand = { following = false },
                 onTap = { tapLat, tapLon ->
-                    // During guidance a touch must not change where the car is going.
-                    if (nav.destination == null) {
+                    // During guidance a touch on the map means nothing, unless stops are being added.
+                    if (nav.destination == null || draft != null) {
                         pick(Place(onMap, "", tapLat, tapLon))
                         addressJob?.cancel()
                         addressJob = scope.launch {
@@ -151,12 +205,20 @@ fun NavScreen() {
 }
 
 @Composable
-private fun ColumnScope.SearchPanel(services: MapServices, lat: Double?, lon: Double?, onPick: (Place) -> Unit) {
+private fun ColumnScope.SearchPanel(
+    services: MapServices,
+    lat: Double?,
+    lon: Double?,
+    /** Not null when a stop is being looked for. */
+    onBack: (() -> Unit)?,
+    onPick: (Place) -> Unit,
+) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    val saved = remember { SavedPlaces(context) }
-    var recent by remember { mutableStateOf(saved.recent) }
+    val recents = remember { RecentPlaces(context) }
+    var recent by remember { mutableStateOf(recents.all) }
+    val book = rememberPlaces()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Suggestion>?>(null) }
     var problem by remember { mutableStateOf<NavProblem?>(null) }
@@ -237,16 +299,17 @@ private fun ColumnScope.SearchPanel(services: MapServices, lat: Double?, lon: Do
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BigButton(
                 stringResource(R.string.nav_home),
-                { saved.home?.let(onPick) ?: run { hint = R.string.nav_home_unset } },
+                { book[PlaceNames.HOME]?.let { onPick(it.toPlace()) } ?: run { hint = R.string.nav_home_unset } },
                 Modifier.weight(1f),
             )
             BigButton(
                 stringResource(R.string.nav_work),
-                { saved.work?.let(onPick) ?: run { hint = R.string.nav_work_unset } },
+                { book[PlaceNames.WORK]?.let { onPick(it.toPlace()) } ?: run { hint = R.string.nav_work_unset } },
                 Modifier.weight(1f),
             )
         }
     }
+    onBack?.let { BigOutlinedButton(stringResource(R.string.nav_back), it, Modifier.fillMaxWidth()) }
     if (noKey) Text(stringResource(R.string.nav_no_key), fontSize = 13.sp, color = AppColors.Warn)
     hint?.let { Text(stringResource(it), fontSize = 14.sp, color = AppColors.Warn) }
     if (busy) Text(stringResource(R.string.nav_searching), fontSize = 14.sp, color = AppColors.Muted)
@@ -259,19 +322,25 @@ private fun ColumnScope.SearchPanel(services: MapServices, lat: Double?, lon: Do
                 item { Text(stringResource(R.string.nav_nothing_found), fontSize = 15.sp, color = AppColors.Muted) }
             }
             items(found) { s -> PlaceRow(s.title, s.detail, s.distanceM?.let { navDistance(it) }) { open(s) } }
-        } else if (recent.isNotEmpty()) {
+            return@LazyColumn
+        }
+        val others = book.places.filter { it.id != PlaceNames.HOME && it.id != PlaceNames.WORK }
+        fun away(p: Place) = if (lat != null && lon != null) navDistance(Geo.distanceM(lat, lon, p.lat, p.lon)) else null
+        if (others.isNotEmpty()) {
+            item { Text(stringResource(R.string.nav_saved), fontSize = 14.sp, color = AppColors.Muted) }
+            items(others) { p -> PlaceRow(p.name, "", away(p.toPlace())) { onPick(p.toPlace()) } }
+        }
+        if (recent.isNotEmpty()) {
             item { Text(stringResource(R.string.nav_recent), fontSize = 14.sp, color = AppColors.Muted) }
-            items(recent) { p ->
-                val d = if (lat != null && lon != null) navDistance(Geo.distanceM(lat, lon, p.lat, p.lon)) else null
-                PlaceRow(p.name, p.detail, d) { onPick(p) }
-            }
+            items(recent) { p -> PlaceRow(p.name, p.detail, away(p)) { onPick(p) } }
             item {
                 BigOutlinedButton(stringResource(R.string.nav_clear_recent), {
-                    saved.clearRecent()
+                    recents.clear()
                     recent = emptyList()
                 })
             }
-        } else {
+        }
+        if (others.isEmpty() && recent.isEmpty()) {
             item { Text(stringResource(R.string.nav_tap_hint), fontSize = 15.sp, color = AppColors.Muted) }
         }
     }
@@ -297,42 +366,202 @@ private fun PlaceRow(title: String, detail: String, distance: String?, onClick: 
     }
 }
 
-/** A chosen place: drive there, or keep it as home or work. */
+/** The saved places, as they are now. */
 @Composable
-private fun PlacePanel(place: Place, lat: Double?, lon: Double?, onClose: () -> Unit, onGo: () -> Unit) {
+private fun rememberPlaces(): PlaceBook {
     val context = LocalContext.current
-    val saved = remember { SavedPlaces(context) }
+    remember { PlaceStore.load(context) }
+    val book by PlaceStore.book.collectAsStateWithLifecycle()
+    return book
+}
+
+/** A chosen place: drive there, make it a stop, or keep it under a name. */
+@Composable
+private fun ColumnScope.PlacePanel(
+    place: Place,
+    lat: Double?,
+    lon: Double?,
+    onClose: () -> Unit,
+    /** Null when guidance cannot start from here. */
+    onGo: (() -> Unit)?,
+    /** Null when the list of stops is full. */
+    onAddStop: (() -> Unit)?,
+) {
+    val context = LocalContext.current
+    val book = rememberPlaces()
     var note by remember(place.lat, place.lon) { mutableStateOf<Int?>(null) }
+    var naming by remember(place.lat, place.lon) { mutableStateOf(false) }
+    val saved = book.places.firstOrNull { it.lat == place.lat && it.lon == place.lon }
+    val home = stringResource(R.string.nav_home)
+    val work = stringResource(R.string.nav_work)
+
+    fun save(name: String) = PlaceStore.update(context) { it.put(name, place.lat, place.lon) }
+
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Panel(Modifier.fillMaxWidth()) {
+            Text(saved?.name ?: place.name, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (place.detail.isNotEmpty()) Text(place.detail, fontSize = 15.sp, color = AppColors.Muted)
+            if (lat != null && lon != null) {
+                Text(
+                    stringResource(R.string.nav_straight_line, navDistance(Geo.distanceM(lat, lon, place.lat, place.lon))),
+                    fontSize = 14.sp, color = AppColors.Muted,
+                )
+            }
+            onGo?.let { BigButton(stringResource(R.string.nav_go), it, Modifier.fillMaxWidth()) }
+            if (onAddStop != null) {
+                val label = stringResource(R.string.nav_add_stop)
+                if (onGo == null) BigButton(label, onAddStop, Modifier.fillMaxWidth()) else BigOutlinedButton(label, onAddStop, Modifier.fillMaxWidth())
+            } else {
+                Text(stringResource(R.string.nav_stops_full, Stops.MAX), fontSize = 14.sp, color = AppColors.Warn)
+            }
+            when {
+                naming -> NameEditor(place, saved, book, onDone = { naming = false })
+                saved != null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigOutlinedButton(stringResource(R.string.nav_rename), { naming = true }, Modifier.weight(1f))
+                    BigOutlinedButton(
+                        stringResource(R.string.btn_delete),
+                        {
+                            PlaceStore.update(context) { it.delete(saved.id) }
+                            BotLink.hurry()
+                            note = R.string.nav_place_deleted
+                        },
+                        Modifier.weight(1f),
+                    )
+                }
+                else -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BigOutlinedButton(
+                            stringResource(R.string.nav_set_home),
+                            {
+                                save(home)
+                                BotLink.hurry()
+                                note = R.string.nav_home_saved
+                            },
+                            Modifier.weight(1f),
+                        )
+                        BigOutlinedButton(
+                            stringResource(R.string.nav_set_work),
+                            {
+                                save(work)
+                                BotLink.hurry()
+                                note = R.string.nav_work_saved
+                            },
+                            Modifier.weight(1f),
+                        )
+                    }
+                    BigOutlinedButton(stringResource(R.string.nav_save_as), { naming = true }, Modifier.fillMaxWidth())
+                }
+            }
+            note?.let { Text(stringResource(it), fontSize = 14.sp, color = AppColors.Accent) }
+            BigOutlinedButton(stringResource(R.string.nav_back), onClose, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** Asks for the name of a place, new or [saved] already. A name that is taken needs a second yes. */
+@Composable
+private fun NameEditor(place: Place, saved: SavedPlace?, book: PlaceBook, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    var name by remember { mutableStateOf(saved?.name ?: "") }
+    val id = PlaceNames.id(name)
+    val taken = book[id]?.takeIf { it != saved }
+
+    fun save() {
+        if (id.isEmpty()) return
+        focus.clearFocus()
+        PlaceStore.update(context) { b ->
+            // The other place of this name was to be replaced.
+            val old = if (saved != null && saved.id != id) b.delete(saved.id) else b
+            old.put(name, place.lat, place.lon)
+        }
+        BotLink.hurry()
+        onDone()
+    }
+
+    OutlinedTextField(
+        value = name,
+        onValueChange = { name = it.take(PlaceNames.MAX_LENGTH) },
+        label = { Text(stringResource(R.string.nav_place_name)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { if (taken == null) save() else focus.clearFocus() }),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (taken != null) Text(stringResource(R.string.nav_name_taken, taken.name), fontSize = 14.sp, color = AppColors.Warn)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BigOutlinedButton(stringResource(R.string.btn_no), onDone, Modifier.weight(1f))
+        BigButton(stringResource(if (taken != null) R.string.nav_replace else R.string.nav_save), { save() }, Modifier.weight(1f))
+    }
+}
+
+/** The stops in driving order; the last one is the destination. The route always starts at the car. */
+@Composable
+private fun ColumnScope.StopsPanel(
+    stops: List<Place>,
+    /** Stops that were already reached. */
+    done: Int,
+    running: Boolean,
+    onChange: (List<Place>) -> Unit,
+    onAdd: () -> Unit,
+    onDone: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    fun swap(i: Int, j: Int) = onChange(stops.toMutableList().also { it[i] = stops[j]; it[j] = stops[i] })
+
+    Text(stringResource(R.string.nav_stops), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.nav_stops_hint), fontSize = 13.sp, color = AppColors.Muted)
+    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        itemsIndexed(stops) { i, p ->
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AppColors.Panel).padding(start = 12.dp, top = 8.dp, end = 4.dp),
+            ) {
+                Text("${done + i + 1}. ${p.name}", fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (i > 0) RowButton("↑") { swap(i, i - 1) }
+                    if (i < stops.lastIndex) RowButton("↓") { swap(i, i + 1) }
+                    RowButton("✕") { onChange(stops.filterIndexed { k, _ -> k != i }) }
+                }
+            }
+        }
+    }
+    if (stops.size < Stops.MAX) {
+        BigOutlinedButton(stringResource(R.string.nav_add_stop), onAdd, Modifier.fillMaxWidth())
+    } else {
+        Text(stringResource(R.string.nav_stops_full, Stops.MAX), fontSize = 14.sp, color = AppColors.Warn)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BigOutlinedButton(stringResource(R.string.btn_no), onCancel, Modifier.weight(1f))
+        if (stops.isNotEmpty()) {
+            BigButton(stringResource(if (running) R.string.nav_apply else R.string.incoming_start), onDone, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun RowButton(sign: String, onClick: () -> Unit) {
+    Box(Modifier.size(64.dp, 48.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(sign, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = AppColors.Speed)
+    }
+}
+
+/** A route that came from Telegram, or the rest of one that was cut off, and was not answered in its window. */
+@Composable
+private fun IncomingPanel(route: IncomingRoute) {
+    val context = LocalContext.current
     Panel(Modifier.fillMaxWidth()) {
-        Text(place.name, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        if (place.detail.isNotEmpty()) Text(place.detail, fontSize = 15.sp, color = AppColors.Muted)
-        if (lat != null && lon != null) {
-            Text(
-                stringResource(R.string.nav_straight_line, navDistance(Geo.distanceM(lat, lon, place.lat, place.lon))),
-                fontSize = 14.sp, color = AppColors.Muted,
-            )
-        }
-        BigButton(stringResource(R.string.nav_go), onGo, Modifier.fillMaxWidth())
+        Text(
+            stringResource(if (route.target != null) R.string.incoming_waiting else R.string.resume_waiting),
+            fontSize = 14.sp, color = AppColors.Accent, fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            route.stops.last().name + if (route.stops.size > 1) "  ·  " + stringResource(R.string.incoming_count, route.stops.size) else "",
+            fontSize = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigOutlinedButton(
-                stringResource(R.string.nav_set_home),
-                {
-                    saved.home = place
-                    note = R.string.nav_home_saved
-                },
-                Modifier.weight(1f),
-            )
-            BigOutlinedButton(
-                stringResource(R.string.nav_set_work),
-                {
-                    saved.work = place
-                    note = R.string.nav_work_saved
-                },
-                Modifier.weight(1f),
-            )
+            BigOutlinedButton(stringResource(R.string.btn_no), { IncomingRoutes.refuse(context) }, Modifier.weight(1f))
+            BigButton(stringResource(R.string.incoming_start), { IncomingRoutes.accept(context) }, Modifier.weight(1f))
         }
-        note?.let { Text(stringResource(it), fontSize = 14.sp, color = AppColors.Accent) }
-        BigOutlinedButton(stringResource(R.string.nav_back), onClose, Modifier.fillMaxWidth())
     }
 }
 
@@ -346,7 +575,7 @@ private fun ArrivedPanel(place: Place) {
 }
 
 @Composable
-private fun GuidancePanel(nav: NavState) {
+private fun GuidancePanel(nav: NavState, onStops: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val voice by Voice.status.collectAsStateWithLifecycle()
@@ -376,6 +605,17 @@ private fun GuidancePanel(nav: NavState) {
                 if (nav.traffic) Text(stringResource(R.string.nav_with_traffic), fontSize = 13.sp, color = AppColors.Muted)
             }
         }
+        if (nav.stops.size > 1) {
+            Panel(Modifier.fillMaxWidth()) {
+                val next = nav.stops.first()
+                Text(
+                    stringResource(R.string.nav_next_stop, nav.stopsDone + 1, nav.stopsDone + nav.stops.size) +
+                        (p?.let { "  ·  " + navDistance(it.toStopM) } ?: ""),
+                    fontSize = 14.sp, color = AppColors.Muted,
+                )
+                Text(next.name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
         nav.problem?.let { problem ->
             ProblemText(problem, helped = nav.route != null && !nav.rerouting)
             if (nav.route == null && !nav.calculating) {
@@ -383,6 +623,10 @@ private fun GuidancePanel(nav: NavState) {
             }
         }
         if (!muted) VoiceWarning(voice)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BigOutlinedButton(stringResource(R.string.nav_stops), onStops, Modifier.weight(1f))
+            if (nav.stops.size > 1) BigOutlinedButton(stringResource(R.string.nav_skip), { Navigator.skipStop() }, Modifier.weight(1f))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BigOutlinedButton(
                 stringResource(if (muted) R.string.nav_voice_on else R.string.nav_voice_off),

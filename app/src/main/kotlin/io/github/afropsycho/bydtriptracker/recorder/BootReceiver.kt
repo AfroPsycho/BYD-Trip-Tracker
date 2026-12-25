@@ -8,14 +8,18 @@ import android.content.Context
 import android.content.Intent
 import io.github.afropsycho.bydtriptracker.Prefs
 
-/** Starts the recorder when the head unit boots, so trips are recorded without opening the app. */
+/** Starts the recorder when the head unit starts or the app was updated, so trips are recorded without opening the app. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (!Prefs(context).autoStart) return
+        StartLog(context).signal()
         try {
-            RecordingService.start(context)
+            RecordingService.start(
+                context,
+                Intent(context, RecordingService::class.java).putExtra(RecordingService.EXTRA_BY, StartLog.By.BOOT.name),
+            )
         } catch (_: Exception) {
-            // Some head units refuse background starts right after boot; opening the app starts it.
+            // Refused: the recorder then starts when the app is opened, and the app says that it had to.
         }
     }
 }

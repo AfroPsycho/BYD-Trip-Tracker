@@ -38,6 +38,9 @@ object VehicleDecode {
     /** Lifetime litres to millilitres. */
     fun fuelMl(litres: Double?): Double? = counter(litres)?.let { it * 1000.0 }
 
+    /** Lifetime kilometres of one kind of driving, whole numbers. */
+    fun odometerKm(v: Double?): Double? = counter(v)
+
     private fun counter(v: Double?): Double? = within(v, 0.0, 999_999.0)?.takeIf { it != 65535.0 }
 }
 

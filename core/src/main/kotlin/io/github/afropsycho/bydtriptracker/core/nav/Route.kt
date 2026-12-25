@@ -15,7 +15,11 @@ enum class Maneuver {
     SLIGHT_LEFT, LEFT, SHARP_LEFT,
     SLIGHT_RIGHT, RIGHT, SHARP_RIGHT,
     U_TURN, ROUNDABOUT,
-    EXIT_LEFT, EXIT_RIGHT, MERGE, FERRY, ARRIVE,
+    EXIT_LEFT, EXIT_RIGHT, MERGE, FERRY,
+
+    /** A stop on the way. */
+    WAYPOINT,
+    ARRIVE,
 }
 
 /**
@@ -31,6 +35,9 @@ data class RouteStep(
     val exit: Int = 0,
 )
 
+/** A stop on the way to the destination and where on the route it is. */
+data class RouteStop(val place: Place, val offsetM: Double)
+
 /** A planned route: its line, with the distance along it, and the instructions in driving order. */
 class NavRoute(
     val lat: DoubleArray,
@@ -38,11 +45,14 @@ class NavRoute(
     steps: List<RouteStep>,
     val durationS: Double,
     val destination: Place,
+    /** The stops before the destination, in driving order. */
+    val via: List<RouteStop> = emptyList(),
 ) {
     /** Metres from the start at each point of the line. */
     val cumM = DoubleArray(lat.size)
 
-    val steps: List<RouteStep> = steps.sortedBy { it.offsetM }
+    val steps: List<RouteStep> =
+        (steps + via.map { RouteStep(it.offsetM, 0.0, Maneuver.WAYPOINT) }).sortedBy { it.offsetM }
 
     init {
         require(lat.size == lon.size && lat.size >= 2) { "a route needs a line" }
@@ -82,6 +92,8 @@ class NavRoute(
         var m0 = 0.0
         var s0 = 0.0
         for (s in steps) {
+            // A stop on the way has no planned time of its own.
+            if (s.maneuver == Maneuver.WAYPOINT) continue
             if (s.offsetM >= atM && s.offsetM > m0) {
                 return s0 + (s.offsetS - s0) * (atM - m0) / (s.offsetM - m0)
             }

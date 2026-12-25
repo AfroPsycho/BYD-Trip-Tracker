@@ -52,6 +52,8 @@ private const val DETAIL = "detail/"
 fun AppRoot(
     openJourney: Long?,
     onJourneyOpened: () -> Unit,
+    openMap: Boolean,
+    onMapOpened: () -> Unit,
     permissionGranted: Boolean,
     onRequestPermission: () -> Unit,
     onLanguageChanged: () -> Unit,
@@ -64,6 +66,13 @@ fun AppRoot(
         if (openJourney != null) {
             route = DETAIL + openJourney
             onJourneyOpened()
+        }
+    }
+
+    LaunchedEffect(openMap) {
+        if (openMap) {
+            route = NAV
+            onMapOpened()
         }
     }
 

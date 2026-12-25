@@ -60,6 +60,9 @@ data class SegmentEntity(
     val fuelToPct: Double?,
     /** "gps" or the name of the vehicle data source. */
     val source: String,
+    /** Kilometres the car counted as electric and as hybrid; it counts whole ones. */
+    val evKm: Double? = null,
+    val hevKm: Double? = null,
 ) {
     fun toStats() = Stats(
         distanceM = distanceM,
@@ -78,6 +81,8 @@ data class SegmentEntity(
         rangeToKm = rangeToKm,
         fuelFromPct = fuelFromPct,
         fuelToPct = fuelToPct,
+        evKm = evKm,
+        hevKm = hevKm,
     )
 }
 

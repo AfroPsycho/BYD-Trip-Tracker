@@ -76,6 +76,9 @@ class Recorder(
     private val electric = EnergyMeter()
     private val fuel = CounterTracker(maxStep = 5_000.0, maxDrop = 0.0)
 
+    private val evKm = CounterTracker(maxStep = 20.0, maxDrop = 0.0)
+    private val hevKm = CounterTracker(maxStep = 20.0, maxDrop = 0.0)
+
     val isRecording: Boolean get() = detector.state == TripDetector.State.RECORDING
 
     /** Now, on the clock of the GPS fixes; the head unit's own clock can be off by a lot after a boot. */
@@ -95,6 +98,8 @@ class Recorder(
         segment = open
         current.clear()
         current.addAll(fixes)
+        evKm.restore(open.evKm)
+        hevKm.restore(open.hevKm)
         val last = fixes.last()
         val cfg = prefs.detectorConfig()
         if (nowMs - last.tMs < cfg.endStillMs) {
@@ -237,6 +242,8 @@ class Recorder(
     private fun count(car: VehicleReading?) {
         electric.update(SystemClock.elapsedRealtime(), car?.electricWhCounter, car?.powerKw)
         fuel.update(car?.fuelMlCounter)
+        evKm.update(car?.evKmCounter)
+        hevKm.update(car?.hevKmCounter)
     }
 
     /** [agoMs] is how long ago the trip really began. */
@@ -250,6 +257,8 @@ class Recorder(
         lastMovingCheckMs = -1
         electric.restore(null, null)
         fuel.restore(null)
+        evKm.restore(null)
+        hevKm.restore(null)
         count(car)
 
         val now = clock()
@@ -339,6 +348,7 @@ class Recorder(
             batteryFromPct = s.batteryFromPct, batteryToPct = s.batteryToPct,
             rangeFromKm = s.rangeFromKm, rangeToKm = s.rangeToKm,
             fuelFromPct = s.fuelFromPct, fuelToPct = s.fuelToPct,
+            evKm = this@Recorder.evKm.total, hevKm = this@Recorder.hevKm.total,
         )
     }
 

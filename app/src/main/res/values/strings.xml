@@ -174,7 +174,7 @@
     <string name="btn_merge_previous">Merge with previous</string>
     <string name="set_trip_end">End-of-drive window</string>
     <string name="set_trip_end_hint">When you put the car in P, the trip summary can appear as a window over the app on screen. This needs the \"display over other apps\" permission. Without it the summary comes only as a notification.</string>
-    <string name="set_trip_end_on">On: the trip summary shows when you put the car in P and closes after 30 seconds without a touch.</string>
+    <string name="set_trip_end_on">On: the trip summary shows when you put the car in P and closes after 60 seconds without a touch.</string>
     <string name="set_trip_end_allow">Allow</string>
     <string name="set_trip_end_no_page">This head unit does not open the permission page. The summary still comes as a notification.</string>
 
@@ -182,7 +182,7 @@
     <string name="label_electric_spent">Electricity used</string>
     <string name="label_electric_gained">Electricity gained</string>
     <string name="label_electric_net">Net electricity</string>
-    <string name="label_energy_split">Electricity: used − gained = net</string>
+    <string name="label_energy_split">Electricity: −used + gained = net</string>
     <string name="btn_split">Split</string>
     <string name="trip_end_merged_title">Merged trip</string>
     <string name="nav_charges">Charging</string>
@@ -264,4 +264,69 @@
     <string name="set_voice_time">The voice started after %1$s seconds.</string>
     <string name="set_reroutes">Leaving the route (times only, no positions)</string>
     <string name="set_reroute_line">%1$s: noticed in %2$s s, new route in %3$s s, requests: %4$d (%5$s)</string>
+
+    <!-- 0.5 -->
+    <string name="nav_saved">Saved places</string>
+    <string name="nav_add_stop">Add as a stop</string>
+    <string name="nav_stops">Stops</string>
+    <string name="nav_stops_hint">The route starts at the car and follows this order. The last one is the destination.</string>
+    <string name="nav_stops_full">At most %1$d stops.</string>
+    <string name="nav_skip">Skip the stop</string>
+    <string name="nav_apply">Apply</string>
+    <string name="nav_next_stop">Next stop: %1$d / %2$d</string>
+    <string name="nav_save_as">Save under a name</string>
+    <string name="nav_place_name">Name of the place</string>
+    <string name="nav_save">Save</string>
+    <string name="nav_replace">Replace</string>
+    <string name="nav_rename">Rename</string>
+    <string name="nav_name_taken">“%1$s” is saved already. Do you want to replace it?</string>
+    <string name="nav_place_deleted">Deleted.</string>
+    <string name="incoming_title">Start the route from Telegram?</string>
+    <string name="incoming_waiting">Destination from Telegram</string>
+    <string name="incoming_start">Start</string>
+    <string name="incoming_more">and %1$d more</string>
+    <string name="incoming_replaces">Guidance to %1$s is running; starting this one ends it.</string>
+    <string name="incoming_count">%1$d stops</string>
+    <string name="resume_title">Carry on with the route?</string>
+    <string name="resume_waiting">Unfinished route</string>
+    <string name="notif_channel_incoming">Destination from Telegram</string>
+    <string name="set_bot">Telegram</string>
+    <string name="set_bot_hint">Send a destination to the car from your phone with your own Telegram bot. How to set it up is on the project page, in docs/KURULUM.md. Telegram is not needed in the car.</string>
+    <string name="set_bot_address">Bot address</string>
+    <string name="set_bot_code">Pairing code</string>
+    <string name="set_bot_pair">Pair</string>
+    <string name="set_bot_save">Save the address</string>
+    <string name="set_bot_unpair">Disconnect</string>
+    <string name="bot_not_paired">Not paired. Write /arac to your bot for a pairing code.</string>
+    <string name="bot_connecting">Connecting to the bot…</string>
+    <string name="bot_connected">Connected to the bot.</string>
+    <string name="bot_offline">The car has no internet right now.</string>
+    <string name="bot_unreachable">There is internet, but the bot does not answer. The provider may be blocking its address, or a new address is not ready yet.</string>
+    <string name="bot_rejected">The bot no longer knows this car. Write /arac to the bot and pair again.</string>
+    <string name="bot_not_a_bot">Something else answers at this address, not the bot. Check the address.</string>
+    <string name="pair_ok">Done.</string>
+    <string name="pair_bad_address">This is not a usable address. It should look like byd-trip-bot.name.workers.dev.</string>
+    <string name="pair_wrong_code">The code is wrong or too old. Write /arac to the bot for a new one.</string>
+    <string name="start_location_title">Location is not allowed all the time</string>
+    <string name="start_location_body">Without “Allow all the time”, no trip is recorded until the app is opened. Open the settings, then Permissions → Location → Allow all the time.</string>
+    <string name="start_location_open">Open the app\'s settings</string>
+    <string name="start_help_title">The app did not start by itself last time</string>
+    <string name="start_help_body">You had to open it. In BYD\'s list of apps that may not start by themselves, turn the switch for BYD Trip Tracker OFF, then restart the head unit. BYD turns it on again after every update.</string>
+    <string name="start_open_byd">Open BYD\'s setting</string>
+    <string name="start_no_page">This page cannot be opened from here. Look for it in the car\'s own settings.</string>
+    <string name="start_history">Last starts</string>
+    <string name="start_by_boot">by itself, with the head unit</string>
+    <string name="start_by_system">restarted by Android</string>
+    <string name="start_by_person">by opening the app</string>
+    <string name="start_line">%1$s: %2$s  ·  head unit on for %3$s</string>
+    <string name="start_after_install">first start after an update</string>
+    <string name="measure_title">Hybrid measurement log</string>
+    <string name="measure_hint">While a trip is recorded, engine speed, battery power, pedals and EV/HEV kilometres are written to a file once a second. It holds no position and no chassis number. It helps to find out how much the engine charges the battery, and it is never sent by itself.</string>
+    <string name="measure_none">No measurement yet. It comes with the next drive.</string>
+    <string name="measure_telegram">Send to Telegram</string>
+    <string name="measure_share">Share</string>
+    <string name="measure_sending">Sending…</string>
+    <string name="measure_sent">Sent to your Telegram.</string>
+    <string name="measure_failed">It could not be sent. Check the connection to the bot.</string>
+    <string name="detail_ev_hev">Electric: %1$s  ·  Hybrid: %2$s</string>
 </resources>

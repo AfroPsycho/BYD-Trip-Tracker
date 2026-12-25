@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "byd-trip-bot",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  // The free plan has only this kind of storage.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

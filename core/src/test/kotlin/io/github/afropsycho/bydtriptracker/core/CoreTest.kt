@@ -3,6 +3,7 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.core
 
+import io.github.afropsycho.bydtriptracker.core.nav.BotProtocol
 import io.github.afropsycho.bydtriptracker.core.nav.Json
 import io.github.afropsycho.bydtriptracker.core.nav.Maneuver
 import io.github.afropsycho.bydtriptracker.core.nav.NavRoute
@@ -10,9 +11,17 @@ import io.github.afropsycho.bydtriptracker.core.nav.OpenServices
 import io.github.afropsycho.bydtriptracker.core.nav.Origin
 import io.github.afropsycho.bydtriptracker.core.nav.Phrases
 import io.github.afropsycho.bydtriptracker.core.nav.Place
+import io.github.afropsycho.bydtriptracker.core.nav.PlaceBook
+import io.github.afropsycho.bydtriptracker.core.nav.PlaceChange
+import io.github.afropsycho.bydtriptracker.core.nav.PlaceNames
 import io.github.afropsycho.bydtriptracker.core.nav.Polyline
+import io.github.afropsycho.bydtriptracker.core.nav.Progress
 import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
+import io.github.afropsycho.bydtriptracker.core.nav.RouteStop
 import io.github.afropsycho.bydtriptracker.core.nav.RouteTracker
+import io.github.afropsycho.bydtriptracker.core.nav.SavedPlace
+import io.github.afropsycho.bydtriptracker.core.nav.Stops
+import io.github.afropsycho.bydtriptracker.core.nav.TargetEvent
 import io.github.afropsycho.bydtriptracker.core.nav.TomTom
 import io.github.afropsycho.bydtriptracker.core.nav.VoicePlan
 import org.junit.Assert.assertEquals
@@ -963,13 +972,13 @@ class CoreTest {
             {"routeOffsetInMeters":1112,"travelTimeInSeconds":90,"pointIndex":1,"maneuver":"ROUNDABOUT_RIGHT","roundaboutExitNumber":"2","street":"Moda Cd."},
             {"routeOffsetInMeters":1500,"travelTimeInSeconds":120,"maneuver":"FOLLOW"},
             {"routeOffsetInMeters":2224,"travelTimeInSeconds":180,"pointIndex":2,"maneuver":"ARRIVE"}]}}]}""",
-            target,
+            listOf(target),
         )!!
         assertEquals(listOf(Maneuver.DEPART, Maneuver.ROUNDABOUT, Maneuver.ARRIVE), r.steps.map { it.maneuver })
         assertEquals(2, r.steps[1].exit)
         assertEquals("Moda Cd.", r.steps[1].road)
         assertEquals(1112.0, r.steps[1].offsetM, 2.0)
-        assertEquals(null, TomTom.parseRoute("""{"routes":[]}""", target))
+        assertEquals(null, TomTom.parseRoute("""{"routes":[]}""", listOf(target)))
     }
 
     @Test
@@ -995,7 +1004,7 @@ class CoreTest {
             {"type":1,"time":80,"begin_shape_index":0},
             {"type":10,"time":120,"begin_shape_index":1,"street_names":["Bağdat Caddesi"]},
             {"type":4,"time":0,"begin_shape_index":2}]}]}}""",
-            target,
+            listOf(target),
         )!!
         assertEquals(38.5, r.lat[0], 1e-6)
         assertEquals(listOf(0.0, 80.0, 200.0), r.steps.map { it.offsetS })
@@ -1015,9 +1024,9 @@ class CoreTest {
         try {
             java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
             val from = Origin(41.5, 29.5, -10.0)
-            assertTrue(TomTom.route("k", from, target).url.contains("/41.500000,29.500000:41.020000,29.000000/json?key=k"))
-            assertTrue(TomTom.route("k", from, target).url.endsWith("vehicleHeading=350"))
-            assertTrue(OpenServices.route(from, target).body!!.contains("\"lat\":41.500000"))
+            assertTrue(TomTom.route("k", from, listOf(target)).url.contains("/41.500000,29.500000:41.020000,29.000000/json?key=k"))
+            assertTrue(TomTom.route("k", from, listOf(target)).url.endsWith("vehicleHeading=350"))
+            assertTrue(OpenServices.route(from, listOf(target)).body!!.contains("\"lat\":41.500000"))
         } finally {
             java.util.Locale.setDefault(old)
         }
@@ -1099,5 +1108,203 @@ class CoreTest {
     fun shortRoadNamesAreSpokenInFull() {
         val s = Phrases(true).sentence(RouteStep(0.0, 0.0, Maneuver.RIGHT, "Bağdat Cd."), 200.0, RouteStep(0.0, 0.0, Maneuver.LEFT))
         assertEquals(listOf("200 metre sonra sağa dönün,", "Bağdat Caddesi.", "Ardından sola dönün."), s.parts)
+    }
+
+    // ---------- Stops, saved places, Telegram ----------
+
+    /** 1 km north to a stop, back the same way for 500 m, then 1 km east. */
+    private fun outAndBack(): NavRoute {
+        val n = (0..10).map { it * 100.0 } + (10 downTo 5).map { it * 100.0 }
+        val lat = DoubleArray(27) { if (it < 17) north(n[it]) else north(500.0) }
+        val lon = DoubleArray(27) { if (it < 17) 29.0 else east((it - 16) * 100.0) }
+        return NavRoute(
+            lat, lon,
+            listOf(
+                RouteStep(0.0, 0.0, Maneuver.DEPART), RouteStep(1500.0, 100.0, Maneuver.LEFT), RouteStep(2500.0, 200.0, Maneuver.ARRIVE),
+            ),
+            200.0, Place("B", "", lat[26], lon[26]), listOf(RouteStop(Place("A", "", lat[10], lon[10]), 1000.0)),
+        )
+    }
+
+    @Test
+    fun aStopWhereTheRouteTurnsBackIsReachedOnceAndNotMissed() {
+        val r = outAndBack()
+        assertEquals(2500.0, r.lengthM, 2.0)
+        val t = RouteTracker(r)
+        val v = VoicePlan(Phrases(true))
+        val said = ArrayList<String>()
+        var ms = 0L
+        fun drive(m: Double, heading: Double, kmh: Double = 36.0): Progress {
+            ms += 1000
+            // Beside the line and a little unsteady, as GPS is.
+            val side = if ((ms / 1000) % 2 == 0L) 6.0 else -4.0
+            val p = if (m <= 1000) t.onPosition(ms, north(m), east(side), 5.0, kmh, heading)
+            else if (m <= 1500) t.onPosition(ms, north(2000 - m), east(side), 5.0, kmh, heading)
+            else t.onPosition(ms, north(500 + side), east(m - 1500), 5.0, kmh, heading)
+            assertFalse("off at $m", p.offRoute)
+            v.next(p, kmh)?.let { said.add(it.text) }
+            return p
+        }
+        var p = drive(0.0, 0.0)
+        assertEquals(Maneuver.WAYPOINT, p.next!!.maneuver)
+        for (m in 10..960 step 10) {
+            p = drive(m.toDouble(), 0.0)
+            assertEquals(0, p.stopsDone)
+            assertEquals(1000.0 - m, p.toStopM, 2.0)
+        }
+        for (m in 970..1000 step 10) p = drive(m.toDouble(), 0.0)
+        assertEquals(1, p.stopsDone)
+        assertFalse(p.arrived)
+        // Parked at the stop: the direction means nothing.
+        repeat(5) { p = t.onPosition(ms + 1000, north(995.0), 29.0, 5.0, 0.0, null); ms += 1000 }
+        assertFalse(p.offRoute)
+        for (m in 1010..1490 step 10) p = drive(m.toDouble(), 180.0)
+        assertEquals(1490.0, p.alongM, 3.0)
+        assertEquals(1, p.stopsDone)
+        for (m in 1500..2490 step 10) p = drive(m.toDouble(), 90.0)
+        assertTrue(p.arrived)
+        assertTrue("$said", said.any { it.contains("durağa varacaksınız") } && said.any { it.contains("sola dönün") })
+    }
+
+    @Test
+    fun drivingPastAStopWithoutReachingItIsNoticed() {
+        val t = RouteTracker(outAndBack())
+        var p = t.onPosition(0, north(400.0), 29.0, 5.0, 50.0, 0.0)
+        // Turns off 500 m before the stop, onto the road that comes after it.
+        for (s in 1..12) p = t.onPosition(s * 1000L, north(500.0), east(s * 14.0), 5.0, 50.0, 90.0)
+        assertTrue(p.offRoute)
+        assertEquals(0, p.stopsDone)
+    }
+
+    @Test
+    fun aTunnelDoesNotSkipAStop() {
+        val t = RouteTracker(outAndBack())
+        t.onPosition(0, north(900.0), 29.0, 5.0, 50.0, 0.0)
+        assertEquals(0, t.advance(50.0).stopsDone)
+        assertEquals(1, t.advance(60.0).stopsDone)
+        assertEquals(1100.0, t.advance(100.0).alongM, 2.0)
+    }
+
+    private val stopsAB = listOf(Place("A", "", 41.02, 29.0), Place("B", "", 41.02, 29.01))
+
+    @Test
+    fun routesWithStops() {
+        val from = Origin(41.0, 29.0, null)
+        assertTrue(TomTom.route("k", from, stopsAB).url.contains("/41.000000,29.000000:41.020000,29.000000:41.020000,29.010000/json"))
+        assertTrue(OpenServices.route(from, stopsAB).body!!.contains("""{"lat":41.020000,"lon":29.000000},{"lat":41.020000,"lon":29.010000}]"""))
+        val a = """{"latitude":41.0,"longitude":29.0},{"latitude":41.02,"longitude":29.0}"""
+        val b = """{"latitude":41.02,"longitude":29.0},{"latitude":41.02,"longitude":29.01}"""
+        val json = """{"routes":[{"summary":{"travelTimeInSeconds":300},"legs":[{"points":[$a]},{"points":[$b]}],"guidance":{"instructions":[
+            {"maneuver":"DEPART","pointIndex":0,"travelTimeInSeconds":0},{"maneuver":"WAYPOINT_REACHED","pointIndex":1,"travelTimeInSeconds":150},
+            {"maneuver":"ARRIVE","pointIndex":3,"travelTimeInSeconds":300}]}}]}"""
+        val r = TomTom.parseRoute(json, stopsAB)!!
+        assertEquals("A", r.via.single().place.name)
+        assertEquals(2224.0, r.via.single().offsetM, 5.0)
+        assertEquals(listOf(Maneuver.DEPART, Maneuver.WAYPOINT, Maneuver.ARRIVE), r.steps.map { it.maneuver })
+        assertNull(TomTom.parseRoute(json, stopsAB + stopsAB))
+    }
+
+    @Test
+    fun valhallaJoinsItsLegs() {
+        // Two and two points in Google's line format with six digits.
+        fun encode(vararg v: Double): String {
+            val sb = StringBuilder()
+            val last = longArrayOf(0, 0)
+            for ((i, d) in v.withIndex()) {
+                val e = Math.round(d * 1e6)
+                var x = (e - last[i % 2]).let { if (it < 0) (it shl 1).inv() else it shl 1 }
+                last[i % 2] = e
+                while (x >= 0x20) { sb.append(((x and 0x1f or 0x20) + 63).toInt().toChar()); x = x shr 5 }
+                sb.append((x + 63).toInt().toChar())
+            }
+            return sb.toString()
+        }
+        fun leg(shape: String) = """{"shape":${Json.quote(shape)},"maneuvers":[{"type":1,"time":100,"begin_shape_index":0},{"type":4,"time":0,"begin_shape_index":1}]}"""
+        val json = """{"trip":{"summary":{"time":200},"legs":[${leg(encode(41.0, 29.0, 41.02, 29.0))},${leg(encode(41.02, 29.0, 41.02, 29.01))}]}}"""
+        val r = OpenServices.parseRoute(json, stopsAB)!!
+        assertEquals(2224.0, r.via.single().offsetM, 5.0)
+        assertEquals(listOf(Maneuver.DEPART, Maneuver.WAYPOINT, Maneuver.ARRIVE), r.steps.map { it.maneuver })
+        assertEquals(r.lengthM, r.steps.last().offsetM, 1.0)
+    }
+
+    @Test
+    fun placeNames() {
+        assertEquals("home", PlaceNames.id("Ev"))
+        assertEquals("work", PlaceNames.id("İŞ YERİ"))
+        assertEquals("serhatlar-cay", PlaceNames.id(" Serhatlar  Çay "))
+        assertEquals("isik", PlaceNames.id("IŞIK"))
+        assertEquals("", PlaceNames.id("!?"))
+    }
+
+    @Test
+    fun placesStayTheSameOnBothSides() {
+        var b = PlaceBook().put("Ev", 41.0, 29.0).put("Kafe", 41.1, 29.1)
+        assertTrue(b.pending.isEmpty())
+        b = b.pair()
+        assertEquals(listOf(PlaceChange.Op.ADD, PlaceChange.Op.ADD), b.pending.map { it.op })
+        val sent = b.pending.last().seq
+        // Changed while the bot is answering.
+        b = b.put("Kafe", 41.2, 29.2)
+        b = b.synced(sent, 5, listOf(SavedPlace("home", "Evim", 40.0, 28.0), SavedPlace("kafe", "Kafe", 41.1, 29.1), SavedPlace("okul", "Okul", 41.3, 29.3)))
+        assertEquals(listOf("Evim", "Kafe", "Okul"), b.places.map { it.name })
+        assertEquals(41.2, b["kafe"]!!.lat, 0.0)
+        assertEquals(1, b.pending.size)
+        b = b.synced(b.pending.last().seq, 6, null)
+        assertTrue(b.pending.isEmpty())
+        assertEquals(41.2, b["kafe"]!!.lat, 0.0)
+        b = b.rename("kafe", "Okul")
+        assertEquals("a name in use is refused", 3, b.places.size)
+        b = b.rename("kafe", "Pastane").delete("okul")
+        assertEquals(listOf("home", "pastane"), b.places.map { it.id })
+        assertEquals(listOf(PlaceChange.Op.DELETE, PlaceChange.Op.PUT, PlaceChange.Op.DELETE), b.pending.map { it.op })
+        assertTrue(b.unpair().pending.isEmpty())
+    }
+
+    @Test
+    fun talkingToTheBot() {
+        assertEquals("https://bot.example.workers.dev", BotProtocol.address(" https://Bot.example.workers.dev/ "))
+        assertNull(BotProtocol.address("bot"))
+        assertNull(BotProtocol.address("evil.example/path"))
+        val body = Json.parse(
+            BotProtocol.sync(
+                PlaceBook().pair().put("Ev \"1\"", 41.0, 29.0), listOf(TargetEvent("x", TargetEvent.Type.RECEIVED, dropped = 1)), 41.5 to 29.5, null,
+            ),
+        )
+        assertEquals("put", body["changes"][0]["op"].text)
+        assertEquals("Ev \"1\"", body["changes"][0]["name"].text)
+        assertEquals("received", body["events"][0]["type"].text)
+        assertEquals(41.5, body["here"]["lat"].number!!, 0.0)
+        val a = BotProtocol.parseSync(
+            """{"rev":7,"places":[{"id":"home","name":"Ev","lat":41,"lon":29}],"target":{"id":"T","stops":[{"name":"A","lat":41.1,"lon":29.1},{"name":"B"}],"fromStart":true},"locate":true}""",
+        )
+        assertEquals(7L, a.rev)
+        assertEquals(1, a.places!!.size)
+        assertNull(a.target!!.stops[1].lat)
+        assertTrue(a.locate && a.target!!.fromStart)
+        assertNull(BotProtocol.parseSync("""{"rev":7}""").target)
+        assertTrue(runCatching { BotProtocol.parseSync("""{"error":"x"}""") }.isFailure)
+    }
+
+    @Test
+    fun theStartOfASharedRouteIsLeftOutWhenTheCarIsThere() {
+        assertEquals(1, Stops.withoutStart(stopsAB, true, 41.021, 29.0).size)
+        assertEquals(2, Stops.withoutStart(stopsAB, true, 41.1, 29.0).size)
+        assertEquals(2, Stops.withoutStart(stopsAB, false, 41.021, 29.0).size)
+        assertEquals(stopsAB, Stops.fromJson(Stops.toJson(stopsAB)))
+        assertTrue(Stops.fromJson("{").isEmpty())
+    }
+
+    @Test
+    fun shownElectricityAddsUp() {
+        val s = EnergyShown.of(Stats(electricWh = 3_140.0, regenWh = 1_960.0))!!
+        assertEquals(-31, s.net)
+        assertEquals(20, s.gained)
+        assertEquals(-51, s.spent)
+        val charged = EnergyShown.of(Stats(electricWh = -1_200.0, regenWh = 1_000.0))!!
+        assertEquals(12, charged.net)
+        assertEquals(0, charged.spent)
+        assertNull(EnergyShown.of(Stats(electricWh = 100.0))!!.spent)
+        assertNull(EnergyShown.of(Stats()))
+        assertEquals(7.0, (Stats(evKm = 3.0) + Stats(evKm = 4.0, hevKm = 1.0)).evKm!!, 0.0)
     }
 }

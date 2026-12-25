@@ -173,7 +173,7 @@
     <string name="btn_merge_previous">Öncekiyle birleştir</string>
     <string name="set_trip_end">Sürüş sonu penceresi</string>
     <string name="set_trip_end_hint">P\'ye aldığınızda yolculuk özeti, açık olan uygulamanın üstünde pencere olarak görünebilir. Bunun için \"diğer uygulamaların üzerinde göster\" izni gerekir. İzin yoksa özet yalnızca bildirim olarak gelir.</string>
-    <string name="set_trip_end_on">Açık: P\'ye aldığınızda yolculuk özeti ekranda görünür, 30 saniye dokunulmazsa kapanır.</string>
+    <string name="set_trip_end_on">Açık: P\'ye aldığınızda yolculuk özeti ekranda görünür, 60 saniye dokunulmazsa kapanır.</string>
     <string name="set_trip_end_allow">İzin ver</string>
     <string name="set_trip_end_no_page">Bu multimedya izin sayfasını açmıyor. Özet bildirim olarak gelmeye devam eder.</string>
 
@@ -181,7 +181,7 @@
     <string name="label_electric_spent">Harcanan elektrik</string>
     <string name="label_electric_gained">Kazanılan elektrik</string>
     <string name="label_electric_net">Net elektrik</string>
-    <string name="label_energy_split">Elektrik: harcanan − kazanılan = net</string>
+    <string name="label_energy_split">Elektrik: −harcanan + kazanılan = net</string>
     <string name="btn_split">Ayır</string>
     <string name="trip_end_merged_title">Birleştirilmiş yolculuk</string>
     <string name="nav_charges">Şarjlar</string>
@@ -263,4 +263,69 @@
     <string name="set_voice_time">Ses %1$s saniyede başladı.</string>
     <string name="set_reroutes">Rotadan sapmalar (yalnızca süreler, konum kaydedilmez)</string>
     <string name="set_reroute_line">%1$s: fark etme %2$s sn, yeni rota %3$s sn, istek: %4$d (%5$s)</string>
+
+    <!-- 0.5 -->
+    <string name="nav_saved">Kayıtlı yerler</string>
+    <string name="nav_add_stop">Durak olarak ekle</string>
+    <string name="nav_stops">Duraklar</string>
+    <string name="nav_stops_hint">Rota aracın konumundan başlar ve bu sırayla gider. Sonuncusu hedeftir.</string>
+    <string name="nav_stops_full">En fazla %1$d durak eklenebilir.</string>
+    <string name="nav_skip">Durağı atla</string>
+    <string name="nav_apply">Uygula</string>
+    <string name="nav_next_stop">Sıradaki durak: %1$d / %2$d</string>
+    <string name="nav_save_as">Adla kaydet</string>
+    <string name="nav_place_name">Yerin adı</string>
+    <string name="nav_save">Kaydet</string>
+    <string name="nav_replace">Değiştir</string>
+    <string name="nav_rename">Adını değiştir</string>
+    <string name="nav_name_taken">“%1$s” zaten kayıtlı. Değiştirmek istiyor musunuz?</string>
+    <string name="nav_place_deleted">Silindi.</string>
+    <string name="incoming_title">Telegram\'dan gelen yol tarifini başlatmak ister misiniz?</string>
+    <string name="incoming_waiting">Gelen konum (Telegram)</string>
+    <string name="incoming_start">Başlat</string>
+    <string name="incoming_more">ve %1$d durak daha</string>
+    <string name="incoming_replaces">Şu an %1$s hedefine yol tarifi sürüyor. Başlatırsanız onun yerine geçer.</string>
+    <string name="incoming_count">%1$d durak</string>
+    <string name="resume_title">Yarım kalan rotaya devam edilsin mi?</string>
+    <string name="resume_waiting">Yarım kalan rota</string>
+    <string name="notif_channel_incoming">Telegram\'dan gelen konum</string>
+    <string name="set_bot">Telegram</string>
+    <string name="set_bot_hint">Kendi Telegram botunuzla telefonunuzdan araca hedef gönderin. Kurulum adımları proje sayfasındaki docs/KURULUM.md belgesinde. Araca Telegram kurmak gerekmez.</string>
+    <string name="set_bot_address">Bot adresi</string>
+    <string name="set_bot_code">Eşleştirme kodu</string>
+    <string name="set_bot_pair">Eşleştir</string>
+    <string name="set_bot_save">Adresi kaydet</string>
+    <string name="set_bot_unpair">Bağlantıyı kes</string>
+    <string name="bot_not_paired">Eşleştirilmedi. Eşleştirme kodu için botunuza /arac yazın.</string>
+    <string name="bot_connecting">Bota bağlanılıyor…</string>
+    <string name="bot_connected">Bota bağlı.</string>
+    <string name="bot_offline">Aracın şu an interneti yok.</string>
+    <string name="bot_unreachable">İnternet var ama bota ulaşılamıyor. Operatör adresi engelliyor olabilir ya da yeni adres henüz hazır değildir.</string>
+    <string name="bot_rejected">Bot bu aracı artık tanımıyor. Bota /arac yazıp yeniden eşleştirin.</string>
+    <string name="bot_not_a_bot">Bu adreste bot değil, başka bir sayfa yanıt veriyor. Adresi kontrol edin.</string>
+    <string name="pair_ok">Tamam.</string>
+    <string name="pair_bad_address">Bu adres kullanılamıyor. byd-trip-bot.adiniz.workers.dev gibi olmalı.</string>
+    <string name="pair_wrong_code">Kod yanlış ya da süresi dolmuş. Yeni kod için bota /arac yazın.</string>
+    <string name="start_location_title">Konum izni her zaman açık değil</string>
+    <string name="start_location_body">“Her zaman izin ver” seçilmezse uygulama açılmadan yolculuk kaydedilmez. Ayarları açın, İzinler → Konum → Her zaman izin ver seçin.</string>
+    <string name="start_location_open">Uygulama ayarlarını aç</string>
+    <string name="start_help_title">Uygulama son seferde kendiliğinden başlamadı</string>
+    <string name="start_help_body">Uygulamayı sizin açmanız gerekti. BYD\'nin kendiliğinden başlamayı engelleyen listesinde BYD Trip Tracker anahtarını KAPALI yapın, sonra multimedyayı yeniden başlatın. BYD bu anahtarı her güncellemeden sonra yeniden açar.</string>
+    <string name="start_open_byd">BYD ayarını aç</string>
+    <string name="start_no_page">Bu sayfa buradan açılamıyor. Aracın kendi ayarlarından bulun.</string>
+    <string name="start_history">Son başlatmalar</string>
+    <string name="start_by_boot">multimedyayla kendiliğinden</string>
+    <string name="start_by_system">Android yeniden başlattı</string>
+    <string name="start_by_person">uygulama elle açıldı</string>
+    <string name="start_line">%1$s: %2$s  ·  multimedya %3$s süredir açıktı</string>
+    <string name="start_after_install">güncellemeden sonraki ilk başlatma</string>
+    <string name="measure_title">Hibrit ölçüm kaydı</string>
+    <string name="measure_hint">Yolculuk kaydedilirken motor devri, batarya gücü, pedallar ve EV/HEV kilometreleri saniyede bir dosyaya yazılır. Konum ve şasi numarası içermez. Motorun bataryayı ne kadar şarj ettiğini bulmaya yarar, kendiliğinden hiçbir yere gönderilmez.</string>
+    <string name="measure_none">Henüz ölçüm yok. Bir sonraki sürüşte oluşur.</string>
+    <string name="measure_telegram">Telegram\'a gönder</string>
+    <string name="measure_share">Paylaş</string>
+    <string name="measure_sending">Gönderiliyor…</string>
+    <string name="measure_sent">Telegram\'ınıza gönderildi.</string>
+    <string name="measure_failed">Gönderilemedi. Botla bağlantıyı kontrol edin.</string>
+    <string name="detail_ev_hev">Elektrikli: %1$s  ·  Hibrit: %2$s</string>
 </resources>

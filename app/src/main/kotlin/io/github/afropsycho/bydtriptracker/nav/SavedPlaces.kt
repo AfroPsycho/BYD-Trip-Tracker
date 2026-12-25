@@ -6,42 +6,96 @@ package io.github.afropsycho.bydtriptracker.nav
 import android.content.Context
 import io.github.afropsycho.bydtriptracker.core.nav.Json
 import io.github.afropsycho.bydtriptracker.core.nav.Place
+import io.github.afropsycho.bydtriptracker.core.nav.PlaceBook
+import io.github.afropsycho.bydtriptracker.core.nav.PlaceChange
+import io.github.afropsycho.bydtriptracker.core.nav.SavedPlace
+import io.github.afropsycho.bydtriptracker.core.nav.Stops
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
-/** Home, work and the last destinations. Kept on the device only. */
-class SavedPlaces(context: Context) {
+/** The last destinations. Kept on the device only. */
+class RecentPlaces(context: Context) {
     private val sp = (context.applicationContext ?: context).getSharedPreferences("places", Context.MODE_PRIVATE)
 
-    var home: Place?
-        get() = read("home").firstOrNull()
-        set(v) = write("home", listOfNotNull(v))
+    val all: List<Place> get() = Stops.fromJson(sp.getString("recent", null))
 
-    var work: Place?
-        get() = read("work").firstOrNull()
-        set(v) = write("work", listOfNotNull(v))
-
-    val recent: List<Place> get() = read("recent")
-
-    fun addRecent(p: Place) =
-        write("recent", (listOf(p) + recent.filter { it.lat != p.lat || it.lon != p.lon }).take(MAX_RECENT))
-
-    fun clearRecent() = write("recent", emptyList())
-
-    private fun read(key: String): List<Place> = try {
-        Json.parse(sp.getString(key, null) ?: "[]").list.mapNotNull { j ->
-            Place(j["n"].text, j["d"].text, j["la"].number ?: return@mapNotNull null, j["lo"].number ?: return@mapNotNull null)
-        }
-    } catch (_: IllegalArgumentException) {
-        emptyList()
+    fun add(places: List<Place>) {
+        val new = places.asReversed()
+        write((new + all.filter { old -> new.none { it.lat == old.lat && it.lon == old.lon } }).take(MAX_RECENT))
     }
 
-    private fun write(key: String, places: List<Place>) {
-        val s = places.joinToString(",", "[", "]") {
-            "{\"n\":${Json.quote(it.name)},\"d\":${Json.quote(it.detail)},\"la\":${it.lat},\"lo\":${it.lon}}"
-        }
-        sp.edit().putString(key, s).apply()
-    }
+    fun clear() = write(emptyList())
+
+    private fun write(places: List<Place>) = sp.edit().putString("recent", Stops.toJson(places)).apply()
 
     private companion object {
         const val MAX_RECENT = 12
+    }
+}
+
+/** The places saved under a name, home and work among them. The Telegram bot, when paired, has the same list. */
+object PlaceStore {
+    private val _book = MutableStateFlow(PlaceBook())
+    val book: StateFlow<PlaceBook> = _book.asStateFlow()
+
+    private var loaded = false
+
+    @Synchronized
+    fun load(context: Context) {
+        if (loaded) return
+        loaded = true
+        val sp = prefs(context)
+        val saved = sp.getString("book", null)
+        _book.value = if (saved != null) read(saved) else beforeBook(context)
+    }
+
+    @Synchronized
+    fun update(context: Context, change: (PlaceBook) -> PlaceBook) {
+        load(context)
+        val new = change(_book.value)
+        if (new == _book.value) return
+        _book.value = new
+        prefs(context).edit().putString("book", write(new)).apply()
+    }
+
+    private fun prefs(context: Context) =
+        (context.applicationContext ?: context).getSharedPreferences("places", Context.MODE_PRIVATE)
+
+    /** Until 0.4.1 there were only home and work, saved with the name of their address. */
+    private fun beforeBook(context: Context): PlaceBook {
+        var b = PlaceBook()
+        for ((key, name) in listOf("home" to "Ev", "work" to "İş")) {
+            Stops.fromJson(prefs(context).getString(key, null)).firstOrNull()?.let { b = b.put(name, it.lat, it.lon) }
+        }
+        return b
+    }
+
+    private fun json(p: SavedPlace) = "{\"id\":${Json.quote(p.id)},\"n\":${Json.quote(p.name)},\"la\":${p.lat},\"lo\":${p.lon}}"
+
+    private fun place(j: Json): SavedPlace? = SavedPlace(j["id"].text, j["n"].text, j["la"].number ?: return null, j["lo"].number ?: return null)
+
+    private fun write(b: PlaceBook): String {
+        val pending = b.pending.joinToString(",") { "{\"s\":${it.seq},\"op\":${it.op.ordinal},\"p\":${json(it.place)}}" }
+        return "{\"rev\":${b.rev},\"paired\":${b.paired},\"next\":${b.nextSeq},\"places\":[${b.places.joinToString(",") { json(it) }}],\"pending\":[$pending]}"
+    }
+
+    private fun read(s: String): PlaceBook = try {
+        val j = Json.parse(s)
+        PlaceBook(
+            places = j["places"].list.mapNotNull { place(it) },
+            rev = j["rev"].number?.toLong() ?: 0,
+            pending = j["pending"].list.mapNotNull {
+                PlaceChange(
+                    it["s"].number?.toLong() ?: return@mapNotNull null,
+                    PlaceChange.Op.values().getOrNull(it["op"].int ?: -1) ?: return@mapNotNull null,
+                    place(it["p"]) ?: return@mapNotNull null,
+                )
+            },
+            paired = j["paired"].isTrue,
+            nextSeq = j["next"].number?.toLong() ?: 1,
+        )
+    } catch (_: IllegalArgumentException) {
+        PlaceBook()
     }
 }

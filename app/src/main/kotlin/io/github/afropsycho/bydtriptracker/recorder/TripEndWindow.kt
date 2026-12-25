@@ -188,9 +188,7 @@ class TripEndWindow(private val context: Context) {
                 val cell = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
                 cell.addView(text(label, 13f, SOFT))
                 cell.addView(text(value, 21f, Color.WHITE, bold = true))
-                // The electricity cell holds three numbers.
-                val weight = if (value.length > 14) 2.4f else 1f
-                row.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight))
+                row.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             }
         }
         map?.let {
@@ -259,7 +257,7 @@ class TripEndWindow(private val context: Context) {
 
     private companion object {
         val SOFT = Color.rgb(200, 212, 221)
-        const val SHOWN_MS = 30_000L
+        const val SHOWN_MS = 60_000L
         const val NOTE_MS = 4_000L
         const val GUARD_MS = 600L
     }

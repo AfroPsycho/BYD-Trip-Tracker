@@ -83,11 +83,11 @@ private fun PeriodPanel(title: String, items: List<JourneyItem>, prefs: Prefs, m
         }
         if (total.electricWh != null || total.fuelMl != null) {
             Row(Modifier.fillMaxWidth()) {
-                Stat(stringResource(R.string.label_electric_spent), Fmt.kwh(total.spentWh), Modifier.weight(1f), 20.sp)
-                Stat(stringResource(R.string.label_electric_gained), Fmt.kwh(total.regenWh), Modifier.weight(1f), 20.sp)
+                Stat(stringResource(R.string.label_electric_spent), Fmt.spent(total), Modifier.weight(1f), 20.sp)
+                Stat(stringResource(R.string.label_electric_gained), Fmt.gained(total), Modifier.weight(1f), 20.sp)
             }
             Row(Modifier.fillMaxWidth()) {
-                Stat(stringResource(R.string.label_electric_net), Fmt.kwh(total.electricWh), Modifier.weight(1f))
+                Stat(stringResource(R.string.label_electric_net), Fmt.net(total), Modifier.weight(1f))
                 Stat(stringResource(R.string.label_fuel), Fmt.litres(total.fuelMl), Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth()) {

@@ -57,6 +57,26 @@ class CarProvider private constructor(context: Context) : VehicleProvider {
     private val engine = Device("android.hardware.bydauto.engine.BYDAutoEngineDevice")
     private val statistic = Device("android.hardware.bydauto.statistic.BYDAutoStatisticDevice")
 
+    private val energy = Device("android.hardware.bydauto.energy.BYDAutoEnergyDevice")
+
+    /** In the order of [VehicleProvider.MEASURED]. */
+    private val measuredFrom = listOf(
+        speed to "getCurrentSpeed", gearbox to "getGearboxAutoModeType", engine to "getEngineSpeed", engine to "getEnginePower",
+        energy to "getEnergyState", energy to "getEnergyMode", energy to "getOperationMode", energy to "getPowerGenerationState",
+        energy to "getPowerGenerationValue", speed to "getAccelerateDeepness", speed to "getBrakeDeepness",
+        statistic to "getElecPercentageValue", statistic to "getTotalElecConValue", statistic to "getInstantElecConValue",
+        statistic to "getTotalFuelConValue", statistic to "getInstantFuelConValue",
+        statistic to "getEVMileageValue", statistic to "getHEVMileageValue",
+    )
+
+    @Volatile
+    override var measuring = false
+
+    @Volatile
+    private var measured: DoubleArray? = null
+
+    override fun measured(): DoubleArray? = measured
+
     private class Snapshot(val reading: VehicleReading, val atMs: Long)
 
     @Volatile
@@ -81,6 +101,11 @@ class CarProvider private constructor(context: Context) : VehicleProvider {
                 gear = Gear.fromCode(gearbox.get("getGearboxAutoModeType")),
                 powerKw = VehicleDecode.powerKw(engine.get("getEnginePower")),
             )
+            if (!measuring) {
+                measured = null
+            } else if (round % MEASURE_EVERY == 0) {
+                measured = DoubleArray(measuredFrom.size) { k -> measuredFrom[k].let { (d, getter) -> d.get(getter) } ?: Double.NaN }
+            }
             latest = Snapshot(reading, SystemClock.elapsedRealtime())
             try {
                 Thread.sleep(POLL_MS)
@@ -97,6 +122,8 @@ class CarProvider private constructor(context: Context) : VehicleProvider {
         evRangeKm = VehicleDecode.rangeKm(statistic.get("getElecDrivingRangeValue")),
         fuelPct = VehicleDecode.percent(statistic.get("getFuelPercentageValue")),
         fuelRangeKm = VehicleDecode.rangeKm(statistic.get("getFuelDrivingRangeValue")),
+        evKmCounter = VehicleDecode.odometerKm(statistic.get("getEVMileageValue")),
+        hevKmCounter = VehicleDecode.odometerKm(statistic.get("getHEVMileageValue")),
     )
 
     override val name: String get() = if (providesVehicleData) "car" else "gps"
@@ -118,6 +145,7 @@ class CarProvider private constructor(context: Context) : VehicleProvider {
         private const val SPEED_CLASS = "android.hardware.bydauto.speed.BYDAutoSpeedDevice"
         private const val POLL_MS = 400L
         private const val SLOW_EVERY = 5
+        private const val MEASURE_EVERY = 2
         private const val MAX_AGE_MS = 5_000L
         private const val RETRY_MS = 15_000L
 

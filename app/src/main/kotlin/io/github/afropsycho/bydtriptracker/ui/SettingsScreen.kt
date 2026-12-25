@@ -83,6 +83,7 @@ fun SettingsScreen(onLanguageChanged: () -> Unit) {
                 }
                 Switch(checked = autoStart, onCheckedChange = { autoStart = it; prefs.autoStart = it })
             }
+            StartHistory()
         }
 
         Panel(Modifier.fillMaxWidth()) {
@@ -135,6 +136,8 @@ fun SettingsScreen(onLanguageChanged: () -> Unit) {
         }
 
         NavSettingsPanel()
+
+        BotSettingsPanel()
 
         Panel(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.set_map), fontWeight = FontWeight.SemiBold)

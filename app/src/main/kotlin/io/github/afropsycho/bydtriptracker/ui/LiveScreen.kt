@@ -60,6 +60,7 @@ fun LiveScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
     val gpsStale = live.lastFixUptimeMs == 0L || now - live.lastFixUptimeMs > 10_000
     val recording = live.status == RecStatus.RECORDING
     val elapsed = live.elapsedMs.coerceAtLeast(0)
+    val used = Stats(electricWh = live.electricWh, regenWh = live.gainedWh)
     val avg = if (elapsed > 0) live.distanceM / 1000.0 / (elapsed / 3_600_000.0) else 0.0
 
     Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -75,6 +76,8 @@ fun LiveScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
                 gpsStale -> Chip(stringResource(R.string.status_no_gps), AppColors.Warn)
                 else -> Chip(stringResource(R.string.status_waiting), AppColors.Speed)
             }
+
+            StartWarnings()
 
             Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(Fmt.num(live.speedKmh, 0), fontSize = 88.sp, fontWeight = FontWeight.Bold)
@@ -119,12 +122,12 @@ fun LiveScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
                     Row(Modifier.fillMaxWidth()) {
                         Stat(
                             stringResource(R.string.label_electric_spent),
-                            Fmt.kwh(Stats(electricWh = live.electricWh, regenWh = live.gainedWh).spentWh), Modifier.weight(1f),
+                            Fmt.spent(used), Modifier.weight(1f),
                         )
-                        Stat(stringResource(R.string.label_electric_gained), Fmt.kwh(live.gainedWh), Modifier.weight(1f))
+                        Stat(stringResource(R.string.label_electric_gained), Fmt.gained(used), Modifier.weight(1f))
                     }
                     Row(Modifier.fillMaxWidth()) {
-                        Stat(stringResource(R.string.label_electric_net), Fmt.kwh(live.electricWh), Modifier.weight(1f))
+                        Stat(stringResource(R.string.label_electric_net), Fmt.net(used), Modifier.weight(1f))
                         Stat(stringResource(R.string.label_fuel), Fmt.litres(live.fuelMl), Modifier.weight(1f))
                     }
                 }
