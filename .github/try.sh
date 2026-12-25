@@ -2,7 +2,7 @@ P=io.github.afropsycho.bydtriptracker
 mkdir -p out
 adb root; sleep 3; adb wait-for-device
 adb shell wm size 1920x1080; adb shell wm density 240; sleep 2
-shot() { adb exec-out screencap -p > out/$1.png; convert out/$1.png -resize 50% -quality 60 out/$1.jpg; echo "IMG $1 $(base64 -w0 out/$1.jpg)"; }
+shot() { adb exec-out screencap -p > out/$1.png; convert out/$1.png -resize 960x -quality 60 out/$1.jpg; echo "IMG $1 $(base64 -w0 out/$1.jpg)"; }
 at() { adb shell input tap $1 $2; sleep ${3:-2}; }
 adb emu geo fix 32.8000 39.9000 900
 adb install -g "$(ls old/*/*.apk)" && echo OLD-INSTALLED
@@ -34,7 +34,7 @@ adb shell cat /data/data/$P/shared_prefs/guidance.xml; echo
 adb shell input keyevent HOME
 adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n $P/.recorder.BootReceiver; sleep 14; shot 16-window
 adb emu geo fix 32.8002 39.9002 900; sleep 3
-at 1390 720 12; shot 17-after-start
+at 1390 720 14; shot 17-after-start
 adb shell cat /data/data/$P/shared_prefs/starts.xml; echo
 adb shell cat /data/data/$P/shared_prefs/places.xml | sed 's/&quot;/"/g' | head -c 1500; echo
 adb logcat -d > out/logcat.txt
