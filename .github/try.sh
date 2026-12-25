@@ -6,16 +6,26 @@ shot() { adb exec-out screencap -p > out/$1.png; convert out/$1.png -resize 960x
 at() { adb shell input tap $1 $2; sleep ${3:-2}; }
 adb emu geo fix 32.8000 39.9000 900
 adb install -g "$(ls old/*/*.apk)" && echo OLD-INSTALLED
-adb shell am start -n $P/.MainActivity; sleep 12; shot 01-old
+adb shell am start -n $P/.MainActivity; sleep 8
+at 578 654 3
+for i in 1 2 3 4 5 6 7 8 9 10; do adb emu geo fix 32.80$((10+i*3)) 39.90$((10+i*2)) 90$((i%10)); sleep 1.5; done; shot 01-old
+at 578 560 3; shot 01-old-end
+at 100 268 3; shot 01-old-trips
 adb install -r -g "$(ls new/*/*.apk)" && echo NEW-INSTALLED-OVER-OLD
-sleep 6; adb shell dumpsys activity services $P | grep -i "ServiceRecord" 
-adb shell am start -n $P/.MainActivity; sleep 8; adb emu geo fix 32.8001 39.9001 900; sleep 2; at 55 1030 4; shot 02-live
-at 100 142 15; shot 03-map
-at 1300 400 6; shot 04-place
-at 100 592; shot 13-settings
-for i in 1 2 3; do adb shell input swipe 1000 900 1000 250 400; sleep 1; shot 13-settings-$i; done
-at 100 502; shot 14-diag
-at 100 232; shot 15-trips
+sleep 6; adb shell dumpsys activity services $P | grep -i "ServiceRecord"
+adb shell am start -n $P/.MainActivity; sleep 8; at 52 960 5; shot 02-live
+at 100 268 3; shot 02-trips; at 700 250 6; shot 02-detail
+at 100 180 20; shot 03-map
+at 1300 400 6; at 500 522 2; shot 04-naming
+at 500 520 1; adb shell input text Yazlik; sleep 1; adb shell input keyevent 111; sleep 1; shot 05-named
+at 645 620 2; shot 06-saved
+at 500 336 3; shot 07-one-stop
+at 1500 700 6; at 500 242 3; shot 08-two-stops
+at 645 940 16; shot 09-guiding
+at 350 660 3; shot 10-a; at 350 740 3; shot 10-b
+at 100 628; for i in 1 2 3; do adb shell input swipe 1000 900 1000 250 400; sleep 1; done; shot 13-settings
+at 100 538 2; shot 14-diag
+adb logcat -d | grep -iE "Mbgl|maplibre" | cut -c1-300 | sort -k6 | uniq -c -f5 | tail -40
 adb shell settings list secure | grep -i speed
 # the head unit loses power while guidance runs
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
@@ -34,7 +44,7 @@ adb shell cat /data/data/$P/shared_prefs/guidance.xml; echo
 adb shell input keyevent HOME
 adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n $P/.recorder.BootReceiver; sleep 14; shot 16-window
 adb emu geo fix 32.8002 39.9002 900; sleep 3
-at 1390 720 14; shot 17-after-start
+at 1388 620 16; shot 17-after-start
 adb shell cat /data/data/$P/shared_prefs/starts.xml; echo
 adb shell cat /data/data/$P/shared_prefs/places.xml | sed 's/&quot;/"/g' | head -c 1500; echo
 adb logcat -d > out/logcat.txt
