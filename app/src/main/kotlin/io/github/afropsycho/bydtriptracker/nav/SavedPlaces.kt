@@ -73,7 +73,11 @@ object PlaceStore {
 
     private fun json(p: SavedPlace) = "{\"id\":${Json.quote(p.id)},\"n\":${Json.quote(p.name)},\"la\":${p.lat},\"lo\":${p.lon}}"
 
-    private fun place(j: Json): SavedPlace? = SavedPlace(j["id"].text, j["n"].text, j["la"].number ?: return null, j["lo"].number ?: return null)
+    private fun place(j: Json): SavedPlace? {
+        val lat = j["la"].number ?: return null
+        val lon = j["lo"].number ?: return null
+        return SavedPlace(j["id"].text, j["n"].text, lat, lon)
+    }
 
     private fun write(b: PlaceBook): String {
         val pending = b.pending.joinToString(",") { "{\"s\":${it.seq},\"op\":${it.op.ordinal},\"p\":${json(it.place)}}" }
