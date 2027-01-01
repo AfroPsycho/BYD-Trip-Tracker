@@ -24,6 +24,12 @@ abstract class TripDao {
     @Insert
     abstract suspend fun insertSamples(list: List<SampleEntity>)
 
+    @Insert
+    abstract suspend fun insertMark(m: MarkEntity)
+
+    @Query("SELECT * FROM marks WHERE segmentId IN (SELECT id FROM segments WHERE journeyId = :journeyId) ORDER BY tMs ASC")
+    abstract suspend fun marksOf(journeyId: Long): List<MarkEntity>
+
     @Query("SELECT * FROM journeys")
     abstract fun observeJourneys(): Flow<List<JourneyEntity>>
 

@@ -117,12 +117,15 @@ data class SampleEntity(
     val evRangeKm: Double?,
     val fuelRangeKm: Double?,
     val fuelPct: Double?,
+    /** See [Fix.upMs]. */
+    val upMs: Long? = null,
+    val boot: Int? = null,
 ) {
     fun toFix() = Fix(
         tMs = tMs, lat = lat, lon = lon, altM = altM, speedKmh = speedKmh, headingDeg = headingDeg,
         accuracyM = accuracyM, distM = distM, batteryPct = batteryPct, electricWh = electricWh,
         fuelMl = fuelMl, regenWh = regenWh, powerKw = powerKw, evRangeKm = evRangeKm, fuelRangeKm = fuelRangeKm,
-        fuelPct = fuelPct,
+        fuelPct = fuelPct, upMs = upMs, boot = boot,
     )
 
     companion object {
@@ -131,7 +134,30 @@ data class SampleEntity(
             speedKmh = f.speedKmh, headingDeg = f.headingDeg, accuracyM = f.accuracyM, distM = f.distM,
             batteryPct = f.batteryPct, electricWh = f.electricWh, fuelMl = f.fuelMl,
             regenWh = f.regenWh, powerKw = f.powerKw, evRangeKm = f.evRangeKm, fuelRangeKm = f.fuelRangeKm,
-            fuelPct = f.fuelPct,
+            fuelPct = f.fuelPct, upMs = f.upMs, boot = f.boot,
         )
     }
 }
+
+/** Something that happened on a drive: hard braking, a knock, or the button. */
+@Entity(
+    tableName = "marks",
+    indices = [Index("segmentId")],
+    foreignKeys = [
+        ForeignKey(
+            entity = SegmentEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["segmentId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class MarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val segmentId: Long,
+    val tMs: Long,
+    /** A name of Clip.Reason. */
+    val kind: String,
+    /** In m/s². */
+    val strength: Double?,
+)

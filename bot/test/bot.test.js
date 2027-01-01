@@ -8,7 +8,7 @@ const ORIGIN = "https://bot.example.workers.dev";
 /** A bot with a made-up clock, storage and Telegram. */
 async function setup({ paired = true } = {}) {
   const data = new Map();
-  const w = { now: 1_800_000_000_000, sent: [], alarmAt: null, id: 0, docs: 0, links: {}, photon: null };
+  const w = { now: 1_800_000_000_000, sent: [], alarmAt: null, id: 0, docs: 0, videos: [], locations: [], links: {}, photon: null };
   const storage = {
     get: async (k) => structuredClone(data.get(k)), put: async (k, v) => void data.set(k, structuredClone(v)), delete: async (k) => data.delete(k),
     setAlarm: async (t) => { w.alarmAt = t; }, deleteAlarm: async () => { w.alarmAt = null; },
@@ -17,6 +17,8 @@ async function setup({ paired = true } = {}) {
     if (url.startsWith("https://api.telegram.org/")) {
       const method = url.split("/").pop();
       if (method === "sendDocument") w.docs++;
+      if (method === "sendVideo") w.videos.push(o.body.get("video").size);
+      if (method === "sendLocation") w.locations.push(JSON.parse(o.body));
       if (method === "sendMessage") w.sent.push(JSON.parse(o.body));
       return Response.json({ ok: true, result: { username: "deneme_bot" } });
     }
@@ -39,6 +41,7 @@ async function setup({ paired = true } = {}) {
   w.last = () => w.sent.at(-1)?.text ?? "";
   w.page = async () => (await w.room.fetch(new Request(ORIGIN + "/"))).text();
   w.car = (body = {}) => w.post("/car/sync", { rev: 0, ...body }, { Authorization: "Bearer " + w.token }).then((r) => r.body);
+  w.engine = (body = {}) => w.post("/car/engine", { status: { mode: "SENTRY", volts: 13.1, batteryPct: 61 }, sentry: true, ...body }, { Authorization: "Bearer " + w.token }).then((r) => r.body);
   /** Lets time pass and rings the alarms on the way. */
   w.wait = async (ms) => {
     const end = w.now + ms;
@@ -254,4 +257,99 @@ test("settings, files and forgetting", async () => {
   assert.equal((await w.post("/car/sync", {}, { Authorization: "Bearer " + w.token })).status, 401);
   await w.text("/durum");
   assert.match(w.last(), /eşleştirilmedi/);
+});
+
+test("the video engine's news are told once", async () => {
+  const w = await setup();
+  const e = (id, kind, detail) => ({ id, kind, detail, at: w.now });
+  await w.engine({ events: [e("1", "flag", "MOTION"), e("2", "quota", "5")] });
+  await w.engine({ events: [e("1", "flag", "MOTION"), e("3", "quota", "5"), e("4", "power", "LOW_12V")] });
+  assert.deepEqual(w.sent.map((m) => m.text), [
+    "Yeni bir bayraklı kayıt var: hareket",
+    "5 GB kota doldu, eski videolar silinerek üzerine yazılıyor. Lütfen depolamanızı kontrol edin.",
+    "Akü çok düşük, kayıt durduruluyor.",
+  ]);
+  await w.wait(25 * 3_600_000);
+  await w.engine({ events: [e("5", "quota", "5")] });
+  assert.match(w.last(), /kota doldu/);
+  // The app itself did not answer, so destinations still have to wait.
+  await w.text("/durum");
+  assert.match(w.last(), /şu an bağlı değil/);
+  assert.match(w.last(), /12 V: 13,1 V/);
+  assert.match(w.last(), /sentry açık/);
+});
+
+test("the engine needs the car's key", async () => {
+  const w = await setup();
+  for (const path of ["/car/engine", "/car/clip?name=x"]) assert.equal((await w.post(path, {}, { Authorization: "Bearer nope" })).status, 401);
+});
+
+test("sentry can be switched from the chat", async () => {
+  const w = await setup();
+  await w.text("/sentry aç");
+  // The app gets it when no engine runs.
+  assert.equal((await w.car({ sentry: false })).sentry, true);
+  assert.equal((await w.engine({ sentry: false })).sentry, true);
+  assert.equal((await w.engine({ sentry: true })).sentry, undefined);
+  assert.match(w.last(), /Sentry açıldı/);
+  await w.text("/sentry");
+  await w.press("sentry:0");
+  assert.equal((await w.engine({ sentry: true })).sentry, false);
+  assert.equal((await w.engine({ sentry: false })).sentry, undefined);
+  assert.equal(w.last(), "Sentry kapatıldı.");
+});
+
+test("a video comes only when it was chosen", async () => {
+  const w = await setup();
+  const name = "v_12_1234567_1264567_1799999990000_f_motion.mp4";
+  const flags = [{ name, at: 1_799_999_990_000, ms: 30_000, reason: "MOTION", size: 15e6 }, { name: "big", at: 5, ms: 300_000, reason: "SHOCK", size: 90e6 }];
+  const up = (n) => w.post("/car/clip?name=" + n, "film", { Authorization: "Bearer " + w.token });
+  assert.equal((await w.engine({ flags })).send, undefined);
+  assert.equal((await up(name)).status, 403);
+  await w.text("/bayraklar");
+  const [first, second] = w.button();
+  assert.ok(first.callback_data.length <= 64);
+  await w.press(second.callback_data);
+  assert.match(w.last(), /çok büyük/);
+  await w.press(first.callback_data);
+  assert.equal((await w.engine({ flags })).send, name);
+  assert.equal((await w.engine({ flags })).send, undefined);
+  assert.equal((await up(name)).status, 200);
+  assert.deepEqual(w.videos, [4]);
+  assert.equal((await up(name)).status, 403);
+  await w.press(first.callback_data);
+  await w.wait(4 * 60_000);
+  assert.match(w.last(), /alınamadı/);
+});
+
+test("place, last drive and charging", async () => {
+  const w = await setup();
+  await w.text("/konum");
+  assert.match(w.last(), /bilinmiyor/);
+  await w.car({ parked: { lat: 41, lon: 29, at: w.now }, car: { volts: 13.7, battery: 55, fuel: 40, chargeKw: 6.6, chargeLeftMin: 95, notes: ["Sol ön lastiği 180 kPa"] } });
+  assert.match(w.last(), /Araç uyarısı: Sol ön lastiği/);
+  const before = w.sent.length;
+  await w.car({ car: { notes: ["Sol ön lastiği 178 kPa"] } });
+  assert.equal(w.sent.length, before);
+  await w.text("/konum");
+  assert.equal((await w.car()).locate, true);
+  await w.car({ here: { lat: 41.5, lon: 29.5 } });
+  assert.equal(w.locations.at(-1).latitude, 41.5);
+  await w.wait(60_000);
+  await w.text("/konum");
+  assert.equal(w.locations.at(-1).latitude, 41);
+  await w.text("/yolculuk");
+  assert.match(w.last(), /Henüz/);
+  await w.car({
+    car: { chargeKw: 6.6, chargeLeftMin: 95 },
+    trip: { start: w.now - 3_600_000, end: w.now, ms: 3_000_000, km: 42.35, avg: 50.8, max: 110, kwh: 7.1, from: 80, to: 41 },
+    charges: [{ at: w.now - 9_000_000, from: 20, to: 80, kwh: 11 }],
+  });
+  w.sleep();
+  await w.text("/yolculuk");
+  assert.match(w.last(), /42,4 km, süre: 50 dk/);
+  assert.match(w.last(), /%80 → %41/);
+  await w.text("/sarj");
+  assert.match(w.last(), /6,6 kW, kalan 1 sa 35 dk/);
+  assert.match(w.last(), /%20 → %80, 11,0 kWh/);
 });

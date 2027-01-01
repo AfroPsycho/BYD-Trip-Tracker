@@ -52,6 +52,7 @@ private const val WHOLE = "trip-whole"
 private const val CLOSE = "trip-close"
 private const val BREAKS = "trip-breaks"
 private const val PINS = "trip-pins"
+private const val MARKS = "trip-marks"
 private const val CAR = "trip-car"
 
 /** A recorded trip on a map: the same lines and colours on every screen that shows one. */
@@ -62,6 +63,7 @@ internal class TripLayers(private val style: Style) {
     private val close = source(CLOSE)
     private val breaks = source(BREAKS)
     private val pins = source(PINS)
+    private val marks = source(MARKS)
     private val car = source(CAR)
     private val images = HashSet<String>()
 
@@ -78,6 +80,13 @@ internal class TripLayers(private val style: Style) {
                 PropertyFactory.lineColor("#8FA1AE"),
                 PropertyFactory.lineCap(Property.LINE_CAP_BUTT),
                 PropertyFactory.lineDasharray(arrayOf(3f, 2f)),
+            ),
+        )
+        style.addLayer(
+            SymbolLayer(MARKS, MARKS).withProperties(
+                PropertyFactory.iconImage(Expression.get("image")),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
             ),
         )
         style.addLayer(
@@ -168,6 +177,17 @@ internal class TripLayers(private val style: Style) {
         }
     }
 
+    /** Hard braking, knocks and the button: where they happened, each with its letter. */
+    fun showMarks(t: Timeline, list: List<Pair<Long, String>>) = marks.setGeoJson(
+        FeatureCollection.fromFeatures(
+            if (t.size == 0) emptyList() else list.map { (tMs, letter) ->
+                var i = t.tMs.binarySearch(tMs)
+                if (i < 0) i = (-i - 1).coerceAtMost(t.size - 1)
+                pin(t.lat[i], t.lon[i], letter, PIN_MARK)
+            },
+        ),
+    )
+
     fun showRange(t: Timeline, r: IntRange?) = range.setGeoJson(collectionOf(t, listOfNotNull(r)))
 
     fun showVideo(t: Timeline, parts: List<IntRange>) = video.setGeoJson(collectionOf(t, parts))
@@ -250,6 +270,8 @@ fun RouteMap(
     showBreaks: Boolean,
     /** Stretches of the trip for which there is video. */
     video: List<IntRange>,
+    /** Moments (GPS clock) and a letter for each. */
+    marks: List<Pair<Long, String>>,
     modifier: Modifier = Modifier,
     onTapIndex: (Int) -> Unit,
 ) {
@@ -293,6 +315,7 @@ fun RouteMap(
     LaunchedEffect(layers, timeline, showBreaks) { layers?.showStops(timeline, showBreaks) }
     LaunchedEffect(layers, timeline, range) { layers?.showRange(timeline, range) }
     LaunchedEffect(layers, timeline, video) { layers?.showVideo(timeline, video) }
+    LaunchedEffect(layers, timeline, marks) { layers?.showMarks(timeline, marks) }
 
     // The position changes on every screen frame during playback. It is read here and not in the
     // composition, so only the map is drawn again and the rest of the screen stays still.

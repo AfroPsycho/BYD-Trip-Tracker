@@ -67,6 +67,8 @@ class Repository(context: Context) {
     suspend fun loadTimeline(journeyId: Long): Timeline =
         Timeline(dao.segmentsOf(journeyId).map { s -> dao.samplesOf(s.id).map { it.toFix() } })
 
+    suspend fun marks(journeyId: Long): List<MarkEntity> = dao.marksOf(journeyId)
+
     /** The finished journey right before [journeyId], when the two look like one trip and nobody said no. */
     suspend fun mergeCandidateFor(journeyId: Long, prefs: Prefs): JourneyItem? {
         val closed = dao.allSegments().groupBy { it.journeyId }

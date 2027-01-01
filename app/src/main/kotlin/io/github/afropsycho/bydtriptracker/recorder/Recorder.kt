@@ -17,6 +17,7 @@ import io.github.afropsycho.bydtriptracker.core.TripDetector
 import io.github.afropsycho.bydtriptracker.core.TripEvent
 import io.github.afropsycho.bydtriptracker.core.VehicleReading
 import io.github.afropsycho.bydtriptracker.data.JourneyEntity
+import io.github.afropsycho.bydtriptracker.data.MarkEntity
 import io.github.afropsycho.bydtriptracker.data.SampleEntity
 import io.github.afropsycho.bydtriptracker.data.SegmentEntity
 import io.github.afropsycho.bydtriptracker.data.TripDao
@@ -44,6 +45,8 @@ class Recorder(
     private val dao: TripDao,
     private val prefs: Prefs,
     private val vehicle: VehicleProvider,
+    /** Which start of the head unit this is. */
+    private val boot: Int,
     private val onFinished: (journeyId: Long, continues: Long?) -> Unit,
 ) {
     private var detector = TripDetector(prefs.detectorConfig())
@@ -342,10 +345,20 @@ class Recorder(
             batteryPct = car?.batteryPct, electricWh = electric.netWh, fuelMl = fuel.total,
             regenWh = electric.gainedWh, fuelPct = car?.fuelPct,
             powerKw = car?.powerKw, evRangeKm = car?.evRangeKm, fuelRangeKm = car?.fuelRangeKm,
+            upMs = upOf(g.tMs), boot = boot,
         )
         current.add(fix)
         unsaved.add(fix)
         lastStoredMs = g.tMs
+    }
+
+    /** The uptime clock at a moment of the GPS clock. */
+    private fun upOf(tMs: Long): Long = SystemClock.elapsedRealtime() - (clock() - tMs)
+
+    /** Notes that something happened now. Without a trip it is not kept. */
+    suspend fun mark(kind: String, strength: Double?) {
+        val seg = segment ?: return
+        dao.insertMark(MarkEntity(segmentId = seg.id, tMs = clock(), kind = kind, strength = strength))
     }
 
     private fun SegmentEntity.withStats(fixes: List<Fix>): SegmentEntity {
@@ -451,6 +464,7 @@ class Recorder(
                 tripMovingMs = if (recording) movingMs else 0,
                 maxSpeedKmh = if (recording) maxSpeed else 0.0,
                 gear = car?.gear?.name,
+                carOn = car?.carOn,
                 batteryPct = car?.batteryPct,
                 fuelPct = car?.fuelPct,
                 rangeKm = if (ev == null && fuelRange == null) null else (ev ?: 0.0) + (fuelRange ?: 0.0),

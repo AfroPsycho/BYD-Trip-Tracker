@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.nav.BotLink
+import io.github.afropsycho.bydtriptracker.nav.Voice
+import io.github.afropsycho.bydtriptracker.video.CarTests
 import io.github.afropsycho.bydtriptracker.recorder.MeasureLog
 import io.github.afropsycho.bydtriptracker.vehicle.Probe
 import io.github.afropsycho.bydtriptracker.vehicle.Probe2
@@ -39,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 
 /**
  * Reads what this car allows an ordinary app to see and writes it as a text report. The report is
@@ -95,6 +99,7 @@ fun DiagnosticsScreen() {
             }
             if (running) CircularProgressIndicator()
         }
+        TestButtons(!running) { name, work -> runProbe(name, work) }
         Text(stringResource(R.string.diag2_intro), fontSize = 13.sp, color = AppColors.Muted)
         MeasurePanel()
         savedPath?.let { Text(stringResource(R.string.diag_saved, it), fontSize = 13.sp, color = AppColors.Accent) }
@@ -156,5 +161,23 @@ private fun MeasurePanel() {
             })
         }
         note?.let { Text(stringResource(it), fontSize = 14.sp, color = if (it == R.string.measure_failed) AppColors.Warn else AppColors.Accent) }
+    }
+}
+
+/** Three things that only the real car can answer: the navigation channel, the cameras, and the tyres. */
+@Composable
+private fun TestButtons(free: Boolean, run: (String, () -> String) -> Unit) {
+    val context = LocalContext.current
+    val voice = remember { arrayOfNulls<Voice>(1) }
+    DisposableEffect(Unit) { onDispose { voice[0]?.close() } }
+    val locale = context.resources.configuration.locales[0]
+    val sentence = stringResource(R.string.try_sound_text)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        BigOutlinedButton(stringResource(R.string.try_sound), {
+            val v = voice[0] ?: Voice(context, if (locale.language == "tr") locale else Locale.US).also { voice[0] = it }
+            v.say(sentence)
+        })
+        BigOutlinedButton(stringResource(R.string.try_camera), { if (free) run("byd-trip-tracker-camera.txt") { CarTests.camera(context) } })
+        BigOutlinedButton(stringResource(R.string.try_tyres), { if (free) run("byd-trip-tracker-tyres.txt") { CarTests.tyres(context) } })
     }
 }

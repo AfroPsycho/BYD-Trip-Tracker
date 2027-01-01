@@ -32,6 +32,12 @@ object VehicleDecode {
     /** Negative while the car charges its battery from braking. */
     fun powerKw(v: Double?): Double? = within(v, -400.0, 400.0)
 
+    /** Of the small battery. Some cars tell tenths of a volt or millivolts. */
+    fun volts(v: Double?): Double? = within(if (v != null && v > 1000) v / 1000 else if (v != null && v > 60) v / 10 else v, 6.0, 18.0)
+
+    /** The engine's speed. The largest number the car can send means "no data". */
+    fun rpm(v: Double?): Double? = within(v, 0.0, 8000.0)
+
     /** Lifetime kWh to Wh. */
     fun energyWh(kwh: Double?): Double? = counter(kwh)?.let { it * 1000.0 }
 

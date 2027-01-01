@@ -10,6 +10,8 @@ import java.io.File
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        // The video engine's process needs none of this.
+        if (getProcessName() != packageName) return
         PackStore.start(this)
         // The map tiles of the engine used before 0.6.1.
         Thread {

@@ -1,6 +1,6 @@
-# Kurulum rehberi (sürüm 0.5)
+# Kurulum rehberi (sürüm 0.6.1)
 
-Uygulamayı ilk kez kuran biri için baştan sona adımlar. 1-5 uygulamayı çalıştırır; 6 ve 7 isteğe bağlıdır. Araçtaki adımları **park halindeyken** yapın.
+Uygulamayı ilk kez kuran biri için baştan sona adımlar. 1-5 uygulamayı çalıştırır; 6-9 isteğe bağlıdır. Araçtaki adımları **park halindeyken** yapın.
 
 BYD'nin kendi menülerindeki adlar yazılım sürümüne göre değişebilir. Uygulamanın kendi düğmeleri burada yazdığı gibidir.
 
@@ -40,6 +40,8 @@ Harita ve yol tarifi anahtarsız çalışır. Trafik bilgisi ve yazarken öneri 
 2. Araçta **Ayarlar** → **Yol tarifi** → **TomTom anahtarı** alanına yazın, **Anahtarı dene**'ye basın. "Anahtar çalışıyor." görünmeli.
 3. **Sesi dene**'ye basın. "300 metre sonra sağa dönün" gibi bir cümle duymalısınız.
 
+**İnternetsiz kullanım:** **Ayarlar** → **Offline harita** bölümünden ilinizi ya da tüm Türkiye'yi indirin. Boyutlar listede yazar; indirme varsayılan olarak yalnızca Wi-Fi'de yapılır.
+
 ## 7. Telegram botu
 
 Bilgisayarda ya da telefonda, bir kez yapılır. Araca Telegram kurulmaz.
@@ -72,7 +74,27 @@ Bilgisayarda ya da telefonda, bir kez yapılır. Araca Telegram kurulmaz.
 - Araç kapalıysa bot 10 dakika dener. Süreyi `/sure 15` gibi değiştirebilirsiniz.
 - **➕ Yeni konum kaydet** ile evi, işi ve istediğiniz yerleri kaydedin; sonra tek düğmeyle gönderin.
 
-## 8. Son kontrol
+**0.5'ten geçiyorsanız botu güncelleyin**
+
+Yeni komutlar ve bildirimler (/konum, /bayraklar, /yolculuk, /sarj, /sentry) için botun yeni sürümü gerekir. Eski bot yol tarifini göndermeye devam eder.
+
+1. Bilgisayarda [bot/src/index.js](../bot/src/index.js) sayfasını açın ve **Copy raw file** düğmesine basın.
+2. GitHub'da Cloudflare'in oluşturduğu kendi kopyanızı (`byd-trip-bot`) açın → `src` → `index.js` → kalem simgesi.
+3. Eski metnin tamamını silin, yenisini yapıştırın, **Commit changes**'e basın. Cloudflare bir iki dakika içinde yeni sürümü kurar. Eşleştirme ve kayıtlı yerler kalır.
+4. Telegram'da bota `/durum` yazın. 12 V ya da batarya satırını görüyorsanız güncellenmiştir (araç bir kez bağlandıktan sonra).
+
+## 8. Dashcam ve sentry
+
+1. Aracı P'ye alın, **Video** ekranını açın ve **ADB izni iste**'ye basın. Ünitenin sorusunda "her zaman izin ver" kutusunu işaretleyip izin verin. İzin olmadan dashcam uygulamanın içinde çalışmayı dener, sentry ise çalışmaz.
+2. Önce **Canlı görüntü**'ye basın. Dört kamerayı görmelisiniz. Görmüyorsanız **Teşhis** → **Kameradan tek kare al** çıktısını gönderin.
+3. **Dashcam**'i açın. Ses kaydı kapalı gelir.
+4. **Algılamayı dene**'yi açıp aracın çevresinde yürüyün, hassasiyeti ayarlayın, sonra kapatın.
+5. **Sentry**'yi açın. Araç kapatıldıktan 30 saniye sonra başlar; en çok 4 saat çalışır. 12 V aküsü 1 dakika 12,8 V altında kalırsa ya da batarya %15'e inerse kendiliğinden durur.
+6. İsterseniz **Web arayüzü**'nü açın ve bir parola belirleyin; adres ekranda yazar.
+
+İlk denemeyi yanınızdayken, 30 dakikalık kısa bir parkla yapın.
+
+## 9. Son kontrol
 
 1. Multimedyayı kapatıp açın ve uygulamaya **dokunmadan** iki dakika bekleyin.
 2. **Ayarlar** → **Son başlatmalar**: en üstte "multimedyayla kendiliğinden" yazmalı. "uygulama elle açıldı" yazıyorsa 2. ve 3. adımları kontrol edin.

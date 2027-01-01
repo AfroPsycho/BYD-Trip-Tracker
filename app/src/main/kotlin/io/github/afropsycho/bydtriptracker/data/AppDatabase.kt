@@ -11,8 +11,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [JourneyEntity::class, SegmentEntity::class, SampleEntity::class],
-    version = 4,
+    entities = [JourneyEntity::class, SegmentEntity::class, SampleEntity::class, MarkEntity::class],
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -49,9 +49,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** 0.6.1 adds what ties video to a drive, and the marks for hard braking and knocks. */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE samples ADD COLUMN upMs INTEGER")
+                db.execSQL("ALTER TABLE samples ADD COLUMN boot INTEGER")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `marks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `segmentId` INTEGER NOT NULL, " +
+                        "`tMs` INTEGER NOT NULL, `kind` TEXT NOT NULL, `strength` REAL, " +
+                        "FOREIGN KEY(`segmentId`) REFERENCES `segments`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_marks_segmentId` ON `marks` (`segmentId`)")
+            }
+        }
+
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "trips.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         db.execSQL("PRAGMA foreign_keys=ON")

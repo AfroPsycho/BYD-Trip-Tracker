@@ -25,6 +25,7 @@ import io.github.afropsycho.bydtriptracker.LocaleHelper
 import io.github.afropsycho.bydtriptracker.MainActivity
 import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
+import io.github.afropsycho.bydtriptracker.core.video.Clip
 import io.github.afropsycho.bydtriptracker.data.AppDatabase
 import io.github.afropsycho.bydtriptracker.data.Repository
 import io.github.afropsycho.bydtriptracker.nav.BotLink
@@ -32,6 +33,7 @@ import io.github.afropsycho.bydtriptracker.nav.IncomingRoutes
 import io.github.afropsycho.bydtriptracker.nav.Navigator
 import io.github.afropsycho.bydtriptracker.vehicle.CarProvider
 import io.github.afropsycho.bydtriptracker.vehicle.VehicleProvider
+import io.github.afropsycho.bydtriptracker.video.EngineControl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,15 +43,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** Keeps listening to GPS in the background and hands every fix to the [Recorder]. */
 class RecordingService : Service(), LocationListener {
 
     private val executor = Executors.newSingleThreadExecutor()
+    private val engineThread = Executors.newSingleThreadScheduledExecutor()
     private val scope = CoroutineScope(SupervisorJob() + executor.asCoroutineDispatcher())
     private lateinit var recorder: Recorder
     private lateinit var vehicle: VehicleProvider
     private lateinit var alerts: TripAlerts
+    private lateinit var desk: CarDesk
+    private lateinit var events: EventWatch
     private var locationManager: LocationManager? = null
     private var listening = false
     private var lastGpsUptime = 0L
@@ -64,12 +70,21 @@ class RecordingService : Service(), LocationListener {
         startForeground(NOTIFICATION_ID, buildNotification())
         vehicle = CarProvider.create(this)
         alerts = TripAlerts(this, Repository(this), Prefs(this)) { work -> scope.launch { work() } }
-        recorder = Recorder(AppDatabase.get(this).tripDao(), Prefs(this), vehicle) { journeyId, continues ->
+        recorder = Recorder(AppDatabase.get(this).tripDao(), Prefs(this), vehicle, EngineControl.boot(this)) { journeyId, continues ->
             scope.launch { alerts.tripFinished(journeyId, continues) }
         }
         RecorderState.update { it.copy(status = RecStatus.WAITING, source = vehicle.name, vehicleData = vehicle.providesVehicleData) }
 
-        BotLink.start(this)
+        desk = CarDesk(this, Repository(this), Prefs(this))
+        events = EventWatch(this) { reason, strength -> flag(reason, strength) }
+        BotLink.start(this, desk::report, desk::reported)
+        engineThread.scheduleWithFixedDelay({
+            try {
+                EngineControl.tick(this)
+            } catch (_: Exception) {
+                // The next round tries again. Recording the trip does not depend on it.
+            }
+        }, 3, 4, TimeUnit.SECONDS)
         IncomingRoutes.offerInterrupted(this)
 
         scope.launch {
@@ -81,6 +96,8 @@ class RecordingService : Service(), LocationListener {
             while (true) {
                 delay(VEHICLE_MS)
                 recorder.onVehicle()
+                events.driving = recorder.isRecording
+                events.onCar(vehicle.read())
                 launch(Dispatchers.Main) {
                     val live = RecorderState.live.value
                     Navigator.tick(if (live.vehicleData) live.speedKmh else null, live.gear)
@@ -112,6 +129,7 @@ class RecordingService : Service(), LocationListener {
             ACTION_MANUAL_START -> scope.launch { recorder.manualStart() }
             ACTION_MANUAL_STOP -> scope.launch { recorder.manualStop() }
             ACTION_RELOAD_CONFIG -> scope.launch { recorder.reloadConfig() }
+            ACTION_FLAG -> flag(Clip.Reason.BUTTON, null)
             ACTION_RETRY_LOCATION -> scope.launch { startListening() }
             ACTION_MERGE, ACTION_KEEP_APART -> {
                 val first = intent.getLongExtra(EXTRA_FIRST, -1)
@@ -121,6 +139,12 @@ class RecordingService : Service(), LocationListener {
             }
         }
         return START_STICKY
+    }
+
+    /** Marks this moment on the trip and asks the video engine, if it runs, to keep what is around it. */
+    private fun flag(reason: Clip.Reason, strength: Double?) {
+        EngineControl.files(this)?.takeIf { it.readConfig().wanted }?.wantFlag(reason)
+        scope.launch { recorder.mark(reason.name, strength) }
     }
 
     private fun startListening() {
@@ -199,6 +223,9 @@ class RecordingService : Service(), LocationListener {
         } catch (_: Exception) {
         }
         vehicle.close()
+        desk.close()
+        events.close()
+        engineThread.shutdownNow()
         BotLink.stop()
         alerts.close()
         scope.cancel()
@@ -233,6 +260,7 @@ class RecordingService : Service(), LocationListener {
         const val ACTION_MANUAL_START = "io.github.afropsycho.bydtriptracker.MANUAL_START"
         const val ACTION_MANUAL_STOP = "io.github.afropsycho.bydtriptracker.MANUAL_STOP"
         const val ACTION_RELOAD_CONFIG = "io.github.afropsycho.bydtriptracker.RELOAD_CONFIG"
+        const val ACTION_FLAG = "io.github.afropsycho.bydtriptracker.FLAG"
         const val ACTION_MERGE = "io.github.afropsycho.bydtriptracker.MERGE"
         const val ACTION_KEEP_APART = "io.github.afropsycho.bydtriptracker.KEEP_APART"
         const val EXTRA_FIRST = "first"

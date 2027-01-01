@@ -56,6 +56,10 @@ import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.Cost
 import io.github.afropsycho.bydtriptracker.core.Stats
 import io.github.afropsycho.bydtriptracker.core.Timeline
+import io.github.afropsycho.bydtriptracker.core.video.Clip
+import io.github.afropsycho.bydtriptracker.core.video.VideoSync
+import io.github.afropsycho.bydtriptracker.data.MarkEntity
+import io.github.afropsycho.bydtriptracker.video.EngineControl
 import io.github.afropsycho.bydtriptracker.data.JourneyItem
 import io.github.afropsycho.bydtriptracker.data.Repository
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +100,21 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
 
     val axisLen = max(1L, tl.axisLengthMs)
 
+    // What the cameras recorded on this trip, and what was marked.
+    val files = remember { EngineControl.files(context) }
+    var videoReload by remember { mutableIntStateOf(0) }
+    val sync by produceState<VideoSync?>(null, tl, videoReload) {
+        value = withContext(Dispatchers.IO) { files?.let { VideoSync(tl, it.clips()) } }
+    }
+    val marks by produceState(emptyList<MarkEntity>(), journeyId, reload) { value = repo.marks(journeyId) }
+    val brakeLetter = stringResource(R.string.mark_brake_letter)
+    val shockLetter = stringResource(R.string.mark_shock_letter)
+    val markPins = remember(marks) {
+        marks.map { it.tMs to when (it.kind) { Clip.Reason.BRAKE.name -> brakeLetter; Clip.Reason.SHOCK.name -> shockLetter; else -> "⚑" } }
+    }
+    var showVideo by remember { mutableStateOf(true) }
+    val hasVideo = sync?.isEmpty == false
+
     // Where the car is, moved on every frame during playback; only the map reads it.
     val carAxis = remember(tl) { mutableDoubleStateOf(0.0) }
     // The same moment for the slider, charts and numbers, which need to change only a few times a second.
@@ -111,6 +130,7 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
     var rate by remember(tl) { mutableIntStateOf(10) }
     var showBreaks by remember(tl) { mutableStateOf(true) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var deleteVideo by remember { mutableStateOf(false) }
     var confirmSplit by remember { mutableStateOf(false) }
 
     // The map over the whole screen. The cursor and the place on the map stay as they are.
@@ -153,19 +173,26 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // ---------- left: map, controls, slider, charts ----------
             Column(Modifier.weight(3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp))) {
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))) {
                     RouteMap(
                         timeline = tl,
                         axisMs = carAxis,
                         range = rangeIdx,
                         showBreaks = showBreaks,
-                        video = emptyList(),
+                        video = sync?.covered ?: emptyList(),
+                        marks = markPins,
                         onTapIndex = { idx -> seek(tl.axisMs[idx.coerceIn(0, tl.size - 1)]) },
                     )
                     BigButton(
                         stringResource(if (full) R.string.map_small else R.string.map_full), { full = !full },
                         Modifier.align(Alignment.TopEnd).padding(10.dp),
                     )
+                }
+                val s = sync
+                if (full && hasVideo && showVideo && files != null && s != null) {
+                    VideoPane(files, playing, rate, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))) { s.at(carAxis.doubleValue) }
+                }
                 }
                 if (full) CursorBar(tl, cursor)
 
@@ -178,6 +205,7 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
                     for (r in RATES) {
                         FilterChip(selected = rate == r, onClick = { rate = r }, label = { Text("${r}×") })
                     }
+                    if (full && hasVideo) FilterChip(selected = showVideo, onClick = { showVideo = !showVideo }, label = { Text(stringResource(R.string.nav_video)) })
                     Box(Modifier.weight(1f))
                     FilterChip(
                         selected = !rangeMode,
@@ -307,6 +335,43 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
                     }
                 }
 
+                if (marks.isNotEmpty()) {
+                    Panel(Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.marks_title), fontWeight = FontWeight.SemiBold)
+                        for (m in marks) {
+                            val kind = Clip.Reason.values().firstOrNull { it.name == m.kind } ?: Clip.Reason.BUTTON
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    var i = tl.tMs.binarySearch(m.tMs)
+                                    if (i < 0) i = (-i - 1).coerceAtMost(tl.size - 1)
+                                    seek(tl.axisMs[i])
+                                }.padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(Fmt.timeOfDay(m.tMs), color = AppColors.Muted)
+                                Text(stringResource(reasonText(kind)) + (m.strength?.let { "  ${Fmt.num(it, 1)} m/s²" } ?: ""))
+                            }
+                        }
+                    }
+                }
+
+                val recorded = sync?.used.orEmpty().filter { it.kind != Clip.Kind.FLAGGED }
+                if (hasVideo) {
+                    Panel(Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.trip_video_title), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.trip_video_hint), fontSize = 13.sp, color = AppColors.Muted)
+                        if (recorded.isNotEmpty()) {
+                            val kept = recorded.all { it.kind == Clip.Kind.KEPT }
+                            BigOutlinedButton(stringResource(if (kept) R.string.trip_video_unkeep else R.string.trip_video_keep), {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { files?.keep(recorded, !kept) }
+                                    videoReload++
+                                }
+                            }, Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+
                 Panel(Modifier.fillMaxWidth()) {
                     if (journey?.isMerged == true) {
                         BigOutlinedButton(stringResource(R.string.btn_unmerge), { confirmSplit = true }, Modifier.fillMaxWidth())
@@ -340,11 +405,20 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.delete_title)) },
-            text = { Text(stringResource(R.string.delete_body)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.delete_body))
+                    if (hasVideo) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.delete_video_too), Modifier.weight(1f))
+                        Switch(checked = deleteVideo, onCheckedChange = { deleteVideo = it })
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     scope.launch {
+                        if (deleteVideo) withContext(Dispatchers.IO) { sync?.used?.let { files?.delete(it) } }
                         repo.delete(journeyId)
                         onBack()
                     }

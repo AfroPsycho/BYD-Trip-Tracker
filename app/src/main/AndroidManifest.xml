@@ -17,6 +17,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Dashcam and sentry. The microphone is only used when the person switches sound on. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -53,6 +60,11 @@
             android:name=".recorder.RecordingService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <service
+            android:name=".video.VideoService"
+            android:exported="false"
+            android:process=":video" />
 
         <receiver
             android:name=".recorder.BootReceiver"

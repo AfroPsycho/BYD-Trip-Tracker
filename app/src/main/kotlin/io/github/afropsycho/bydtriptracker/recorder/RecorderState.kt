@@ -37,6 +37,8 @@ data class LiveState(
     val maxSpeedKmh: Double = 0.0,
     /** Letter of the current gear, or null when the car does not tell. */
     val gear: String? = null,
+    /** Null when the car does not tell. */
+    val carOn: Boolean? = null,
     val batteryPct: Double? = null,
     val fuelPct: Double? = null,
     val rangeKm: Double? = null,

@@ -29,6 +29,9 @@ data class Fix(
     val fuelRangeKm: Double? = null,
     /** How full the fuel tank is. */
     val fuelPct: Double? = null,
+    /** The same moment on the clock that runs since the head unit was started, and which start that was. Ties video to the route. */
+    val upMs: Long? = null,
+    val boot: Int? = null,
 )
 
 /** Raw reading from the car, with the car's own absolute counters. A value that is not available is null. */

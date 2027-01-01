@@ -21,7 +21,14 @@ data class TargetEvent(val target: String, val type: Type, val name: String = ""
     enum class Type { RECEIVED, STARTED, CANCELLED, CLOSED, MISSING }
 }
 
-data class SyncAnswer(val rev: Long, val places: List<SavedPlace>?, val target: SentTarget?, val locate: Boolean)
+data class SyncAnswer(
+    val rev: Long,
+    val places: List<SavedPlace>?,
+    val target: SentTarget?,
+    val locate: Boolean,
+    /** The person wants the sentry on or off. */
+    val sentry: Boolean? = null,
+)
 
 /** What the app and the Telegram bot say to each other. The other side is bot/src/index.js. */
 object BotProtocol {
@@ -36,7 +43,7 @@ object BotProtocol {
     fun parsePair(json: String): String = Json.parse(json)["token"].text
 
     /** [here] is only given when the bot asked for it; [parked] is where and when the car was put in P. */
-    fun sync(book: PlaceBook, events: List<TargetEvent>, here: Pair<Double, Double>?, parked: Triple<Double, Double, Long>?): String {
+    fun sync(book: PlaceBook, events: List<TargetEvent>, here: Pair<Double, Double>?, parked: Triple<Double, Double, Long>?, more: String = ""): String {
         val sb = StringBuilder("{\"rev\":${book.rev},\"changes\":[")
         book.pending.joinTo(sb, ",") { c ->
             "{\"op\":\"${c.op.name.lowercase(java.util.Locale.ROOT)}\",\"id\":${Json.quote(c.place.id)}," +
@@ -50,6 +57,8 @@ object BotProtocol {
         sb.append("]")
         here?.let { sb.append(",\"here\":{\"lat\":${it.first},\"lon\":${it.second}}") }
         parked?.let { sb.append(",\"parked\":{\"lat\":${it.first},\"lon\":${it.second},\"at\":${it.third}}") }
+        // Already JSON: what the bot may tell about the car when it is asked.
+        if (more.isNotEmpty()) sb.append(",").append(more)
         return sb.append("}").toString()
     }
 
@@ -65,6 +74,7 @@ object BotProtocol {
             },
             target = if (t["id"].text.isEmpty() || stops.isEmpty()) null else SentTarget(t["id"].text, stops, t["fromStart"].isTrue),
             locate = j["locate"].isTrue,
+            sentry = if (j["sentry"].exists) j["sentry"].isTrue else null,
         )
     }
 }

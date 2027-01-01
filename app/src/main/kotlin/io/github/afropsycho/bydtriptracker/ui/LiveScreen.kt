@@ -90,6 +90,8 @@ fun LiveScreen(permissionGranted: Boolean, onRequestPermission: () -> Unit) {
                 }
             }
 
+            if (live.vehicleData && !recording) CarSummary(Modifier.fillMaxWidth())
+
             Panel(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth()) {
                     Stat(stringResource(R.string.label_distance), Fmt.distance(live.distanceM), Modifier.weight(1f))

@@ -198,7 +198,7 @@ class TripAlerts(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private companion object {
+    companion object {
         const val CHANNEL = "alerts"
         const val ID_SUMMARY = 2
         const val ID_MERGE = 3

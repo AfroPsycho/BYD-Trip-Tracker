@@ -22,6 +22,11 @@ const KEEP_MS = 24 * 60 * MINUTE;
 const ONLINE_MS = 40 * SECOND;
 const MAX_PLACES = 100;
 const MAX_FILE = 10 * 1024 * 1024;
+/** Telegram takes 50 MB from a bot; the Worker's memory sets a lower limit. */
+const MAX_CLIP = 40 * 1024 * 1024;
+const CLIP_MS = 3 * MINUTE;
+const WANT_MS = 24 * 60 * MINUTE;
+const DAY = 24 * 60 * MINUTE;
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 const NEW_PLACE = "➕ Yeni konum kaydet";
@@ -43,7 +48,12 @@ Komutlar:
 /konumlar  kayıtlı konumlar, yeniden adlandırma ve silme
 /iptal  bekleyen konumu iptal et
 /sure 10  araç kapalıyken kaç dakika denensin
-/durum  araç bağlı mı
+/durum  akü, batarya, yakıt, kayıt durumu
+/konum  araç nerede
+/yolculuk  son sürüş
+/sarj  şarj durumu ve son şarjlar
+/bayraklar  bayraklı videolar
+/sentry  park kaydını aç ya da kapat
 /arac  araç için yeni eşleştirme kodu
 /unut  bottaki her şeyi sil`;
 
@@ -66,6 +76,9 @@ async function sha256(text) {
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const keys = (rows) => ({ inline_keyboard: rows.map((r) => r.map(([text, callback_data]) => ({ text, callback_data }))) });
 const clock = (ms) => new Date(ms).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const num = (v, digits = 0) => (Number.isFinite(v) ? v.toLocaleString("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits }) : null);
+const span = (ms) => (ms < 90 * SECOND ? `${Math.round(ms / SECOND)} sn` : ms < 60 * MINUTE ? `${Math.round(ms / MINUTE)} dk` : `${Math.floor(ms / (60 * MINUTE))} sa ${Math.round((ms / MINUTE) % 60)} dk`);
+const REASONS = { SHOCK: "darbe", MOTION: "hareket", BRAKE: "sert fren", BUTTON: "düğme" };
 const isPoint = (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
 const listed = (stops) => stops.map((s, i) => `${i + 1}. ${s.name}`).join("\n");
 
@@ -93,6 +106,8 @@ export class Room {
     const saved = await this.store.get("state");
     this.s ??= saved ?? FRESH();
     this.carAt ??= (await this.store.get("carAt")) ?? 0;
+    // What the car and its video engine said last. Told again all the time, so it is written down rarely.
+    this.info ??= (await this.store.get("info")) ?? {};
   }
 
   /** Writes the state and sets the clock for whatever is due next. */
@@ -104,6 +119,7 @@ export class Room {
     else if (t) due.push(t.at + KEEP_MS);
     if (locate) due.push(locate.until);
     if (last) due.push(last.at + KEEP_MS);
+    if (this.s.clip) due.push(this.s.clip.until);
     if (due.length) await this.store.setAlarm(Math.max(Math.min(...due), this.now() + 100));
     else await this.store.deleteAlarm();
   }
@@ -127,9 +143,14 @@ export class Room {
     }
     if (s.last && now >= s.last.at + KEEP_MS) s.last = null;
     if (s.locate && now >= s.locate.until) {
-      const name = s.locate.name;
+      const { name, show } = s.locate;
       s.locate = null;
-      await this.offerParked(name);
+      if (show) await this.showParked();
+      else await this.offerParked(name);
+    }
+    if (s.clip && now >= s.clip.until) {
+      s.clip = null;
+      await this.say("Video alınamadı. Ünite uykuda ya da internetsiz olabilir.");
     }
     await this.save();
   }
@@ -147,6 +168,9 @@ export class Room {
     if (url.pathname === "/car/pair") return this.pair(await request.json().catch(() => ({})));
     const token = /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
     if (!token || !this.s.car || (await sha256(token)) !== this.s.car) return json({ error: "unpaired" }, 401);
+    // The video engine runs on while the app, which takes destinations, does not.
+    if (url.pathname === "/car/engine") return this.engine(await request.json().catch(() => ({})));
+    if (url.pathname === "/car/clip") return this.clip(request, url.searchParams.get("name") ?? "");
     this.carAt = this.now();
     await this.store.put("carAt", this.carAt);
     if (url.pathname === "/car/sync") return this.sync(await request.json().catch(() => ({})));
@@ -346,7 +370,22 @@ export class Room {
       }
       case "/durum":
         if (!s.car) return this.say("Araç henüz eşleştirilmedi. Kod için /arac yazın.");
-        return this.say(this.online() ? "Araç şu an bağlı." : this.carAt ? `Araç şu an bağlı değil. Son bağlantı: ${clock(this.carAt)}` : "Araç henüz bağlanmadı.");
+        return this.say(this.stateText());
+      case "/konum":
+        if (!s.car) return this.say("Araç henüz eşleştirilmedi. Kod için /arac yazın.");
+        if (!this.online()) return this.showParked();
+        s.locate = { show: true, until: this.now() + 25 * SECOND };
+        return this.say("Aracın konumu soruluyor.");
+      case "/yolculuk": return this.say(this.tripText());
+      case "/sarj":
+      case "/şarj": return this.say(this.chargeText());
+      case "/bayraklar": return this.showFlags();
+      case "/sentry": {
+        const want = { aç: true, ac: true, on: true, kapat: false, off: false }[arg.toLocaleLowerCase("tr")];
+        if (want !== undefined) return this.wantSentry(want);
+        const on = s.sentry?.on ?? this.info.engine?.sentry ?? this.info.sentry;
+        return this.say(`Park kaydı (sentry) ${on === undefined ? "durumu henüz bilinmiyor" : on ? "açık" : "kapalı"}.`, keys([[["Aç", "sentry:1"], ["Kapat", "sentry:0"]]]));
+      }
       case "/unut": return this.say("Kayıtlı konumlar, araç eşleştirmesi ve bekleyen konum silinsin mi?", keys([[["Evet, sil", "wipe"], ["Vazgeç", "no"]]]));
       default: return this.say(HELP, this.keyboard());
     }
@@ -383,15 +422,188 @@ export class Room {
         s.draft = null;
         return d && this.savePlace(d.name, d, true);
       }
+      case "flags": return this.showFlags();
+      case "sentry": return this.wantSentry(arg === "1");
+      case "clip": return this.askClip(Number(arg));
       case "wipe":
         this.s = { ...FRESH(), owner: s.owner, claim: null, seen: s.seen, rev: s.rev + 1 };
         this.carAt = 0;
         await this.store.delete("carAt");
+        this.info = {};
+        await this.store.delete("info");
         return this.say("Her şey silindi.", this.keyboard());
       case "no":
         s.draft = null;
         return this.say("Tamam, bir şey değişmedi.");
     }
+  }
+
+  // ------------------------------------------------------------------ The state of the car
+
+  /** Keeps what the car told. Written down when it changed much, or after a minute. */
+  async keep(part, urgent = false) {
+    Object.assign(this.info, part);
+    if (!urgent && this.now() - (this.infoAt ?? 0) < MINUTE) return;
+    this.infoAt = this.now();
+    await this.store.put("info", this.info);
+  }
+
+  stateText() {
+    const { car, engine } = this.info;
+    const e = engine?.status;
+    const engineNewer = (engine?.at ?? 0) > (car?.at ?? 0);
+    const of = (a, b) => (engineNewer ? a ?? b : b ?? a);
+    const volts = of(e?.volts, car?.volts);
+    const battery = of(e?.batteryPct, car?.battery);
+    const fuel = of(e?.fuelPct, car?.fuel);
+    const at = Math.max(engine?.at ?? 0, car?.at ?? 0);
+    const mode = { DRIVE: "sürüş kaydediliyor", SENTRY: "sentry açık, çevre izleniyor", TEST: "algılama testi açık", LOOK: "canlı görüntü", IDLE: "kayıt yok" }[e?.mode];
+    const why = { LOW_12V: "12 V aküsü düşük", LOW_BATTERY: "batarya düşük", UNREADABLE: "akü voltajı okunamıyor", TIME: "süresi doldu" }[e?.stopped];
+    return [
+      this.online() ? "Araç şu an bağlı." : this.carAt ? `Araç şu an bağlı değil. Son bağlantı: ${clock(this.carAt)}` : "Araç henüz bağlanmadı.",
+      volts != null && `12 V: ${num(volts, 1)} V`,
+      battery != null && `Batarya: %${num(battery)}`,
+      fuel != null && `Yakıt: %${num(fuel)}`,
+      car?.range != null && `Menzil: ${num(car.range)} km`,
+      car?.odometer != null && `Toplam: ${num(car.odometer)} km`,
+      car?.notes?.length && `Uyarı: ${car.notes.join(", ")}`,
+      mode && `Kamera: ${mode}${why ? ` (${why})` : ""}`,
+      e?.error && `Kamera hatası: ${String(e.error).slice(0, 120)}`,
+      e?.freeBytes > 0 && `Boş alan: ${num(e.freeBytes / 1e9, 1)} GB, videolar ${num(e.usedBytes / 1e9, 1)} GB, bayraklı ${e.flagged}`,
+      at > 0 && `Veri zamanı: ${clock(at)}`,
+    ].filter(Boolean).join("\n");
+  }
+
+  tripText() {
+    const t = this.info.trip;
+    if (!t) return "Henüz bir sürüş bilgisi yok. Araç bağlandığında gelir.";
+    return [
+      `Son sürüş: ${clock(t.start)} – ${clock(t.end)}`,
+      `Mesafe: ${num(t.km, 1)} km, süre: ${span(t.ms)}`,
+      `Ortalama ${num(t.avg)} km/sa, en yüksek ${num(t.max)} km/sa`,
+      t.kwh != null && `Elektrik (net): ${num(t.kwh, 1)} kWh`,
+      t.fuel != null && `Yakıt: ${num(t.fuel, 2)} L`,
+      t.from != null && t.to != null && `Batarya: %${num(t.from)} → %${num(t.to)}`,
+    ].filter(Boolean).join("\n");
+  }
+
+  chargeText() {
+    const e = this.info.engine;
+    const fresh = e && this.now() - e.at < 2 * MINUTE ? e.status : null;
+    const c = this.info.car && this.now() - this.info.car.at < 2 * MINUTE ? this.info.car : null;
+    const kw = fresh?.chargeKw ?? c?.chargeKw;
+    const left = fresh?.chargeLeftMin ?? c?.chargeLeftMin;
+    const now = kw > 0 ? [`Şu an şarj oluyor: ${num(kw, 1)} kW${left ? `, kalan ${span(left * MINUTE)}` : ""}`] : [];
+    const list = (this.info.charges ?? []).map((x) => `${clock(x.at)}: %${num(x.from)} → %${num(x.to)}, ${num(x.kwh, 1)} kWh`);
+    return [...now, ...(list.length ? ["Son şarjlar:", ...list] : now.length ? [] : ["Henüz bir şarj kaydı yok."])].join("\n");
+  }
+
+  async showParked() {
+    const { s } = this;
+    if (!s.parked) return this.say("Araca ulaşılamıyor ve son park yeri bilinmiyor.");
+    await this.api("sendLocation", { chat_id: s.owner, latitude: s.parked.lat, longitude: s.parked.lon });
+    return this.say(`Son park yeri, ${clock(s.parked.at)}.`);
+  }
+
+  async wantSentry(on) {
+    const { s } = this;
+    if (!s.car) return this.say("Araç henüz eşleştirilmedi. Kod için /arac yazın.");
+    s.sentry = { on, at: this.now() };
+    return this.say(`Sentry ${on ? "açılacak" : "kapatılacak"}. Ünite uyanık ve internete bağlıysa birkaç saniye, değilse bağlandığında.`);
+  }
+
+  /** What the car still has to be told about the sentry, or undefined. */
+  async sentryNews(now) {
+    const { s } = this;
+    const w = s.sentry;
+    if (!w) return undefined;
+    if (this.now() - w.at > WANT_MS) {
+      s.sentry = null;
+      await this.save();
+      return undefined;
+    }
+    if (now !== w.on) return w.on;
+    s.sentry = null;
+    await this.save();
+    await this.say(w.on ? "Sentry açıldı. Araç kapatılınca çalışmaya başlar." : "Sentry kapatıldı.");
+    return undefined;
+  }
+
+  async showFlags() {
+    const list = this.info.engine?.flags ?? [];
+    if (!list.length) return this.say("Bayraklı video yok.");
+    const size = (b) => `${num(b / 1e6)} MB`;
+    return this.say("Bayraklı videolar. Birini seçerseniz araç onu buraya gönderir, bu aracın internetini kullanır.",
+      keys(list.map((f) => [[`${clock(f.at)} · ${REASONS[f.reason] ?? "kayıt"} · ${size(f.size)}`, "clip:" + f.at]])));
+  }
+
+  async askClip(at) {
+    const f = (this.info.engine?.flags ?? []).find((x) => x.at === at);
+    if (!f) return this.say("Bu video artık listede değil.");
+    if (f.size > MAX_CLIP) return this.say("Bu video Telegram için çok büyük. Araçta ya da web arayüzünden izleyebilirsiniz.");
+    this.s.clip = { name: f.name, asked: false, until: this.now() + CLIP_MS };
+    return this.say("Video araçtan isteniyor.");
+  }
+
+  /**
+   * The video engine in the car: {status, sentry, dashcam, flags, events: [{id, kind, detail, at}]}.
+   * It may say the same event twice when an answer got lost.
+   */
+  async engine(b) {
+    const { s } = this;
+    const status = b.status && typeof b.status === "object" ? b.status : {};
+    await this.keep({ engine: { at: this.now(), status, sentry: !!b.sentry, dashcam: !!b.dashcam, flags: Array.isArray(b.flags) ? b.flags.slice(0, 10) : [] } });
+    let dirty = false;
+    s.told ??= [];
+    for (const e of Array.isArray(b.events) ? b.events.slice(0, 50) : []) {
+      const id = String(e.id ?? "");
+      if (!id || s.told.includes(id)) continue;
+      s.told = [...s.told, id].slice(-100);
+      dirty = true;
+      const when = Number.isFinite(e.at) && Math.abs(this.now() - e.at) > 2 * MINUTE ? ` (${clock(e.at)})` : "";
+      switch (e.kind) {
+        case "flag":
+          await this.say(`Yeni bir bayraklı kayıt var: ${REASONS[e.detail] ?? "kayıt"}${when}`, keys([[["Listele", "flags"]]]));
+          break;
+        case "quota":
+          if (this.now() - (s.quotaAt ?? -DAY) < DAY) break;
+          s.quotaAt = this.now();
+          await this.say(`${Number(e.detail) || 5} GB kota doldu, eski videolar silinerek üzerine yazılıyor. Lütfen depolamanızı kontrol edin.`);
+          break;
+        case "power": await this.say(`Akü çok düşük, kayıt durduruluyor.${when}`); break;
+        case "blind": await this.say(`Akü voltajı okunamadığı için park kaydı çalışmıyor.${when}`); break;
+        case "time": await this.say(`Park kaydının süresi doldu, kayıt durdu.${when}`); break;
+        case "unlocked": await this.say(`Araç kilitlenmemiş görünüyor.${when}`); break;
+      }
+    }
+    const out = { ok: true };
+    const sentry = await this.sentryNews(!!b.sentry);
+    if (sentry !== undefined) out.sentry = sentry;
+    if (s.clip && !s.clip.asked) {
+      s.clip.asked = true;
+      out.send = s.clip.name;
+      dirty = true;
+    }
+    if (dirty) await this.save();
+    return json(out);
+  }
+
+  /** A video that the owner asked for. Anything else is not passed on. */
+  async clip(request, name) {
+    const { s } = this;
+    if (!s.clip || s.clip.name !== name) return json({ error: "unasked" }, 403);
+    if (Number(request.headers.get("Content-Length") ?? 0) > MAX_CLIP) return json({ error: "size" }, 413);
+    const data = await request.arrayBuffer();
+    if (data.byteLength > MAX_CLIP) return json({ error: "size" }, 413);
+    s.clip = null;
+    await this.save();
+    const form = new FormData();
+    form.set("chat_id", String(s.owner));
+    form.set("supports_streaming", "true");
+    form.set("video", new Blob([data], { type: "video/mp4" }), name.replace(/[^\w.-]/g, "_").slice(-80));
+    const r = await this.api("sendVideo", form);
+    if (!r.ok) await this.say("Video Telegram'a yüklenemedi.");
+    return r.ok ? json({ ok: true }) : json({ error: "telegram" }, 502);
   }
 
   // ------------------------------------------------------------------ Destinations
@@ -572,15 +784,30 @@ export class Room {
       dirty = true;
     }
     if (s.locate && isPoint(b.here)) {
-      const name = s.locate.name;
+      const { name, show } = s.locate;
       s.locate = null;
-      await this.savePlace(name, b.here);
+      if (show) await this.api("sendLocation", { chat_id: s.owner, latitude: b.here.lat, longitude: b.here.lon });
+      else await this.savePlace(name, b.here);
       dirty = true;
     }
     if (dirty) await this.save();
+    if (b.car && typeof b.car === "object") await this.keep({ car: { ...b.car, at: this.now() } });
+    // A wheel or the small battery: said once a day.
+    for (const n of Array.isArray(b.car?.notes) ? b.car.notes.slice(0, 5).map((x) => String(x).slice(0, 80)) : []) {
+      const key = n.replace(/[\d.,]+/g, "#");
+      s.notes ??= {};
+      if (this.now() - (s.notes[key] ?? -DAY) < DAY) continue;
+      s.notes[key] = this.now();
+      await this.save();
+      await this.say(`Araç uyarısı: ${n}. Lütfen kontrol edin.`);
+    }
+    if (b.trip && typeof b.trip === "object") await this.keep({ trip: b.trip, charges: Array.isArray(b.charges) ? b.charges.slice(0, 5) : [] }, true);
+    if (typeof b.sentry === "boolean") this.info.sentry = b.sentry;
 
     const t = s.target;
     const out = { rev: s.rev };
+    const sentry = typeof b.sentry === "boolean" ? await this.sentryNews(b.sentry) : undefined;
+    if (sentry !== undefined) out.sentry = sentry;
     if (b.rev !== s.rev) out.places = s.places.map(({ id, name, lat, lon }) => ({ id, name, lat, lon }));
     if (t?.status === "pending" && this.now() < t.until) out.target = { id: t.id, stops: t.stops, fromStart: !!t.fromStart };
     if (s.locate) out.locate = true;

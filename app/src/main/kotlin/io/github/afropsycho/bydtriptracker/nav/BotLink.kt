@@ -13,6 +13,7 @@ import io.github.afropsycho.bydtriptracker.core.nav.Stops
 import io.github.afropsycho.bydtriptracker.core.nav.SyncAnswer
 import io.github.afropsycho.bydtriptracker.core.nav.TargetEvent
 import io.github.afropsycho.bydtriptracker.ui.isOnline
+import io.github.afropsycho.bydtriptracker.video.EngineControl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -69,6 +70,10 @@ object BotLink {
     private var gear: String? = null
     private var here = false
 
+    /** What the bot may tell about the car, and whom to say that it arrived. */
+    private var report: (suspend () -> String)? = null
+    private var reported: () -> Unit = {}
+
     /** The target being looked up now, and how often that failed for want of internet. */
     private var working: String? = null
     private var tries = 0
@@ -79,10 +84,15 @@ object BotLink {
 
     private fun token(c: Context): String = prefs(c).getString("token", "") ?: ""
 
+    /** Address and key, for the video engine, which has a line of its own. Empty when not paired. */
+    fun credentials(c: Context): Pair<String, String> = if (isPaired(c)) address(c) to token(c) else "" to ""
+
     fun isPaired(c: Context): Boolean = token(c).isNotEmpty()
 
     /** [service] speaks the app's language, for the window that asks. */
-    fun start(service: Context) {
+    fun start(service: Context, report: suspend () -> String, reported: () -> Unit) {
+        this.report = report
+        this.reported = reported
         context = service
         loop?.cancel()
         loop = scope.launch {
@@ -100,6 +110,7 @@ object BotLink {
         work?.cancel()
         working = null
         context = null
+        report = null
     }
 
     /** Something changed that the bot should know soon. */
@@ -132,7 +143,14 @@ object BotLink {
         val sentEvents = events
         val sentParked = parked
         val at = if (here) Navigator.position()?.let { it.lat to it.lon } else null
-        val r = post(address(c) + "/car/sync", BotProtocol.sync(book, sentEvents, at, sentParked).toByteArray(), token(c))
+        val more = withContext(Dispatchers.IO) {
+            try {
+                report?.invoke()
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val r = post(address(c) + "/car/sync", BotProtocol.sync(book, sentEvents, at, sentParked, more ?: "").toByteArray(), token(c))
         val answer: SyncAnswer? = if (r.code == 200) {
             try {
                 BotProtocol.parseSync(r.body)
@@ -157,6 +175,8 @@ object BotLink {
         events = events.filter { e -> sentEvents.none { it === e } }
         if (parked === sentParked) parked = null
         PlaceStore.update(c) { it.synced(book.pending.lastOrNull()?.seq ?: 0, answer.rev, answer.places) }
+        if (more != null) reported()
+        answer.sentry?.let { on -> withContext(Dispatchers.IO) { EngineControl.change(c) { it.copy(sentry = on) } } }
         answer.target?.let { take(c, it) }
         val asked = answer.locate && at == null && Navigator.position() != null
         here = answer.locate

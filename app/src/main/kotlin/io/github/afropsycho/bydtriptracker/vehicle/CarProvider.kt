@@ -8,7 +8,6 @@ import android.os.SystemClock
 import io.github.afropsycho.bydtriptracker.core.Gear
 import io.github.afropsycho.bydtriptracker.core.VehicleDecode
 import io.github.afropsycho.bydtriptracker.core.VehicleReading
-import java.lang.reflect.Method
 
 /**
  * Reads the car's own numbers through the vehicle classes built into the head unit's firmware.
@@ -21,44 +20,15 @@ class CarProvider private constructor(context: Context) : VehicleProvider {
 
     private val permissive = PermissiveContext(context.applicationContext)
 
-    /** One vehicle class of the firmware and the getters used from it. */
-    private inner class Device(private val className: String) {
-        private var instance: Any? = null
-        private var nextTryMs = 0L
-        private val methods = HashMap<String, Method?>()
+    private fun device(className: String) = CarDevice(className, permissive)
 
-        fun get(getter: String): Double? {
-            val target = instance ?: connect() ?: return null
-            return try {
-                val m = methods.getOrPut(getter) {
-                    target.javaClass.methods.firstOrNull { it.name == getter && it.parameterTypes.isEmpty() }
-                }
-                (m?.invoke(target) as? Number)?.toDouble()
-            } catch (_: Throwable) {
-                null
-            }
-        }
+    private val speed = device(SPEED_CLASS)
+    private val gearbox = device("android.hardware.bydauto.gearbox.BYDAutoGearboxDevice")
+    private val engine = device("android.hardware.bydauto.engine.BYDAutoEngineDevice")
+    private val statistic = device("android.hardware.bydauto.statistic.BYDAutoStatisticDevice")
 
-        private fun connect(): Any? {
-            val now = SystemClock.elapsedRealtime()
-            if (now < nextTryMs) return null
-            nextTryMs = now + RETRY_MS
-            instance = try {
-                Class.forName(className).getMethod("getInstance", Context::class.java).invoke(null, permissive)
-            } catch (_: Throwable) {
-                null
-            }
-            return instance
-        }
-    }
-
-    private val speed = Device(SPEED_CLASS)
-    private val gearbox = Device("android.hardware.bydauto.gearbox.BYDAutoGearboxDevice")
-    private val engine = Device("android.hardware.bydauto.engine.BYDAutoEngineDevice")
-    private val statistic = Device("android.hardware.bydauto.statistic.BYDAutoStatisticDevice")
-
-    private val bodywork = Device("android.hardware.bydauto.bodywork.BYDAutoBodyworkDevice")
-    private val energy = Device("android.hardware.bydauto.energy.BYDAutoEnergyDevice")
+    private val bodywork = device("android.hardware.bydauto.bodywork.BYDAutoBodyworkDevice")
+    private val energy = device("android.hardware.bydauto.energy.BYDAutoEnergyDevice")
 
     /** In the order of [VehicleProvider.MEASURED]. */
     private val measuredFrom = listOf(
@@ -105,7 +75,10 @@ class CarProvider private constructor(context: Context) : VehicleProvider {
             if (!measuring) {
                 measured = null
             } else if (round % MEASURE_EVERY == 0) {
-                measured = DoubleArray(measuredFrom.size) { k -> measuredFrom[k].let { (d, getter) -> d.get(getter) } ?: Double.NaN }
+                measured = DoubleArray(measuredFrom.size) { k ->
+                    val (d, getter) = measuredFrom[k]
+                    d.get(getter).let { if (d === engine && getter == "getEngineSpeed") VehicleDecode.rpm(it) else it } ?: Double.NaN
+                }
             }
             latest = Snapshot(reading, SystemClock.elapsedRealtime())
             try {
@@ -144,12 +117,11 @@ class CarProvider private constructor(context: Context) : VehicleProvider {
     }
 
     companion object {
-        private const val SPEED_CLASS = "android.hardware.bydauto.speed.BYDAutoSpeedDevice"
+        internal const val SPEED_CLASS = "android.hardware.bydauto.speed.BYDAutoSpeedDevice"
         private const val POLL_MS = 400L
         private const val SLOW_EVERY = 5
         private const val MEASURE_EVERY = 2
         private const val MAX_AGE_MS = 5_000L
-        private const val RETRY_MS = 15_000L
 
         /** The car's data on a BYD head unit, GPS only on any other device. */
         fun create(context: Context): VehicleProvider = try {

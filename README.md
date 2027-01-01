@@ -8,9 +8,9 @@
 
 BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritada nereden nereye gittiğinizi, süreyi, hızı ve rakımı kaydeder; yolculukları birleştirmenizi ve bir zaman çizgisiyle baştan sona izlemenizi sağlar.
 
-> **Durum: sürüm 0.5.0 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur (ADB gerekmez, araca komut gönderilmez); konum GPS'ten gelir. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
+> **Durum: sürüm 0.6.1 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur (araca komut gönderilmez). ADB yalnızca dashcam ve sentry motorunu başlatmak için istenir; gerisi onsuz çalışır; konum GPS'ten gelir. Kamera, sentry, lastik basıncı, canlı şarj gücü ve kilit bilgisi henüz gerçek araçta denenmedi. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
 
-### Özellikler (0.5)
+### Özellikler (0.6.1)
 
 - D'ye alınca kayıt başlar, P'ye alınca biter. Vites okunamazsa hareketle başlar, uzun duruşta biter.
 - P'ye alınca yolculuk özeti ekranda görünür (izin verilirse pencere, her durumda bildirim). Yakın iki yolculuk için birleştirme bildirimi gelir.
@@ -21,9 +21,14 @@ BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritad
 - **Zaman çizgisi:** kaydırıcıyla arabayı rota üzerinde gezdirin, değerleri "bu ana kadar", "bu andan sonra" ve "toplam" olarak görün. İki uçlu aralık seçimi ve 1×/10×/60× oynatma vardır.
 - Elektrik ayrı ayrı: harcanan, kazanılan (frenleme) ve net.
 - Molada alınan şarj ve benzin, fiyat girilirse tutarıyla. Tüm şarjlar **Şarjlar** ekranında listelenir.
-- **Yol tarifi:** yer arama ya da haritaya dokunma, ev, iş ve son yerler, dönüş okları, uygulamanın içinde gelen Türkçe ses (internetsiz çalışır), rotadan çıkınca yeniden hesaplama. Anahtarsız açık servislerle (Photon, Valhalla) çalışır; ücretsiz TomTom anahtarı Ayarlar’a girilirse trafik ve yazarken öneri eklenir.
+- **Yol tarifi:** yer arama ya da haritaya dokunma, ev, iş ve son yerler, dönüş okları, uygulamanın içinde gelen Türkçe ve İngilizce ses (internetsiz, aracın navigasyon kanalından), rotadan çıkınca yeniden hesaplama. Anahtarsız açık servislerle (Photon, Valhalla) çalışır; ücretsiz TomTom anahtarı Ayarlar’a girilirse trafik ve yazarken öneri eklenir.
 - **Duraklar:** en fazla 10 duraklı rota; sürerken durak ekleme, silme, sıralama ve atlama. Multimedya kapanıp açılırsa kalan rotaya devam etmeyi önerir.
 - **Telegram:** kendi botunuza Google Maps linki, konum ya da kayıtlı yer adı gönderin; araçta "Başlat / İptal et" penceresi açılır. Kayıtlı yerler araçta ve botta aynıdır. Bkz. [bot/](bot/README.md).
+- **Çevrimdışı:** il, tüm Türkiye ya da ekrandaki alan indirilir; harita, arama ve yol tarifi internetsiz çalışır.
+- **Dashcam:** dört kamera, bir dakikalık dosyalar, varsayılan 5 GB kota. Sert fren, darbe ya da düğmeyle bayraklı klip. Yolculuk detayında video ile harita aynı imleçle yan yana izlenir.
+- **Sentry:** araç kapalıyken harekette ya da darbede 15 saniye öncesiyle kayıt, 12 V ve batarya koruması, süre sınırı. ADB izni gerekir.
+- **Uzaktan:** parolalı web arayüzü (aynı ağda) ve Telegram komutları (/durum, /konum, /bayraklar, /yolculuk, /sarj, /sentry).
+- **Araç ekranı:** 12 V geçmişi, lastik basıncı, şarj gücü, aracın ve uygulamanın tüketim ortalamaları. Araç neyi veriyorsa o görünür.
 - Türkçe/İngilizce arayüz, hesap veya bulut yok.
 
 ### Kurulum
@@ -42,7 +47,7 @@ Güncelleme: Hakkında → *Güncellemeleri denetle* bir QR kod gösterir; telef
 
 ### Gizlilik
 
-Hesap, reklam, analiz yok. Yolculuklar yalnızca cihazda kalır. Ağ trafiği haritadır; yol tarifi kullanırsanız arama metni, konum ve hedef harita servislerine gider (Photon, Valhalla, anahtar girilirse TomTom). Telegram botunu kurarsanız kayıtlı yerler ve son park yeri sizin Cloudflare hesabınızdaki bota gider; sürüş kayıtları gitmez. Teşhis ekranındaki hibrit ölçüm kaydı konum içermez ve yalnızca siz gönderirseniz cihazdan çıkar.
+Hesap, reklam, analiz yok. Yolculuklar yalnızca cihazda kalır. Ağ trafiği haritadır; yol tarifi kullanırsanız arama metni, konum ve hedef harita servislerine gider (Photon, Valhalla, anahtar girilirse TomTom). Telegram botunu kurarsanız kayıtlı yerler ve son park yeri sizin Cloudflare hesabınızdaki bota gider; aracın durumu, son sürüşün ve son şarjların konumsuz özeti de. Rotalar gitmez. Video yalnızca siz botta birini seçerseniz gider. Teşhis ekranındaki hibrit ölçüm kaydı konum içermez ve yalnızca siz gönderirseniz cihazdan çıkar.
 
 ### Harita ve OpenStreetMap
 
@@ -54,7 +59,7 @@ GitHub Actions APK'yı derler ([.github/workflows/build.yml](.github/workflows/b
 
 ### Lisans ve emeği geçenler
 
-GPL-3.0-or-later. Bkz. [LICENSE](LICENSE) ve [AUTHORS](AUTHORS). Bu proje **sıfırdan yazılmıştır**; BYDMate ve Trip Recorder NG gibi toplulukların yöntemlerinden fikir alınmış, kod alınmamıştır.
+GPL-3.0-or-later. Bkz. [LICENSE](LICENSE) ve [AUTHORS](AUTHORS). Bu proje **sıfırdan yazılmıştır**; BYDMate ve Trip Recorder NG gibi toplulukların yöntemlerinden fikir alınmış, kod alınmamıştır. Tek istisna: kameranın açılışı MIT lisanslı OverDrive'ı izler ([bildirim](app/src/main/assets/licenses/OverDrive-MIT.txt)).
 
 *AfroPsycho tarafından Claude (Anthropic) ile vibe kodlandı.* BYD ile bağlantısı yoktur; BYD tarafından onaylanmamıştır.
 
@@ -64,9 +69,9 @@ GPL-3.0-or-later. Bkz. [LICENSE](LICENSE) ve [AUTHORS](AUTHORS). Bu proje **sıf
 
 A trip recorder for BYD head units (DiLink 3, Android 10). It records where you went on a map, time, speed and altitude, lets you merge trips and replay a whole journey with a timeline.
 
-> **Status: version 0.5.0 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no ADB, no command is ever sent to the car); the position comes from GPS. The units of the car's values have not been verified while driving yet.
+> **Status: version 0.6.1 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no command is ever sent to it). ADB is only used to start the dashcam and sentry engine; everything else works without it; the position comes from GPS. The cameras, sentry, tyre pressure, live charging power and the lock have not been tried in a real car yet. The units of the car's values have not been verified while driving yet.
 
-### Features (0.5)
+### Features (0.6.1)
 
 - Recording starts in D and ends in P. If the gear cannot be read it starts when the car moves and ends after a long stop.
 - A trip summary on screen when you select P (a window if allowed, always a notification), and a notification that offers to merge two trips that belong together.
@@ -77,9 +82,14 @@ A trip recorder for BYD head units (DiLink 3, Android 10). It records where you 
 - **Timeline:** drag a slider to move the car along the route and see numbers "up to now", "from now on" and "total". Two-handle range selection and 1×/10×/60× playback.
 - Electricity split into used, gained (braking) and net.
 - Charge and fuel taken in during breaks, with their cost when prices are set. All charges are listed under **Charging**.
-- **Navigation:** place search or a tap on the map, home, work and recent places, turn arrows, voice guidance (the Turkish voice is inside the app and works offline), a new route when you leave the old one. Works without a key on open services (Photon, Valhalla); with your own free TomTom key in Settings it knows the traffic and suggests places while you type.
+- **Navigation:** place search or a tap on the map, home, work and recent places, turn arrows, voice guidance (Turkish and English voices are inside the app, work offline and use the car's navigation channel), a new route when you leave the old one. Works without a key on open services (Photon, Valhalla); with your own free TomTom key in Settings it knows the traffic and suggests places while you type.
 - **Stops:** routes with up to 10 stops; add, remove, reorder or skip them on the way. After the head unit was off, the app offers to carry on.
 - **Telegram:** send a Google Maps link, a location or the name of a saved place to your own bot, and the car asks "Start / Cancel". Saved places are the same in the car and in the bot. See [bot/](bot/README.md).
+- **Offline:** download a province, all of Turkey or the area on screen; map, search and routes then work without internet.
+- **Dashcam:** four cameras, files of one minute, 5 GB by default. Flagged clips on hard braking, a knock or the button. A trip shows video and map side by side with one cursor.
+- **Sentry:** with the car off, motion or a knock is recorded from 15 seconds before; protects the 12 V and the main battery and has a time limit. Needs the ADB permission.
+- **From afar:** a web page with a password (same network) and Telegram commands.
+- **Car screen:** 12 V history, tyre pressure, charging power, the car's and the app's consumption side by side. Shows whatever the car tells.
 - Turkish/English UI, no account or cloud.
 
 ### Install
@@ -96,7 +106,7 @@ The *Diagnostics* screen reads which vehicle data this car exposes to an ordinar
 
 ### Privacy
 
-No account, ads or analytics. Trips stay on the device. Network traffic is the map; if you use navigation, the search text, position and destination go to the map services (Photon, Valhalla, and TomTom if you enter a key). If you set up the Telegram bot, saved places and the last parking place go to the bot in your own Cloudflare account; trips do not. The hybrid measurement log on the Diagnostics screen holds no position and leaves the device only when you send it.
+No account, ads or analytics. Trips stay on the device. Network traffic is the map; if you use navigation, the search text, position and destination go to the map services (Photon, Valhalla, and TomTom if you enter a key). If you set up the Telegram bot, saved places and the last parking place go to the bot in your own Cloudflare account, and so do the state of the car and a summary of the last drive and charges without places. Routes do not. A video only goes there when you pick it in the chat. The hybrid measurement log on the Diagnostics screen holds no position and leaves the device only when you send it.
 
 ### Maps and OpenStreetMap
 
@@ -108,6 +118,6 @@ GitHub Actions builds the APK ([.github/workflows/build.yml](.github/workflows/b
 
 ### License and credits
 
-GPL-3.0-or-later. See [LICENSE](LICENSE) and [AUTHORS](AUTHORS). This project is **written from scratch**; ideas and methods came from community projects such as BYDMate and Trip Recorder NG, no code was taken.
+GPL-3.0-or-later. See [LICENSE](LICENSE) and [AUTHORS](AUTHORS). This project is **written from scratch**; ideas and methods came from community projects such as BYDMate and Trip Recorder NG, no code was taken. The one exception: opening the camera follows OverDrive, MIT licence ([notice](app/src/main/assets/licenses/OverDrive-MIT.txt)).
 
 *Vibe coded by AfroPsycho with Claude (Anthropic).* Not affiliated with or endorsed by BYD.

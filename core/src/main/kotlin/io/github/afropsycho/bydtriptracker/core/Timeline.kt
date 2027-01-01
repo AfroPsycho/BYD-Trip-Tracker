@@ -49,6 +49,9 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
 
     /** Remaining range in km, battery and fuel together. */
     val rangeKm: DoubleArray
+    /** See [Fix.upMs]; -1 for trips from before there was video. */
+    val upMs: LongArray
+    val boot: IntArray
     val segmentOf: IntArray
     val breaks: List<Break>
 
@@ -75,6 +78,8 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
         powerKw = DoubleArray(n)
         rangeKm = DoubleArray(n)
         fuelPct = DoubleArray(n)
+        upMs = LongArray(n)
+        boot = IntArray(n)
         segmentOf = IntArray(n)
         cumMovingMs = LongArray(n)
         cumAscent = DoubleArray(n)
@@ -138,6 +143,8 @@ class Timeline(segments: List<List<Fix>>, gapMs: Long = DEFAULT_GAP_MS) {
                 val ev = f.evRangeKm
                 val fuel = f.fuelRangeKm
                 rangeKm[idx] = if (ev == null && fuel == null) Double.NaN else (ev ?: 0.0) + (fuel ?: 0.0)
+                upMs[idx] = f.upMs ?: -1
+                boot[idx] = f.boot ?: -1
                 segmentOf[idx] = si
                 cumMovingMs[idx] = moving
                 cumAscent[idx] = ascBase + gain[k]

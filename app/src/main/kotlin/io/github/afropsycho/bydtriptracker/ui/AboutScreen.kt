@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,8 @@ private val LICENSES = listOf(
     "Valhalla, valhalla-mobile — MIT",
     "MapLibre Native — BSD-2-Clause",
     "Turkish voice: Piper \"fettah\", recordings by Nabu Casa — CC0",
+    "English voice: Piper \"kristin\", recordings from LibriVox — public domain",
+    "Opening the surround view camera follows OverDrive, © 2026 Yash Srivastava — MIT",
     "sherpa-onnx — Apache-2.0, ONNX Runtime — MIT, espeak-ng — GPL-3.0-or-later",
     "ZXing core — Apache-2.0",
     "Map data © OpenStreetMap contributors — ODbL",
@@ -82,6 +85,9 @@ fun AboutScreen() {
         Panel(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.about_libs), fontWeight = FontWeight.SemiBold)
             for (l in LICENSES) Text(l, fontSize = 14.sp)
+            val context = LocalContext.current
+            val notice = remember { context.assets.open("licenses/OverDrive-MIT.txt").bufferedReader().use { it.readText() } }
+            Text(notice, fontSize = 12.sp, color = AppColors.Muted)
         }
 
         Panel(Modifier.fillMaxWidth()) {

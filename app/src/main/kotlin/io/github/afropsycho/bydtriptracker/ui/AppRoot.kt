@@ -41,6 +41,8 @@ import io.github.afropsycho.bydtriptracker.data.Repository
 private const val LIVE = "live"
 private const val NAV = "nav"
 private const val TRIPS = "trips"
+private const val VIDEO = "video"
+private const val CAR = "car"
 private const val STATS = "stats"
 private const val CHARGES = "charges"
 private const val DIAG = "diag"
@@ -81,8 +83,10 @@ fun AppRoot(
         LIVE to R.string.nav_live,
         NAV to R.string.nav_map,
         TRIPS to R.string.nav_trips,
+        VIDEO to R.string.nav_video,
         STATS to R.string.nav_stats,
         CHARGES to R.string.nav_charges,
+        CAR to R.string.nav_car,
         DIAG to R.string.nav_diag,
         SETTINGS to R.string.nav_settings,
         ABOUT to R.string.nav_about,
@@ -93,7 +97,7 @@ fun AppRoot(
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (!fullScreen) Column(
             Modifier.width(132.dp).fillMaxHeight().background(AppColors.Panel).padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             for ((r, label) in items) {
                 RailItem(stringResource(label), highlighted == r) { route = r }
@@ -110,6 +114,8 @@ fun AppRoot(
                 detailId != null -> DetailScreen(repo, detailId, { fullScreen = it }) { route = TRIPS }
                 route == STATS -> StatsScreen(repo) { route = DETAIL + it }
                 route == CHARGES -> ChargesScreen(repo)
+                route == VIDEO -> VideoScreen()
+                route == CAR -> CarScreen(repo)
                 route == DIAG -> DiagnosticsScreen()
                 route == SETTINGS -> SettingsScreen(onLanguageChanged) { route = OFFLINE }
                 route == OFFLINE -> OfflineScreen { route = SETTINGS }
@@ -125,7 +131,7 @@ private fun RailItem(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(50.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else AppColors.Panel)
             .clickable(onClick = onClick)

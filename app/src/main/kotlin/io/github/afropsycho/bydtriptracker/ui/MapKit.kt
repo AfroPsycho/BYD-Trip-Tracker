@@ -173,6 +173,7 @@ private const val LOAD_AGAIN_MS = 15_000L
 internal val PIN_START = Color.rgb(40, 160, 100)
 internal val PIN_END = Color.rgb(220, 70, 75)
 internal val PIN_STOP = Color.rgb(214, 118, 20)
+internal val PIN_MARK = Color.rgb(214, 84, 20)
 internal val PIN_BREAK = Color.rgb(120, 130, 140)
 
 /** A round pin with a letter or a number. */
