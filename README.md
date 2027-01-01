@@ -17,7 +17,7 @@ BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritad
 - İnternet yoksa rota boş zemin üzerine çizilir ve uyarı gösterilir.
 - Hıza göre renklendirilmiş rota (OpenStreetMap), başlangıç A ve bitiş B işaretleri.
 - Mesafe, süre, ortalama ve azami hız, elektrik, benzin, batarya, menzil, toplam tırmanış/iniş (yumuşatılmış GPS rakımı).
-- **Yolculuk birleştirici:** mola verip araç söndürülmüş iki kaydı tek yolculuk yapın. Uygulama yakın kayıtları *önerir*, kendi kendine birleştirmez. İstediğiniz zaman geri ayrılır. Mola süresi sürüş ortalamasını bozmaz.
+- **Yolculuk birleştirici:** mola verip araç söndürülmüş iki kaydı tek yolculuk yapın. Uygulama yakın kayıtları *önerir*, kendi kendine yalnızca arabayı söndürmeden verilen kısa molaları (en çok 15 dakika, Ayarlar'dan değişir) birleştirir ve bunu söyler. İstediğiniz zaman geri ayrılır. Mola süresi sürüş ortalamasını bozmaz.
 - **Zaman çizgisi:** kaydırıcıyla arabayı rota üzerinde gezdirin, değerleri "bu ana kadar", "bu andan sonra" ve "toplam" olarak görün. İki uçlu aralık seçimi ve 1×/10×/60× oynatma vardır.
 - Elektrik ayrı ayrı: harcanan, kazanılan (frenleme) ve net.
 - Molada alınan şarj ve benzin, fiyat girilirse tutarıyla. Tüm şarjlar **Şarjlar** ekranında listelenir.
@@ -73,7 +73,7 @@ A trip recorder for BYD head units (DiLink 3, Android 10). It records where you 
 - Without internet the route is drawn on an empty background, with a note.
 - Route coloured by speed (OpenStreetMap) with A and B pins.
 - Distance, duration, average and top speed, electricity, fuel, battery, range, total climb/descent (smoothed GPS altitude).
-- **Trip merger:** join two records split by a stop. The app *suggests* nearby trips and never merges by itself. Splitting back is always possible. Break time does not distort the driving average.
+- **Trip merger:** join two records split by a stop. The app *suggests* nearby trips and merges by itself only short stops during which the car was never switched off (up to 15 minutes, set in Settings); it says so when it does. Splitting back is always possible. Break time does not distort the driving average.
 - **Timeline:** drag a slider to move the car along the route and see numbers "up to now", "from now on" and "total". Two-handle range selection and 1×/10×/60× playback.
 - Electricity split into used, gained (braking) and net.
 - Charge and fuel taken in during breaks, with their cost when prices are set. All charges are listed under **Charging**.

@@ -33,6 +33,9 @@ abstract class TripDao {
     @Query("SELECT * FROM segments WHERE journeyId = :journeyId ORDER BY startMs ASC")
     abstract suspend fun segmentsOf(journeyId: Long): List<SegmentEntity>
 
+    @Query("SELECT journeyId FROM segments WHERE id = :segmentId")
+    abstract suspend fun journeyOf(segmentId: Long): Long?
+
     @Query("SELECT * FROM samples WHERE segmentId = :segmentId ORDER BY tMs ASC")
     abstract suspend fun samplesOf(segmentId: Long): List<SampleEntity>
 

@@ -330,4 +330,9 @@
     <string name="measure_sent">Sent to your Telegram.</string>
     <string name="measure_failed">It could not be sent. Check the connection to the bot.</string>
     <string name="detail_ev_hev">Electric: %1$s  ·  Hybrid: %2$s</string>
+
+    <!-- Automatic merging -->
+    <string name="auto_merged">Merged with the previous drive automatically</string>
+    <string name="set_auto_merge">Auto-merge: stop up to (min)</string>
+    <string name="set_auto_merge_hint">If you drive on after P without switching the car off, the drive joins the previous one by itself when the stop was no longer than this. 0 turns it off.</string>
 </resources>

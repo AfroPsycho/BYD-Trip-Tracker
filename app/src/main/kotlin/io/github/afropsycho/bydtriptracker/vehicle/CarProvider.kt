@@ -57,6 +57,7 @@ class CarProvider private constructor(context: Context) : VehicleProvider {
     private val engine = Device("android.hardware.bydauto.engine.BYDAutoEngineDevice")
     private val statistic = Device("android.hardware.bydauto.statistic.BYDAutoStatisticDevice")
 
+    private val bodywork = Device("android.hardware.bydauto.bodywork.BYDAutoBodyworkDevice")
     private val energy = Device("android.hardware.bydauto.energy.BYDAutoEnergyDevice")
 
     /** In the order of [VehicleProvider.MEASURED]. */
@@ -124,6 +125,7 @@ class CarProvider private constructor(context: Context) : VehicleProvider {
         fuelRangeKm = VehicleDecode.rangeKm(statistic.get("getFuelDrivingRangeValue")),
         evKmCounter = VehicleDecode.odometerKm(statistic.get("getEVMileageValue")),
         hevKmCounter = VehicleDecode.odometerKm(statistic.get("getHEVMileageValue")),
+        carOn = VehicleDecode.carOn(bodywork.get("getPowerLevel")),
     )
 
     override val name: String get() = if (providesVehicleData) "car" else "gps"

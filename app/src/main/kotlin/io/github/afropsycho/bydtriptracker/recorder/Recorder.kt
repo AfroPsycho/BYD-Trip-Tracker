@@ -11,6 +11,7 @@ import io.github.afropsycho.bydtriptracker.core.EnergyMeter
 import io.github.afropsycho.bydtriptracker.core.Fix
 import io.github.afropsycho.bydtriptracker.core.Geo
 import io.github.afropsycho.bydtriptracker.core.SamplingPolicy
+import io.github.afropsycho.bydtriptracker.core.ShortStop
 import io.github.afropsycho.bydtriptracker.core.Timeline
 import io.github.afropsycho.bydtriptracker.core.TripDetector
 import io.github.afropsycho.bydtriptracker.core.TripEvent
@@ -36,13 +37,14 @@ data class GpsFix(
  * Turns GPS fixes and the car's numbers into stored trips. Not thread safe: the service calls every
  * function from one single-threaded dispatcher.
  *
- * [onFinished] is told the journey of every trip that ends while the recorder is running and is kept.
+ * [onFinished] is told the journey of every trip that ends while the recorder is running and is kept,
+ * and the segment it carries on with when the car only stopped for a moment.
  */
 class Recorder(
     private val dao: TripDao,
     private val prefs: Prefs,
     private val vehicle: VehicleProvider,
-    private val onFinished: (Long) -> Unit,
+    private val onFinished: (journeyId: Long, continues: Long?) -> Unit,
 ) {
     private var detector = TripDetector(prefs.detectorConfig())
     private val acc = DistanceAccumulator()
@@ -78,6 +80,11 @@ class Recorder(
 
     private val evKm = CounterTracker(maxStep = 20.0, maxDrop = 0.0)
     private val hevKm = CounterTracker(maxStep = 20.0, maxDrop = 0.0)
+
+    private val stop = ShortStop()
+
+    /** The segment that the open trip carries on with. */
+    private var continues: Long? = null
 
     val isRecording: Boolean get() = detector.state == TripDetector.State.RECORDING
 
@@ -118,7 +125,7 @@ class Recorder(
             publishTrail()
             publish(RecStatus.RECORDING)
         } else {
-            finishSegment(parked = false, tell = false)
+            finishSegment(parked = false, tell = false, byGear = false)
         }
     }
 
@@ -189,6 +196,7 @@ class Recorder(
         val car = vehicle.read() ?: return
         val uptime = SystemClock.elapsedRealtime()
         lastSignalUptime = uptime
+        stop.power(uptime, car.carOn)
         // Without the car's speed, GPS drives the detector; only the gear is passed on here.
         val speed = car.speedKmh ?: lastFix?.speedKmh ?: 0.0
         when (val ev = detector.onFix(uptime, speed, car.gear)) {
@@ -217,6 +225,8 @@ class Recorder(
     suspend fun manualStart() {
         if (isRecording) return
         detector.manualStart()
+        // Started by hand: meant as a trip of its own.
+        stop.clear()
         lastSignalUptime = SystemClock.elapsedRealtime()
         startTrip(0, vehicle.read())
         publish(status())
@@ -226,7 +236,7 @@ class Recorder(
     suspend fun manualStop() {
         if (!isRecording) return
         detector.manualStop()
-        finishSegment(parked = true, tell = true)
+        finishSegment(parked = true, tell = true, byGear = false)
         publish(RecStatus.WAITING)
     }
 
@@ -260,6 +270,8 @@ class Recorder(
         evKm.restore(null)
         hevKm.restore(null)
         count(car)
+        val uptime = SystemClock.elapsedRealtime()
+        continues = stop.continued(uptime, uptime - agoMs, prefs.autoMergeMinutes * 60_000L)
 
         val now = clock()
         val recent = prebuffer.lastOrNull()
@@ -367,15 +379,15 @@ class Recorder(
     }
 
     private suspend fun endTrip(ev: TripEvent.End) {
-        finishSegment(parked = ev.parked, tell = true)
+        finishSegment(parked = ev.parked, tell = true, byGear = ev.parked)
         publish(RecStatus.WAITING)
     }
 
     /**
      * Closes the open trip. When the driver ended it ([parked]) it is kept up to this moment;
-     * otherwise the long standstill that ended it is cut off.
+     * otherwise the long standstill that ended it is cut off. [byGear]: it ended because of P.
      */
-    private suspend fun finishSegment(parked: Boolean, tell: Boolean) {
+    private suspend fun finishSegment(parked: Boolean, tell: Boolean, byGear: Boolean) {
         pendingSinceUptime = -1
         val seg = segment
         if (seg != null) {
@@ -395,10 +407,13 @@ class Recorder(
             } else {
                 dao.deleteSamplesAfter(seg.id, kept.last().tMs)
                 dao.updateSegment((segment ?: seg).withStats(kept).copy(open = false))
-                if (tell) onFinished(seg.journeyId)
+                // A drive too short to keep changes nothing: the one before it is still the last.
+                if (byGear) stop.parked(seg.id, SystemClock.elapsedRealtime()) else stop.clear()
+                if (tell) onFinished(seg.journeyId, continues)
             }
         }
         segment = null
+        continues = null
         current.clear()
         unsaved.clear()
         prebuffer.clear()

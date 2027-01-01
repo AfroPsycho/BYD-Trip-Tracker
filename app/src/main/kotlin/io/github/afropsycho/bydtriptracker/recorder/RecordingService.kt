@@ -64,8 +64,8 @@ class RecordingService : Service(), LocationListener {
         startForeground(NOTIFICATION_ID, buildNotification())
         vehicle = CarProvider.create(this)
         alerts = TripAlerts(this, Repository(this), Prefs(this)) { work -> scope.launch { work() } }
-        recorder = Recorder(AppDatabase.get(this).tripDao(), Prefs(this), vehicle) { journeyId ->
-            scope.launch { alerts.tripFinished(journeyId) }
+        recorder = Recorder(AppDatabase.get(this).tripDao(), Prefs(this), vehicle) { journeyId, continues ->
+            scope.launch { alerts.tripFinished(journeyId, continues) }
         }
         RecorderState.update { it.copy(status = RecStatus.WAITING, source = vehicle.name, vehicleData = vehicle.providesVehicleData) }
 

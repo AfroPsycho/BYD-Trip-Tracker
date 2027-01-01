@@ -80,3 +80,43 @@ object Merge {
         return out
     }
 }
+
+/**
+ * Knows whether a drive only carries on with the one before it: the car was put in P for a short
+ * while and stayed switched on all the time. All times are on a clock that never jumps and that also
+ * runs while the head unit sleeps.
+ */
+class ShortStop {
+    private var segmentId: Long? = null
+    private var parkedMs = 0L
+    private var lastOnMs = -1L
+
+    /** The drive [segmentId] has just ended in P. */
+    fun parked(segmentId: Long, atMs: Long) {
+        this.segmentId = segmentId
+        parkedMs = atMs
+    }
+
+    /** Whatever drives next is a trip of its own. */
+    fun clear() {
+        segmentId = null
+    }
+
+    /** What the car says about its power; null when it says nothing. */
+    fun power(atMs: Long, on: Boolean?) {
+        if (on == null) return
+        // After a long silence nobody knows what happened meanwhile, most likely the head unit was off.
+        if (!on || lastOnMs >= 0 && atMs - lastOnMs > MAX_SILENCE_MS) segmentId = null
+        if (on) lastOnMs = atMs
+    }
+
+    /** The drive that the one starting at [startMs] carries on with, or null. [limitMs] 0 turns this off. */
+    fun continued(nowMs: Long, startMs: Long, limitMs: Long): Long? {
+        if (limitMs <= 0 || lastOnMs < 0 || nowMs - lastOnMs > MAX_SILENCE_MS) return null
+        return segmentId?.takeIf { startMs - parkedMs <= limitMs }
+    }
+
+    companion object {
+        const val MAX_SILENCE_MS = 60_000L
+    }
+}

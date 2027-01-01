@@ -24,7 +24,8 @@ import io.github.afropsycho.bydtriptracker.ui.Fmt
 /**
  * What the head unit shows when a drive ends, whatever app is on screen: a window with the numbers
  * of the drive (when the person allowed drawing over other apps), a notification with the same
- * numbers, and a notification that offers to merge the drive with the one before it.
+ * numbers, and a notification that offers to merge the drive with the one before it. A drive that only
+ * carries on after a short stop is merged at once, and the window and the notification say so.
  */
 class TripAlerts(
     private val context: Context,
@@ -39,7 +40,7 @@ class TripAlerts(
     private val window = TripEndWindow(context)
 
     /** The drive the window is about and the one it can be merged with. Used on the recorder's thread only. */
-    private class Offer(val earlierId: Long, var laterId: Long, val laterSegments: Set<Long>)
+    private class Offer(val earlierId: Long, var laterId: Long, val laterSegments: Set<Long>, val auto: Boolean)
 
     private var offer: Offer? = null
 
@@ -49,35 +50,40 @@ class TripAlerts(
         )
     }
 
-    suspend fun tripFinished(journeyId: Long) {
-        val trip = repo.journey(journeyId) ?: return
-        val earlier = repo.mergeCandidateFor(journeyId, prefs)
+    /** [continues]: the segment that this drive carries on with after a short stop. */
+    suspend fun tripFinished(journeyId: Long, continues: Long?) {
+        val drive = repo.journey(journeyId) ?: return
+        val joined = continues?.let { repo.joinTo(it, journeyId) }
+        val trip = joined?.let { repo.journey(it) } ?: drive
+        val earlier = if (joined == null) repo.mergeCandidateFor(journeyId, prefs) else null
         if (Settings.canDrawOverlays(context)) {
-            offer = earlier?.let { Offer(it.id, journeyId, trip.segments.map { seg -> seg.id }.toSet()) }
+            offer = (joined ?: earlier?.id)?.let { Offer(it, journeyId, drive.segments.map { seg -> seg.id }.toSet(), joined != null) }
             val content = content(trip)
             main.post {
                 window.show(
                     content,
-                    canMerge = earlier != null,
+                    canMerge = joined != null || earlier != null,
+                    autoMerged = joined != null,
                     onOpen = { id -> context.startActivity(openIntent(id)) },
                     onMerge = { run { offer?.let { answerMerge(it.earlierId, it.laterId, true) } } },
                     onSplit = { run { split() } },
                 )
             }
         }
-        val text = values(trip.stats).joinToString("  ·  ") { (label, value) -> "$label: $value" }
+        val numbers = values(trip.stats).joinToString("  ·  ") { (label, value) -> "$label: $value" }
+        val text = if (joined != null) context.getString(R.string.auto_merged) + "\n" + numbers else numbers
         nm.notify(
             ID_SUMMARY,
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-                .setContentTitle(context.getString(R.string.trip_end_title) + "  " + times(trip))
+                .setContentTitle(title(trip))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setContentIntent(
                     PendingIntent.getActivity(
-                        context, REQ_OPEN, openIntent(journeyId),
+                        context, REQ_OPEN, openIntent(trip.id),
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                     ),
                 )
@@ -127,7 +133,11 @@ class TripAlerts(
     private suspend fun split() {
         val o = offer ?: return
         val id = repo.splitOff(o.earlierId, o.laterSegments)
-        if (id != null) o.laterId = id
+        if (id != null) {
+            o.laterId = id
+            // The person took back what the app did by itself: it must not suggest the same again.
+            if (o.auto) prefs.dismissMerge(o.earlierId, id)
+        }
         showInWindow(id ?: o.earlierId, merged = id == null)
     }
 
@@ -140,7 +150,7 @@ class TripAlerts(
 
     private suspend fun content(trip: JourneyItem) = TripEndWindow.Content(
         journeyId = trip.id,
-        title = context.getString(if (trip.isMerged) R.string.trip_end_merged_title else R.string.trip_end_title) + "  " + times(trip),
+        title = title(trip),
         values = values(trip.stats),
         route = repo.loadTimeline(trip.id).also { it.path },
     )
@@ -148,6 +158,9 @@ class TripAlerts(
     fun close() {
         main.post { window.hide() }
     }
+
+    private fun title(j: JourneyItem) =
+        context.getString(if (j.isMerged) R.string.trip_end_merged_title else R.string.trip_end_title) + "  " + times(j)
 
     private fun times(j: JourneyItem) = Fmt.timeOfDay(j.startMs) + " – " + Fmt.timeOfDay(j.endMs)
 

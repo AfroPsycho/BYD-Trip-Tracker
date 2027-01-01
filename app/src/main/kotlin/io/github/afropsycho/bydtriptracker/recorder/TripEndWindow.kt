@@ -54,7 +54,8 @@ class TripEndWindow(private val context: Context) {
 
     class Content(val journeyId: Long, val title: String, val values: List<Pair<String, String>>, val route: Timeline)
 
-    fun show(content: Content, canMerge: Boolean, onOpen: (Long) -> Unit, onMerge: () -> Unit, onSplit: () -> Unit) {
+    /** [autoMerged]: [content] is the merged trip already, and the window says so. */
+    fun show(content: Content, canMerge: Boolean, autoMerged: Boolean, onOpen: (Long) -> Unit, onMerge: () -> Unit, onSplit: () -> Unit) {
         hide()
         val metrics = context.resources.displayMetrics
         val box = object : LinearLayout(context) {
@@ -95,9 +96,10 @@ class TripEndWindow(private val context: Context) {
         val buttons = LinearLayout(context).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         buttonsRow = buttons
         buttons.addView(text("", 17f, Color.rgb(61, 220, 151), bold = true).also { noteView = it })
-        merged = false
+        merged = autoMerged
+        if (autoMerged) noteView?.setText(R.string.auto_merged)
         if (canMerge) {
-            mergeButton = button(R.string.btn_merge_previous) {
+            mergeButton = button(if (autoMerged) R.string.btn_split else R.string.btn_merge_previous) {
                 ask(if (merged) R.string.confirm_split else R.string.confirm_merge) {
                     // Off until it is done, so a second tap does nothing.
                     mergeButton?.isEnabled = false

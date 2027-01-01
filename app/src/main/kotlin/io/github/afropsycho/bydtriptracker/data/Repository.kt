@@ -90,6 +90,12 @@ class Repository(context: Context) {
         return true
     }
 
+    /** Joins [journeyId] to the journey that [segmentId] is in by now. Returns that one, or null when nothing was joined. */
+    suspend fun joinTo(segmentId: Long, journeyId: Long): Long? {
+        val earlier = dao.journeyOf(segmentId) ?: return null
+        return earlier.takeIf { it != journeyId && mergeIds(it, journeyId) }
+    }
+
     /** The earliest journey of the selection survives; the others are folded into it. */
     suspend fun merge(items: List<JourneyItem>) {
         if (items.size < 2) return

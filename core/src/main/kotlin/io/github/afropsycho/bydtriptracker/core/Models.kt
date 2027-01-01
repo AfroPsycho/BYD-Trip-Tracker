@@ -45,8 +45,11 @@ data class VehicleReading(
     /** Odometers of electric and hybrid driving, in whole kilometres. */
     val evKmCounter: Double? = null,
     val hevKmCounter: Double? = null,
+    /** Whether the car is switched on. */
+    val carOn: Boolean? = null,
 ) {
-    val isEmpty: Boolean get() = this == NOTHING
+    /** Says nothing about driving. */
+    val isEmpty: Boolean get() = copy(carOn = null) == NOTHING
 
     companion object {
         private val NOTHING = VehicleReading()

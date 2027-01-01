@@ -51,6 +51,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("mergeDistanceM", 300)
         set(v) = sp.edit().putInt("mergeDistanceM", v).apply()
 
+    /** A drive that starts this many minutes after P, with the car never switched off, joins the one before it. 0: never. */
+    var autoMergeMinutes: Int
+        get() = sp.getInt("autoMergeMinutes", 15)
+        set(v) = sp.edit().putInt("autoMergeMinutes", v).apply()
+
     /** Only when the gear cannot be read: a trip ends after the car has stood still this many minutes. */
     var endStillMinutes: Int
         get() = sp.getInt("endStillMinutes", 10).coerceIn(MIN_STILL_MINUTES, 120)

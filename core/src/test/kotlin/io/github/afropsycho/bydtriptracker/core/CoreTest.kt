@@ -522,6 +522,59 @@ class CoreTest {
         assertTrue(SamplingPolicy.trimTrailingStill(still).isEmpty())
     }
 
+    // ---------- Short stops ----------
+
+    private val min = 60_000L
+
+    /** Parked at 0 in segment 7, the car on until [untilMs], told every two seconds. */
+    private fun parkedWithCarOn(untilMs: Long) = ShortStop().apply {
+        power(-2_000, true)
+        parked(7, 0)
+        for (t in 0..untilMs step 2_000) power(t, true)
+    }
+
+    @Test
+    fun shortStopWithCarOnContinuesTheDrive() {
+        assertEquals(7L, parkedWithCarOn(5 * min).continued(5 * min, 5 * min, 15 * min))
+        assertEquals(7L, parkedWithCarOn(15 * min).continued(15 * min, 15 * min, 15 * min))
+    }
+
+    @Test
+    fun longStopOrSettingOffDoesNotContinue() {
+        assertNull(parkedWithCarOn(16 * min).continued(16 * min, 16 * min, 15 * min))
+        assertNull(parkedWithCarOn(min).continued(min, min, 0))
+    }
+
+    @Test
+    fun switchingTheCarOffEndsTheTripForGood() {
+        val s = parkedWithCarOn(min)
+        s.power(min + 1_000, false)
+        s.power(min + 3_000, true)
+        assertNull(s.continued(min + 4_000, min + 4_000, 15 * min))
+    }
+
+    @Test
+    fun sleepingHeadUnitCountsAsSwitchedOff() {
+        val s = parkedWithCarOn(min)
+        assertNull(s.continued(4 * min, 4 * min, 15 * min))
+        s.power(4 * min, true)
+        assertNull(s.continued(4 * min, 4 * min, 15 * min))
+    }
+
+    @Test
+    fun withoutPowerSignalNothingIsMerged() {
+        val s = ShortStop()
+        s.parked(7, 0)
+        s.power(1_000, null)
+        assertNull(s.continued(min, min, 15 * min))
+    }
+
+    @Test
+    fun powerLevelDecoding() {
+        assertEquals(listOf(false, false, true, true, null, null), listOf(0.0, 1.0, 2.0, 3.0, 65535.0, null).map { VehicleDecode.carOn(it) })
+        assertTrue(VehicleReading(carOn = true).isEmpty)
+    }
+
     // ---------- Merge suggester ----------
 
     private fun brief(id: Long, startMin: Long, endMin: Long, sLat: Double, eLat: Double) =

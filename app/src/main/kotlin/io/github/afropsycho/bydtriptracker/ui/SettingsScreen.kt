@@ -121,10 +121,14 @@ fun SettingsScreen(onLanguageChanged: () -> Unit) {
 
         Panel(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.set_recording), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.set_auto_merge_hint), fontSize = 13.sp, color = AppColors.Muted)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NumberField(stringResource(R.string.set_still_minutes), prefs.endStillMinutes.toDouble(), Modifier.weight(1f)) {
                     prefs.endStillMinutes = it.toInt().coerceIn(Prefs.MIN_STILL_MINUTES, 120)
                     RecordingService.start(context, RecordingService.ACTION_RELOAD_CONFIG)
+                }
+                NumberField(stringResource(R.string.set_auto_merge), prefs.autoMergeMinutes.toDouble(), Modifier.weight(1f)) {
+                    prefs.autoMergeMinutes = it.toInt().coerceIn(0, 120)
                 }
                 NumberField(stringResource(R.string.set_merge_hours), prefs.mergeGapHours.toDouble(), Modifier.weight(1f)) {
                     prefs.mergeGapHours = it.toInt().coerceIn(1, 72)

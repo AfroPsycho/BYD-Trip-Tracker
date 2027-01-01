@@ -41,6 +41,9 @@ object VehicleDecode {
     /** Lifetime kilometres of one kind of driving, whole numbers. */
     fun odometerKm(v: Double?): Double? = counter(v)
 
+    /** The car's power level: 0 off, 1 accessories, 2 on, 3 ready to drive. */
+    fun carOn(level: Double?): Boolean? = within(level, 0.0, 3.0)?.let { it >= 2.0 }
+
     private fun counter(v: Double?): Double? = within(v, 0.0, 999_999.0)?.takeIf { it != 65535.0 }
 }
 

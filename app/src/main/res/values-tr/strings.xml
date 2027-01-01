@@ -329,4 +329,9 @@
     <string name="measure_sent">Telegram\'ınıza gönderildi.</string>
     <string name="measure_failed">Gönderilemedi. Botla bağlantıyı kontrol edin.</string>
     <string name="detail_ev_hev">Elektrikli: %1$s  ·  Hibrit: %2$s</string>
+
+    <!-- Automatic merging -->
+    <string name="auto_merged">Önceki sürüşle otomatik birleştirildi</string>
+    <string name="set_auto_merge">Otomatik birleştir: mola (dk)</string>
+    <string name="set_auto_merge_hint">Arabayı söndürmeden P\'den sonra yola devam ederseniz, mola bu süreyi geçmediyse iki sürüş kendiliğinden birleşir. 0 yazarsanız kapanır.</string>
 </resources>
