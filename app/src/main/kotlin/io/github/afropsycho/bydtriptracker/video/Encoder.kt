@@ -116,8 +116,10 @@ class AvEncoder(fine: Boolean, sound: Boolean, private val onPacket: (Packet) ->
     var soundFormat: MediaFormat? = null
         private set
 
-    /** Whether both kinds are ready to be written. */
-    val ready: Boolean get() = videoFormat != null && (audio == null || soundFormat != null)
+    private val madeUp = SystemClock.elapsedRealtime()
+
+    /** Whether the files can begin. Sound that does not come is not waited for. */
+    val ready: Boolean get() = videoFormat != null && (audio == null || soundFormat != null || SystemClock.elapsedRealtime() - madeUp > 3_000)
 
     @Volatile
     var error = ""

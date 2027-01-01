@@ -261,7 +261,9 @@ class Engine(
             guard = null
             sentryUntilUp = 0
         }
-        if (c.dashcam && !parkedOff && lastDriveUp >= 0 && up - lastDriveUp < (if (gearKnown) AFTER_P_MS else AFTER_STILL_MS)) return EngineMode.DRIVE
+        // Switched off in P: the file is closed before the head unit goes to sleep.
+        val over = n?.on == false && (n.gear == null || n.gear == Gear.P)
+        if (c.dashcam && !parkedOff && !over && lastDriveUp >= 0 && up - lastDriveUp < (if (gearKnown) AFTER_P_MS else AFTER_STILL_MS)) return EngineMode.DRIVE
         if (c.test) return EngineMode.TEST
         return if (files.looking()) EngineMode.LOOK else EngineMode.IDLE
     }

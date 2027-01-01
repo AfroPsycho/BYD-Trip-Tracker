@@ -9,6 +9,9 @@ import android.content.pm.PackageManager
 
 /** A Context that answers GRANTED for every android.permission.BYDAUTO_* check. Read only. */
 internal class PermissiveContext(base: Context) : ContextWrapper(base) {
+    // Outside an app there is no application, and the vehicle classes ask for it.
+    override fun getApplicationContext(): Context = super.getApplicationContext() ?: this
+
     private fun ours(p: String?) = p != null && p.startsWith("android.permission.BYDAUTO_")
     override fun enforceCallingOrSelfPermission(permission: String, message: String?) {
         if (!ours(permission)) super.enforceCallingOrSelfPermission(permission, message)

@@ -101,6 +101,9 @@ jobs:
             -PversionName="$VERSION" \
             -PversionCode="$GITHUB_RUN_NUMBER"
 
+      - name: Check the database migration
+        run: python3 app/check_migration.py
+
       - name: Name the APK
         id: apk
         env:
