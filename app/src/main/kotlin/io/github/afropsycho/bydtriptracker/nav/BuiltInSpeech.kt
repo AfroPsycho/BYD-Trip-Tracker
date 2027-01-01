@@ -25,13 +25,20 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
+/** The voices inside the app: "fettah" and "kristin" of Piper. */
+enum class SpokenLanguage(val model: String, val tokens: String, val hello: String) {
+    TURKISH("voice-tr/tr_TR-fettah-medium.onnx", "voice-tr/tokens.txt", "Merhaba."),
+    ENGLISH("voice-en/en_US-kristin-medium.onnx", "voice-en/tokens.txt", "Hello."),
+}
+
 /**
- * The Turkish voice that comes with the app: the "fettah" voice of Piper, run by sherpa-onnx. It
+ * A voice that comes with the app, run by sherpa-onnx. It
  * needs neither internet nor a speech engine on the head unit. Sentences are made piece by piece on
  * one thread and played on another, so the first piece is heard while the next is being made.
  */
 class BuiltInSpeech(
     private val context: Context,
+    private val language: SpokenLanguage,
     private val attributes: AudioAttributes,
     /** Called on the main thread: whether the voice could be started. */
     onStarted: (Boolean) -> Unit,
@@ -48,7 +55,7 @@ class BuiltInSpeech(
         main.removeCallbacks(letGo)
         users++
         maker.execute {
-            val ok = load(context.applicationContext)
+            val ok = load(context.applicationContext, language)
             main.post { if (!closed) onStarted(ok) }
         }
     }
@@ -157,12 +164,14 @@ class BuiltInSpeech(
                 maker.execute {
                     engine?.release()
                     engine = null
+                    loaded = null
                 }
             }
         }
 
         /** Used on the maker's thread only. */
         private var engine: OfflineTts? = null
+        private var loaded: SpokenLanguage? = null
         private val kept = object : LinkedHashMap<String, ShortArray>(32, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ShortArray>?): Boolean = size > MAX_KEPT
         }
@@ -175,14 +184,17 @@ class BuiltInSpeech(
         /** From asking for the last sentence until its sound began. */
         val startedAfterMs: StateFlow<Long?> = _startedAfterMs.asStateFlow()
 
-        private fun load(context: Context): Boolean {
-            if (engine != null) return true
+        private fun load(context: Context, language: SpokenLanguage): Boolean {
+            if (engine != null && loaded == language) return true
             return try {
+                engine?.release()
+                engine = null
+                kept.clear()
                 val config = OfflineTtsConfig(
                     model = OfflineTtsModelConfig(
                         vits = OfflineTtsVitsModelConfig(
-                            model = "$DIR/tr_TR-fettah-medium.onnx",
-                            tokens = "$DIR/tokens.txt",
+                            model = language.model,
+                            tokens = language.tokens,
                             dataDir = unpackRules(context).absolutePath,
                         ),
                         numThreads = 2,
@@ -191,8 +203,9 @@ class BuiltInSpeech(
                 val e = OfflineTts(context.assets, config)
                 sampleRate = e.sampleRate()
                 engine = e
+                loaded = language
                 // The first sentence is always slow; better now than at a turn.
-                e.generate("Merhaba.", 0, 1f)
+                e.generate(language.hello, 0, 1f)
                 true
             } catch (_: Throwable) {
                 // Also when the native library does not load on this device.

@@ -33,6 +33,7 @@ import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
 import io.github.afropsycho.bydtriptracker.nav.BuiltInSpeech
 import io.github.afropsycho.bydtriptracker.nav.MapServices
 import io.github.afropsycho.bydtriptracker.nav.NavProblem
+import io.github.afropsycho.bydtriptracker.nav.NavSound
 import io.github.afropsycho.bydtriptracker.nav.Quota
 import io.github.afropsycho.bydtriptracker.nav.RerouteLog
 import io.github.afropsycho.bydtriptracker.nav.UsageCounter
@@ -95,6 +96,23 @@ fun NavSettingsPanel() {
                 v.say(Phrases(turkish).sentence(RouteStep(0.0, 0.0, Maneuver.RIGHT), 300.0, null))
                 voiceTried = true
             })
+        }
+        var channel by remember { mutableStateOf(prefs.voiceNavChannel) }
+        var pausing by remember { mutableStateOf(prefs.voicePausesMusic) }
+        fun again() {
+            // The next test makes a new voice with the new choice.
+            voice[0]?.close()
+            voice[0] = null
+        }
+        if (NavSound.channel != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.set_voice_channel), Modifier.weight(1f), fontSize = 15.sp)
+                Switch(checked = channel, onCheckedChange = { channel = it; prefs.voiceNavChannel = it; again() })
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.set_voice_pause), Modifier.weight(1f), fontSize = 15.sp)
+            Switch(checked = pausing, onCheckedChange = { pausing = it; prefs.voicePausesMusic = it; again() })
         }
         when {
             checking -> Text(stringResource(R.string.nav_searching), fontSize = 14.sp, color = AppColors.Muted)

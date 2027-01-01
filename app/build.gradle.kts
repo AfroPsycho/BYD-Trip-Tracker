@@ -63,9 +63,14 @@ val fetchVoice by tasks.registering(FetchFile::class) {
     sha256.set("314a9910616fb17be882c77f0bcf76796a1914d4d606f3c984f9094cb9abf1e5")
     file.set(layout.buildDirectory.file("fetched/voice-tr.tar.bz2"))
 }
+val fetchEnglishVoice by tasks.registering(FetchFile::class) {
+    url.set("$sherpaReleases/tts-models/vits-piper-en_US-kristin-medium-int8.tar.bz2")
+    sha256.set("16289d7ee8e6b2311a0a0af6531a55f498f82499644a1bb6fddb991fe6fa950c")
+    file.set(layout.buildDirectory.file("fetched/voice-en.tar.bz2"))
+}
 val voiceAssets = layout.buildDirectory.dir("voice-assets")
 val unpackVoice by tasks.registering(Sync::class) {
-    dependsOn(fetchVoice)
+    dependsOn(fetchVoice, fetchEnglishVoice)
     from(tarTree(resources.bzip2(fetchVoice.flatMap { it.file }))) {
         // Of the pronunciation rules, only those for Turkish and for English words in between.
         include("*/*.onnx", "*/tokens.txt", "*/MODEL_CARD")
@@ -76,7 +81,42 @@ val unpackVoice by tasks.registering(Sync::class) {
         eachFile { path = "voice-tr/" + path.substringAfter("/") }
         includeEmptyDirs = false
     }
+    // The English voice shares the pronunciation rules with the Turkish one.
+    from(tarTree(resources.bzip2(fetchEnglishVoice.flatMap { it.file }))) {
+        include("*/*.onnx", "*/tokens.txt", "*/MODEL_CARD")
+        eachFile { path = "voice-en/" + path.substringAfter("/") }
+        includeEmptyDirs = false
+    }
     into(voiceAssets)
+}
+
+// The engine that finds routes without internet. Only its native library is taken, for the one kind of
+// processor the app runs on, and without the debugging tables that make up most of it.
+val fetchRouteEngine by tasks.registering(FetchFile::class) {
+    url.set("https://repo1.maven.org/maven2/io/github/rallista/valhalla-mobile/0.6.6/valhalla-mobile-0.6.6.aar")
+    sha256.set("60f8b22c822bc06e3bb1c01b76bd3266845660ea056a601a08238a55617fa2a0")
+    file.set(layout.buildDirectory.file("fetched/valhalla-mobile.aar"))
+}
+val routeEngineLibs = layout.buildDirectory.dir("route-engine")
+val unpackRouteEngine by tasks.registering(Sync::class) {
+    dependsOn(fetchRouteEngine)
+    from(zipTree(fetchRouteEngine.flatMap { it.file })) {
+        include("jni/arm64-v8a/*.so")
+        eachFile { path = path.removePrefix("jni/") }
+        includeEmptyDirs = false
+    }
+    into(routeEngineLibs)
+    doLast {
+        val ndk = listOf("ANDROID_NDK_LATEST_HOME", "ANDROID_NDK_HOME", "ANDROID_NDK").firstNotNullOfOrNull { System.getenv(it) }
+        val strip = ndk?.let { File(it, "toolchains/llvm/prebuilt").walkTopDown().maxDepth(4).firstOrNull { f -> f.name == "llvm-strip" } }
+        if (strip == null) {
+            logger.warn("No llvm-strip found: the route engine stays very big")
+        } else {
+            val so = routeEngineLibs.get().file("arm64-v8a/libvalhalla-wrapper.so").asFile
+            val done = ProcessBuilder(strip.path, "--strip-unneeded", so.path).inheritIO().start().waitFor()
+            if (done != 0) throw GradleException("llvm-strip failed")
+        }
+    }
 }
 
 android {
@@ -91,8 +131,8 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
 
-        // The map engine is native code; head units and phones with Android 10 are ARM.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // The map engine is native code; the head unit is 64-bit ARM.
+        ndk { abiFilters += listOf("arm64-v8a") }
 
         buildConfigField("String", "REPO_URL", "\"$repoUrl\"")
         buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
@@ -111,6 +151,7 @@ android {
     }
 
     sourceSets["main"].assets.srcDir(voiceAssets)
+    sourceSets["main"].jniLibs.srcDir(routeEngineLibs)
     // Read straight from the APK, which starts the voice faster.
     androidResources { noCompress += "onnx" }
 
@@ -154,6 +195,9 @@ android {
 
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(unpackVoice) }
 
+tasks.matching { it.name.startsWith("merge") && (it.name.endsWith("JniLibFolders") || it.name.endsWith("NativeLibs")) }
+    .configureEach { dependsOn(unpackRouteEngine) }
+
 dependencies {
     implementation(project(":core"))
 
@@ -174,10 +218,11 @@ dependencies {
     implementation("androidx.room:room-ktx:$room")
     kapt("androidx.room:room-compiler:$room")
 
-    implementation("org.osmdroid:osmdroid-android:6.1.18")
-    // The navigation map. The OpenGL variant, because Vulkan is not dependable on Android 10 head units.
+    // All maps. The OpenGL variant, because Vulkan is not dependable on Android 10 head units.
     implementation("org.maplibre.gl:android-sdk-opengl:11.13.5")
-    // The Turkish voice: sherpa-onnx with ONNX Runtime and espeak-ng inside.
+    // Answers the map engine from the offline packs. The version the map engine itself uses.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // The Turkish and English voices: sherpa-onnx with ONNX Runtime and espeak-ng inside.
     implementation(files(fetchSpeechEngine.flatMap { it.file }))
     implementation("com.google.zxing:core:3.5.3")
 

@@ -4,6 +4,7 @@
 package io.github.afropsycho.bydtriptracker.ui
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -67,7 +69,7 @@ private const val NUMBERS_EVERY_NS = 120_000_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
+fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val scope = rememberCoroutineScope()
@@ -111,6 +113,14 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmSplit by remember { mutableStateOf(false) }
 
+    // The map over the whole screen. The cursor and the place on the map stay as they are.
+    var full by remember(tl) { mutableStateOf(false) }
+    BackHandler(enabled = full) { full = false }
+    DisposableEffect(full) {
+        onFullScreen(full)
+        onDispose { onFullScreen(false) }
+    }
+
     val cursor by remember(tl) { derivedStateOf { tl.indexAtAxis(axisPos) } }
     val rangeIdx = if (rangeMode) tl.indexAtAxis(rangeA)..tl.indexAtAxis(rangeB) else null
 
@@ -139,7 +149,7 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
     LaunchedEffect(playing) { if (!playing) axisPos = carAxis.doubleValue.toLong() }
 
     Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TripSummary(tl, journey, onBack)
+        TripSummary(tl, journey, if (full) ({ full = false }) else onBack)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // ---------- left: map, controls, slider, charts ----------
             Column(Modifier.weight(3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -149,9 +159,15 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
                         axisMs = carAxis,
                         range = rangeIdx,
                         showBreaks = showBreaks,
+                        video = emptyList(),
                         onTapIndex = { idx -> seek(tl.axisMs[idx.coerceIn(0, tl.size - 1)]) },
                     )
+                    BigButton(
+                        stringResource(if (full) R.string.map_small else R.string.map_full), { full = !full },
+                        Modifier.align(Alignment.TopEnd).padding(10.dp),
+                    )
                 }
+                if (full) CursorBar(tl, cursor)
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BigButton(
@@ -200,7 +216,7 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
                 }
 
                 val rangeAxis = if (rangeMode) rangeA..rangeB else null
-                Row(Modifier.fillMaxWidth().height(132.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!full) Row(Modifier.fillMaxWidth().height(132.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val hasPower = tl.powerKw.any { !it.isNaN() }
                     val hasBattery = tl.batteryPct.any { !it.isNaN() }
                     val hasAlt = tl.alt.any { !it.isNaN() }
@@ -237,7 +253,7 @@ fun DetailScreen(repo: Repository, journeyId: Long, onBack: () -> Unit) {
             }
 
             // ---------- right: numbers and actions ----------
-            Column(
+            if (!full) Column(
                 Modifier.weight(2f).fillMaxHeight().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -373,6 +389,27 @@ private fun TripSummary(tl: Timeline, journey: JourneyItem?, onBack: () -> Unit)
     }
 }
 
+/** Everything known about the moment at the cursor, in one line below the large map. */
+@Composable
+private fun CursorBar(tl: Timeline, i: Int) {
+    val before = remember(tl, i) { tl.before(i) }
+    fun of(v: Double, show: (Double) -> String) = if (v.isNaN()) Fmt.DASH else show(v)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppColors.Panel).padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Stat(stringResource(R.string.cursor_clock), Fmt.timeOfDay(tl.tMs[i]), Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.cursor_elapsed), Fmt.duration(tl.axisMs[i]), Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.cursor_driven), Fmt.distance(tl.distM[i]), Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.chart_speed), Fmt.speed(tl.speedKmh[i]), Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.label_altitude), of(tl.alt[i]) { Fmt.meters(it) }, Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.label_battery), of(tl.batteryPct[i]) { Fmt.percent(it) }, Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.chart_power), of(tl.powerKw[i]) { Fmt.kw(it) }, Modifier.weight(1f), 20.sp)
+        Stat(stringResource(R.string.label_electric_net), Fmt.net(before), Modifier.weight(1.2f), 20.sp)
+        Stat(stringResource(R.string.label_fuel), Fmt.litres(before.fuelMl), Modifier.weight(1f), 20.sp)
+    }
+}
+
 private class Row3(val label: String, val show: (Stats) -> String)
 
 /**
@@ -419,10 +456,10 @@ private fun StatsTable(tl: Timeline, cursor: Int, range: IntRange?, prefs: Prefs
     )
 
     Panel(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
-            Box(Modifier.width(118.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.width(112.dp))
             for ((title, _) in columns) {
-                Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(title, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             }
         }
         for (r in rows) {
@@ -431,8 +468,9 @@ private fun StatsTable(tl: Timeline, cursor: Int, range: IntRange?, prefs: Prefs
             Row(
                 Modifier.fillMaxWidth().background(AppColors.Panel).padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(r.label, fontSize = 13.sp, color = AppColors.Muted, modifier = Modifier.width(118.dp))
+                Text(r.label, fontSize = 13.sp, color = AppColors.Muted, modifier = Modifier.width(112.dp))
                 for ((k, c) in cells.withIndex()) {
                     Text(
                         c, fontSize = 14.sp,

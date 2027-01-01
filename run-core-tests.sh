@@ -12,4 +12,4 @@ STD="$GRADLE_LIB/kotlin-stdlib-2.0.21.jar"
 mkdir -p "$OUT/main" "$OUT/test"
 java -cp "$KC" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -cp "$STD" -d "$OUT/main" core/src/main/kotlin
 java -cp "$KC" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -cp "$STD:$GRADLE_LIB/junit-4.13.2.jar:$OUT/main" -d "$OUT/test" core/src/test/kotlin
-java -cp "$OUT/main:$OUT/test:$STD:$GRADLE_LIB/junit-4.13.2.jar:$GRADLE_LIB/hamcrest-core-1.3.jar" org.junit.runner.JUnitCore io.github.afropsycho.bydtriptracker.core.CoreTest
+java -cp "$OUT/main:$OUT/test:$STD:$GRADLE_LIB/junit-4.13.2.jar:$GRADLE_LIB/hamcrest-core-1.3.jar" org.junit.runner.JUnitCore $(cd core/src/test/kotlin && find . -name '*Test.kt' | sed 's#^\./##;s#/#.#g;s#\.kt$##')

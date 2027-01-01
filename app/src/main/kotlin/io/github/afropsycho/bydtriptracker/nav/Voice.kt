@@ -12,11 +12,50 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.core.nav.Spoken
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
+
+/**
+ * BYD head units keep the sound of navigation on a channel of its own, with its own volume, and play it
+ * over the music. Only the old stream number leads there: the usual way of marking a sound as
+ * guidance ends up on the media channel. Elsewhere the usual way is used.
+ */
+object NavSound {
+    private const val BYD_NAVI = 14
+
+    /** The number of the navigation channel, or null when this device has none. */
+    val channel: Int? by lazy {
+        try {
+            AudioManager::class.java.getField("STREAM_NAVI").getInt(null)
+        } catch (_: Throwable) {
+            try {
+                Class.forName("android.hardware.bydauto.AbsBYDAutoDevice")
+                BYD_NAVI
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    }
+
+    fun attributes(context: Context, useChannel: Boolean = Prefs(context).voiceNavChannel): AudioAttributes {
+        val stream = channel
+        if (useChannel && stream != null) {
+            try {
+                return AudioAttributes.Builder().setLegacyStreamType(stream).build()
+            } catch (_: Throwable) {
+                // Not a number this firmware accepts.
+            }
+        }
+        return AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+    }
+}
 
 enum class VoiceStatus {
     /** Not asked for yet, or still starting. */
@@ -31,19 +70,23 @@ enum class VoiceStatus {
 }
 
 /**
- * Speaks and turns the music down meanwhile. Turkish has its own voice inside the app; for English,
- * and should that voice not start, the head unit's speech engine is used. Main thread only.
+ * Speaks and turns the music down meanwhile. Turkish and English have their own voices inside the app;
+ * should they not start, the head unit's speech engine is used. Main thread only.
  */
 class Voice(private val context: Context, private val locale: Locale) {
 
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val attributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-        .build()
-    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-        .setAudioAttributes(attributes)
-        .build()
+    private val attributes = NavSound.attributes(context)
+    private val focus = if (Prefs(context).voicePausesMusic) {
+        // Asked for as a media sound: the car hands focus out per channel, and the music is on that one.
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+            )
+            .build()
+    } else {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attributes).build()
+    }
 
     private var own: BuiltInSpeech? = null
     private var system: SystemSpeech? = null
@@ -54,23 +97,19 @@ class Voice(private val context: Context, private val locale: Locale) {
 
     init {
         _status.value = VoiceStatus.UNKNOWN
-        if (locale.language == "tr") {
-            own = BuiltInSpeech(
-                context, attributes,
-                onStarted = { ok ->
-                    if (ok) {
-                        started(VoiceStatus.READY)
-                    } else {
-                        own?.close()
-                        own = null
-                        useSystem()
-                    }
-                },
-                onFinished = ::release,
-            )
-        } else {
-            useSystem()
-        }
+        own = BuiltInSpeech(
+            context, if (locale.language == "tr") SpokenLanguage.TURKISH else SpokenLanguage.ENGLISH, attributes,
+            onStarted = { ok ->
+                if (ok) {
+                    started(VoiceStatus.READY)
+                } else {
+                    own?.close()
+                    own = null
+                    useSystem()
+                }
+            },
+            onFinished = ::release,
+        )
     }
 
     private fun useSystem() {

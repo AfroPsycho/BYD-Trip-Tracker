@@ -15,6 +15,9 @@ class Json private constructor(private val v: Any?) {
     operator fun get(index: Int): Json = Json((v as? List<*>)?.getOrNull(index))
 
     val list: List<Json> get() = (v as? List<*>)?.map { Json(it) } ?: emptyList()
+
+    /** The names inside an object. */
+    val keys: List<String> get() = (v as? Map<*, *>)?.keys?.mapNotNull { it as? String } ?: emptyList()
     val number: Double? get() = v as? Double
     val int: Int? get() = number?.toInt()
     val isTrue: Boolean get() = v == true

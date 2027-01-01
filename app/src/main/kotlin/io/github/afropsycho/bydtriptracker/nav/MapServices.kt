@@ -8,6 +8,8 @@ import android.os.SystemClock
 import io.github.afropsycho.bydtriptracker.BuildConfig
 import io.github.afropsycho.bydtriptracker.LocaleHelper
 import io.github.afropsycho.bydtriptracker.Prefs
+import io.github.afropsycho.bydtriptracker.core.nav.LinkStops
+import io.github.afropsycho.bydtriptracker.core.nav.MapsLink
 import io.github.afropsycho.bydtriptracker.core.nav.NavRoute
 import io.github.afropsycho.bydtriptracker.core.nav.OpenServices
 import io.github.afropsycho.bydtriptracker.core.nav.Origin
@@ -15,6 +17,9 @@ import io.github.afropsycho.bydtriptracker.core.nav.Place
 import io.github.afropsycho.bydtriptracker.core.nav.ServiceRequest
 import io.github.afropsycho.bydtriptracker.core.nav.Suggestion
 import io.github.afropsycho.bydtriptracker.core.nav.TomTom
+import io.github.afropsycho.bydtriptracker.offline.OfflineRouter
+import io.github.afropsycho.bydtriptracker.offline.OfflineSearch
+import io.github.afropsycho.bydtriptracker.ui.isOnline
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,7 +39,7 @@ import java.util.UUID
 enum class NavProblem { OFFLINE, BAD_KEY, LIMIT, SERVICE, NO_ROUTE, NO_POSITION }
 
 /** What came back. With a [value] and a [problem], another service had to help out. */
-class Answer<T>(val value: T?, val problem: NavProblem?, val tomTom: Boolean = false)
+class Answer<T>(val value: T?, val problem: NavProblem?, val tomTom: Boolean = false, val offline: Boolean = false)
 
 /** TomTom's free monthly amounts, per kind of request. */
 enum class Quota(val free: Int) { ROUTE(20_000), SUGGEST(10_000), DETAILS(5_000), GEOCODE(20_000) }
@@ -65,7 +70,7 @@ class UsageCounter(context: Context) {
  * Finds places and routes. TomTom answers when the person has entered a key; without one, or when
  * TomTom fails or its free amount is nearly used, the open services do.
  */
-class MapServices(context: Context) {
+class MapServices(private val context: Context) {
     private val prefs = Prefs(context)
     private val usage = UsageCounter(context)
     private var session = UUID.randomUUID().toString()
@@ -73,17 +78,72 @@ class MapServices(context: Context) {
     private val lang: String get() = LocaleHelper.resolve(prefs.language).toLanguageTag()
 
     /** Whether results may be asked for while the person is still typing. */
-    val searchesWhileTyping: Boolean get() = prefs.tomTomKey.isNotEmpty() && usage.allowed(Quota.SUGGEST)
+    val searchesWhileTyping: Boolean
+        get() = if (isOnline(context)) prefs.tomTomKey.isNotEmpty() && usage.allowed(Quota.SUGGEST) else OfflineSearch.isReady(context)
 
-    /** Suggestions while typing: TomTom only, because the open service is not meant for that. */
+    /** Suggestions while typing: TomTom, or the places on the device; the open service is not meant for that. */
     suspend fun suggest(query: String, lat: Double?, lon: Double?): Answer<List<Suggestion>> =
+        if (!isOnline(context)) onDevice(query, lat, lon) ?: Answer(null, NavProblem.OFFLINE) else fromTomTom(query, lat, lon)
+
+    private suspend fun fromTomTom(query: String, lat: Double?, lon: Double?): Answer<List<Suggestion>> =
         tomTom(Quota.SUGGEST, { TomTom.suggest(it, query, lat, lon, session, lang) }) { TomTom.parseSuggest(it) }
 
-    suspend fun search(query: String, lat: Double?, lon: Double?): Answer<List<Suggestion>> =
-        withFallback(
-            { suggest(query, lat, lon) },
+    /** Without an answer from the internet, the places on the device are searched. */
+    suspend fun search(query: String, lat: Double?, lon: Double?): Answer<List<Suggestion>> {
+        if (!isOnline(context)) return onDevice(query, lat, lon) ?: Answer(null, NavProblem.OFFLINE)
+        val a = withFallback(
+            { fromTomTom(query, lat, lon) },
             { open(OpenServices.search(query, lat, lon)) { OpenServices.parseSearch(it, lat, lon) } },
         )
+        return if (a.value.isNullOrEmpty() && a.problem != null) onDevice(query, lat, lon) ?: a else a
+    }
+
+    private suspend fun onDevice(query: String, lat: Double?, lon: Double?): Answer<List<Suggestion>>? {
+        if (!OfflineSearch.isReady(context)) return null
+        return Answer(withContext(Dispatchers.IO) { OfflineSearch.find(context, query, lat, lon) }, null, offline = true)
+    }
+
+    /** The places of a Google Maps link, with those that have only a name looked up. Null value and no problem: the link holds none. */
+    suspend fun openLink(url: String, lat: Double?, lon: Double?): Answer<Pair<List<Place>, Boolean>> {
+        var lost = false
+        val found: LinkStops? = withContext(Dispatchers.IO) {
+            MapsLink.resolve(url) { u ->
+                try {
+                    leadsTo(u)
+                } catch (_: IOException) {
+                    lost = true
+                    null
+                }
+            }
+        }
+        if (found == null) return Answer(null, if (lost) NavProblem.OFFLINE else null)
+        val stops = ArrayList<Place>()
+        for (s in found.stops) {
+            val la = s.lat
+            val lo = s.lon
+            if (la != null && lo != null) {
+                stops.add(Place(s.name, "", la, lo))
+                continue
+            }
+            val a = search(s.name, lat, lon)
+            // With one stop missing the route would be a wrong one.
+            stops.add(a.value?.firstOrNull()?.let { locate(it).value } ?: return Answer(null, a.problem))
+        }
+        return Answer(stops to found.fromStart, null)
+    }
+
+    private fun leadsTo(url: String): String? {
+        val c = URL(url).openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 8_000
+            c.readTimeout = 10_000
+            c.instanceFollowRedirects = false
+            c.setRequestProperty("User-Agent", "BYDTripTracker/${BuildConfig.VERSION_NAME}")
+            if (c.responseCode in 300..399) c.getHeaderField("Location") else null
+        } finally {
+            c.disconnect()
+        }
+    }
 
     /** Where a suggestion is. Ends the search session, as the service asks. */
     suspend fun locate(s: Suggestion): Answer<Place> {
@@ -101,6 +161,23 @@ class MapServices(context: Context) {
 
     /** [hurry]: the car is driving without a route, so the other service is asked when TomTom takes long. */
     suspend fun route(from: Origin, stops: List<Place>, hurry: Boolean = false): Answer<NavRoute> {
+        if (!isOnline(context)) return routeOnDevice(from, stops) ?: Answer(null, NavProblem.OFFLINE)
+        if (!hurry || !OfflineRouter.isReady(context)) {
+            val a = online(from, stops, hurry)
+            return if (a.value == null && a.problem != NavProblem.NO_ROUTE) routeOnDevice(from, stops) ?: a else a
+        }
+        // A network without internet, as in a tunnel, must not keep the driver waiting.
+        val answer = background.async { online(from, stops, true) }
+        val a = withTimeoutOrNull(HURRY_MS * 2) { answer.await() }
+        return if (a?.value != null) a else routeOnDevice(from, stops) ?: a ?: answer.await()
+    }
+
+    private suspend fun routeOnDevice(from: Origin, stops: List<Place>): Answer<NavRoute>? {
+        if (!OfflineRouter.isReady(context)) return null
+        return withContext(Dispatchers.Default) { OfflineRouter.route(context, from, stops) }?.let { Answer(it, null, offline = true) }
+    }
+
+    private suspend fun online(from: Origin, stops: List<Place>, hurry: Boolean): Answer<NavRoute> {
         val a = withFallback(
             {
                 val ask: suspend () -> Answer<NavRoute> =
@@ -119,7 +196,7 @@ class MapServices(context: Context) {
     }
 
     /** Tries the key with one small search. Null when it works. */
-    suspend fun checkKey(): NavProblem? = suggest("Ankara", null, null).problem
+    suspend fun checkKey(): NavProblem? = fromTomTom("Ankara", null, null).problem
 
     private suspend fun <T> withFallback(first: suspend () -> Answer<T>, second: suspend () -> Answer<T>): Answer<T> {
         if (prefs.tomTomKey.isEmpty()) return second()

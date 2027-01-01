@@ -88,7 +88,10 @@ object Fmt {
 
     fun minutes(ms: Long): String {
         val min = (ms / 60_000.0).roundToInt()
-        return if (min >= 60) f("%d:%02d h", min / 60, min % 60) else "$min min"
+        val turkish = Locale.getDefault().language == "tr"
+        val h = if (turkish) "sa" else "h"
+        val m = if (turkish) "dk" else "min"
+        return if (min >= 60) "${min / 60} $h ${min % 60} $m" else "$min $m"
     }
 
     fun num(v: Double, digits: Int = 1): String = f("%.${digits}f", v)

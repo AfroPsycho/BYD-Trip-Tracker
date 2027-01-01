@@ -44,7 +44,7 @@ import io.github.afropsycho.bydtriptracker.recorder.RecordingService
 import java.util.Locale
 
 @Composable
-fun SettingsScreen(onLanguageChanged: () -> Unit) {
+fun SettingsScreen(onLanguageChanged: () -> Unit, onOffline: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     var language by remember { mutableStateOf(prefs.language) }
@@ -140,6 +140,12 @@ fun SettingsScreen(onLanguageChanged: () -> Unit) {
         }
 
         NavSettingsPanel()
+
+        Panel(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.offline_title), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.offline_hint), fontSize = 13.sp, color = AppColors.Muted)
+            BigOutlinedButton(stringResource(R.string.offline_open), onOffline)
+        }
 
         BotSettingsPanel()
 

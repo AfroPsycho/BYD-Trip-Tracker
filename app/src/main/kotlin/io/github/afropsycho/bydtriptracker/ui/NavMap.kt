@@ -67,18 +67,6 @@ private const val TARGET = "nav-target"
 private const val STOPS = "nav-stops"
 private const val CAR = "nav-car"
 
-private const val DAY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
-private const val NIGHT_STYLE = "https://tiles.openfreemap.org/styles/dark"
-
-/** Shown when the map itself cannot be loaded, so that the route and the car are still there. */
-private const val EMPTY_STYLE =
-    """{"version":8,"sources":{},"layers":[{"id":"bg","type":"background","paint":{"background-color":"#0F1418"}}]}"""
-
-private fun tomTomStyle(key: String) =
-    """{"version":8,"sources":{"t":{"type":"raster","tileSize":512,"maxzoom":22,"attribution":"© TomTom","tiles":""" +
-        """["https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=512&key=$key"]}},""" +
-        """"layers":[{"id":"t","type":"raster","source":"t"}]}"""
-
 /** The map with our own layers on it. */
 private class Layers(private val style: Style) {
     private val route = GeoJsonSource(ROUTE)
@@ -202,7 +190,7 @@ private class Layers(private val style: Style) {
                 places.mapIndexed { i, p ->
                     val last = i == places.lastIndex
                     val name = "stop-${first + i}-$last"
-                    if (images.add(name)) style.addImage(name, numberBitmap(first + i, last))
+                    if (images.add(name)) style.addImage(name, pinBitmap((first + i).toString(), if (last) PIN_END else PIN_STOP))
                     Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also {
                         it.addStringProperty("image", name)
                         it.addStringProperty("color", if (last) "#DC464B" else "#D67614")
@@ -212,47 +200,10 @@ private class Layers(private val style: Style) {
         )
     }
 
-    private fun numberBitmap(number: Int, last: Boolean): Bitmap {
-        val n = 56
-        val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-        val c = Canvas(b)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
-        c.drawCircle(n / 2f, n / 2f, n / 2f, paint)
-        paint.color = if (last) android.graphics.Color.rgb(220, 70, 75) else android.graphics.Color.rgb(214, 118, 20)
-        c.drawCircle(n / 2f, n / 2f, n / 2f - 5f, paint)
-        paint.color = android.graphics.Color.WHITE
-        paint.textSize = 28f
-        paint.isFakeBoldText = true
-        paint.textAlign = Paint.Align.CENTER
-        c.drawText(number.toString(), n / 2f, n / 2f - (paint.ascent() + paint.descent()) / 2, paint)
-        return b
-    }
-
     fun show(c: CarPose) {
         val f = Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat))
         f.addNumberProperty("bearing", c.headingDeg)
         car.setGeoJson(f)
-    }
-
-    private fun arrowBitmap(): Bitmap {
-        val n = 84
-        val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-        val path = Path().apply {
-            moveTo(n * 0.5f, n * 0.08f)
-            lineTo(n * 0.84f, n * 0.88f)
-            lineTo(n * 0.5f, n * 0.7f)
-            lineTo(n * 0.16f, n * 0.88f)
-            close()
-        }
-        val c = Canvas(b)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(61, 220, 151) }
-        c.drawPath(path, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 5f
-        paint.color = android.graphics.Color.WHITE
-        paint.strokeJoin = Paint.Join.ROUND
-        c.drawPath(path, paint)
-        return b
     }
 }
 
@@ -280,68 +231,19 @@ fun NavMap(
     onTap: (Double, Double) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
-    val prefs = remember { Prefs(context) }
-    val tomTomMap = remember { prefs.tomTomMap && prefs.tomTomKey.isNotEmpty() }
-    val view = remember {
-        MapLibre.getInstance(context.applicationContext)
-        MapView(context)
-    }
-    var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var layers by remember { mutableStateOf<Layers?>(null) }
-    var mapShown by remember { mutableStateOf(false) }
-    val online = rememberOnline()
     val tap by rememberUpdatedState(onTap)
     val moved by rememberUpdatedState(onMovedByHand)
-
-    NavMapLifecycle(view)
-
-    DisposableEffect(view) {
-        var open = true
-        view.getMapAsync { m ->
-            if (!open) return@getMapAsync
-            m.uiSettings.isCompassEnabled = false
-            m.cameraPosition = CameraPosition.Builder().target(LatLng(39.0, 35.0)).zoom(5.0).build()
-            m.addOnMapClickListener { p ->
-                tap(p.latitude, p.longitude)
-                true
-            }
-            m.addOnCameraMoveStartedListener { reason ->
-                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved()
-            }
-            map = m
+    val holder = rememberMapHolder { m ->
+        m.addOnMapClickListener { p ->
+            tap(p.latitude, p.longitude)
+            true
         }
-        onDispose { open = false }
-    }
-
-    // Loads the map, and keeps trying while it does not come, for example without internet at the start.
-    LaunchedEffect(map, dark, online) {
-        val m = map ?: return@LaunchedEffect
-        mapShown = false
-        fun load(builder: Style.Builder, real: Boolean) {
-            layers = null
-            m.setStyle(builder) { style ->
-                layers = Layers(style)
-                mapShown = real
-            }
-        }
-        while (!mapShown) {
-            load(
-                when {
-                    tomTomMap -> Style.Builder().fromJson(tomTomStyle(prefs.tomTomKey))
-                    dark -> Style.Builder().fromUri(NIGHT_STYLE)
-                    else -> Style.Builder().fromUri(DAY_STYLE)
-                },
-                true,
-            )
-            delay(LOAD_WAIT_MS)
-            if (!mapShown) {
-                load(Style.Builder().fromJson(EMPTY_STYLE), false)
-                delay(LOAD_AGAIN_MS)
-            }
+        m.addOnCameraMoveStartedListener { reason ->
+            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved()
         }
     }
+    val map = holder.map
+    val layers = remember(holder.style) { holder.style?.let { Layers(it) } }
 
     LaunchedEffect(layers, route) { layers?.show(route) }
     LaunchedEffect(layers, route, alongM, driven) { layers?.showDriven(route, alongM, driven) }
@@ -397,7 +299,7 @@ fun NavMap(
                             .bearing(turned(camera.bearing, bearing, u))
                             .tilt(camera.tilt + (tilt - camera.tilt) * u)
                             // Room above the car, to see what comes.
-                            .padding(0.0, if (guiding) view.height * 0.4 else 0.0, 0.0, 0.0)
+                            .padding(0.0, if (guiding) holder.view.height * 0.4 else 0.0, 0.0, 0.0)
                             .build(),
                     ),
                 )
@@ -406,25 +308,10 @@ fun NavMap(
         }
     }
 
-    Box(modifier) {
-        AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
-        Text(
-            if (tomTomMap) "© TomTom" else "OpenFreeMap © OpenMapTiles · © OpenStreetMap",
-            fontSize = 11.sp, color = AppColors.Muted,
-            modifier = Modifier.align(Alignment.BottomEnd).background(AppColors.Bg.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 2.dp),
-        )
-        if (!mapShown && !online) {
-            Text(
-                stringResource(R.string.map_offline), fontSize = 15.sp, color = AppColors.Warn,
-                modifier = Modifier.align(Alignment.TopCenter).padding(10.dp).background(AppColors.PanelHigh).padding(horizontal = 14.dp, vertical = 8.dp),
-            )
-        }
-    }
+    MapFrame(holder, modifier)
 }
 
-private const val LOAD_WAIT_MS = 25_000L
 private const val DRIVEN_STEP_M = 2_000.0
-private const val LOAD_AGAIN_MS = 15_000L
 
 /** Closer in town, further out on the motorway. */
 private fun guidingZoom(kmh: Double): Double = when {
@@ -438,43 +325,4 @@ private fun guidingZoom(kmh: Double): Double = when {
 private fun turned(from: Double, to: Double, u: Double): Double {
     val d = ((to - from) % 360 + 540) % 360 - 180
     return (from + d * u + 360) % 360
-}
-
-/** MapLibre wants every step of the screen's life passed on, and the closing ones also when the map goes away earlier. */
-@Composable
-private fun NavMapLifecycle(view: MapView) {
-    val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner, view) {
-        var started = false
-        var resumed = false
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_CREATE -> view.onCreate(null)
-                Lifecycle.Event.ON_START -> {
-                    started = true
-                    view.onStart()
-                }
-                Lifecycle.Event.ON_RESUME -> {
-                    resumed = true
-                    view.onResume()
-                }
-                Lifecycle.Event.ON_PAUSE -> {
-                    resumed = false
-                    view.onPause()
-                }
-                Lifecycle.Event.ON_STOP -> {
-                    started = false
-                    view.onStop()
-                }
-                else -> Unit
-            }
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose {
-            owner.lifecycle.removeObserver(observer)
-            if (resumed) view.onPause()
-            if (started) view.onStop()
-            view.onDestroy()
-        }
-    }
 }

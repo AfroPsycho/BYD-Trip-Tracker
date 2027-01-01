@@ -4,19 +4,17 @@
 package io.github.afropsycho.bydtriptracker
 
 import android.app.Application
-import org.osmdroid.config.Configuration
+import io.github.afropsycho.bydtriptracker.offline.PackStore
 import java.io.File
 
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        val cfg = Configuration.getInstance()
-        // The OpenStreetMap tile policy asks for a User-Agent that identifies the app.
-        cfg.userAgentValue = "BYDTripTracker/${BuildConfig.VERSION_NAME} (+${BuildConfig.REPO_URL})"
-        // Keep everything in app-private folders, so no storage permission is needed.
-        cfg.osmdroidBasePath = File(filesDir, "osmdroid").apply { mkdirs() }
-        cfg.osmdroidTileCache = File(cacheDir, "osmdroid/tiles").apply { mkdirs() }
-        cfg.tileFileSystemCacheMaxBytes = 300L * 1024 * 1024
-        cfg.tileFileSystemCacheTrimBytes = 240L * 1024 * 1024
+        PackStore.start(this)
+        // The map tiles of the engine used before 0.6.1.
+        Thread {
+            File(filesDir, "osmdroid").deleteRecursively()
+            File(cacheDir, "osmdroid").deleteRecursively()
+        }.start()
     }
 }

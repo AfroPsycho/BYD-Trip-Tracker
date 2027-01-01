@@ -46,6 +46,7 @@ private const val CHARGES = "charges"
 private const val DIAG = "diag"
 private const val SETTINGS = "settings"
 private const val ABOUT = "about"
+private const val OFFLINE = "offline"
 private const val DETAIL = "detail/"
 
 @Composable
@@ -86,10 +87,11 @@ fun AppRoot(
         SETTINGS to R.string.nav_settings,
         ABOUT to R.string.nav_about,
     )
-    val highlighted = if (route.startsWith(DETAIL)) TRIPS else route
+    var fullScreen by remember { mutableStateOf(false) }
+    val highlighted = if (route.startsWith(DETAIL)) TRIPS else if (route == OFFLINE) SETTINGS else route
 
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(
+        if (!fullScreen) Column(
             Modifier.width(132.dp).fillMaxHeight().background(AppColors.Panel).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -105,11 +107,12 @@ fun AppRoot(
             when {
                 route == NAV -> NavScreen()
                 route == TRIPS -> TripsScreen(repo) { route = DETAIL + it }
-                detailId != null -> DetailScreen(repo, detailId) { route = TRIPS }
+                detailId != null -> DetailScreen(repo, detailId, { fullScreen = it }) { route = TRIPS }
                 route == STATS -> StatsScreen(repo) { route = DETAIL + it }
                 route == CHARGES -> ChargesScreen(repo)
                 route == DIAG -> DiagnosticsScreen()
-                route == SETTINGS -> SettingsScreen(onLanguageChanged)
+                route == SETTINGS -> SettingsScreen(onLanguageChanged) { route = OFFLINE }
+                route == OFFLINE -> OfflineScreen { route = SETTINGS }
                 route == ABOUT -> AboutScreen()
                 else -> LiveScreen(permissionGranted, onRequestPermission)
             }

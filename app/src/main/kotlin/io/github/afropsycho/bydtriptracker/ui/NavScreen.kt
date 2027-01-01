@@ -49,6 +49,7 @@ import io.github.afropsycho.bydtriptracker.LocaleHelper
 import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.Geo
+import io.github.afropsycho.bydtriptracker.core.nav.MapsLink
 import io.github.afropsycho.bydtriptracker.core.nav.Phrases
 import io.github.afropsycho.bydtriptracker.core.nav.Place
 import io.github.afropsycho.bydtriptracker.core.nav.PlaceBook
@@ -147,7 +148,10 @@ fun NavScreen() {
                         }
                     },
                 )
-                adding -> SearchPanel(services, lat, lon, onBack = { adding = false }) { pick(it, look = true) }
+                adding -> SearchPanel(services, lat, lon, onBack = { adding = false }, onStops = { found ->
+                    adding = false
+                    draft = ((list ?: nav.stops) + found).take(Stops.MAX)
+                }) { pick(it, look = true) }
                 list != null -> StopsPanel(
                     list, nav.stopsDone, running = nav.destination != null,
                     onChange = { draft = it },
@@ -166,7 +170,7 @@ fun NavScreen() {
                 else -> {
                     incoming?.let { IncomingPanel(it) }
                     nav.arrivedAt?.let { ArrivedPanel(it) }
-                    SearchPanel(services, lat, lon, onBack = null) { pick(it, look = true) }
+                    SearchPanel(services, lat, lon, onBack = null, onStops = { draft = it.take(Stops.MAX) }) { pick(it, look = true) }
                 }
             }
         }
@@ -211,6 +215,8 @@ private fun ColumnScope.SearchPanel(
     lon: Double?,
     /** Not null when a stop is being looked for. */
     onBack: (() -> Unit)?,
+    /** A link with several stops was entered. */
+    onStops: (List<Place>) -> Unit,
     onPick: (Place) -> Unit,
 ) {
     val context = LocalContext.current
@@ -228,9 +234,41 @@ private fun ColumnScope.SearchPanel(
     val liveSearch = remember { services.searchesWhileTyping }
     val noKey = remember { Prefs(context).tomTomKey.isEmpty() }
 
+    fun link(url: String) {
+        focus.clearFocus()
+        job?.cancel()
+        job = scope.launch {
+            busy = true
+            hint = null
+            val a = services.openLink(url, lat, lon)
+            busy = false
+            problem = a.problem
+            val found = a.value
+            if (found == null) {
+                if (a.problem == null) hint = R.string.nav_link_empty
+                return@launch
+            }
+            query = ""
+            val stops = Stops.withoutStart(found.first, found.second, lat, lon)
+            if (stops.size == 1) onPick(stops[0]) else onStops(stops)
+        }
+    }
+
     fun find(typing: Boolean) {
         job?.cancel()
         val q = query.trim()
+        val url = MapsLink.find(q)
+        if (url != null) {
+            link(url)
+            return
+        }
+        val c = MapsLink.coordinates(q)
+        val cLat = c?.lat
+        val cLon = c?.lon
+        if (c != null && cLat != null && cLon != null) {
+            if (!typing) onPick(Place(c.name, "", cLat, cLon))
+            return
+        }
         if (q.length < MIN_LETTERS) {
             results = null
             busy = false
@@ -263,7 +301,8 @@ private fun ColumnScope.SearchPanel(
         onValueChange = {
             query = it
             problem = null
-            if (liveSearch) find(typing = true) else if (it.isBlank()) results = null
+            // A pasted link is opened at once.
+            if (liveSearch || it.length > 20 && MapsLink.find(it) != null) find(typing = true) else if (it.isBlank()) results = null
         },
         label = { Text(stringResource(R.string.nav_search)) },
         singleLine = true,

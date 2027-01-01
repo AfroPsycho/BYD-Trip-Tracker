@@ -85,6 +85,21 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("navMuted", false)
         set(v) = sp.edit().putBoolean("navMuted", v).apply()
 
+    /** Offline packs are big: by default they are not fetched over mobile data. */
+    var offlineWifiOnly: Boolean
+        get() = sp.getBoolean("offlineWifiOnly", true)
+        set(v) = sp.edit().putBoolean("offlineWifiOnly", v).apply()
+
+    /** Stop the music while a sentence is spoken, instead of only turning it down. */
+    var voicePausesMusic: Boolean
+        get() = sp.getBoolean("voicePausesMusic", false)
+        set(v) = sp.edit().putBoolean("voicePausesMusic", v).apply()
+
+    /** Use the car's own channel for navigation sound. */
+    var voiceNavChannel: Boolean
+        get() = sp.getBoolean("voiceNavChannel", true)
+        set(v) = sp.edit().putBoolean("voiceNavChannel", v).apply()
+
     var setupSeen: Boolean
         get() = sp.getBoolean("setupSeen", false)
         set(v) = sp.edit().putBoolean("setupSeen", v).apply()

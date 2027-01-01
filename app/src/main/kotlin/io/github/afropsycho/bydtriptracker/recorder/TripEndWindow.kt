@@ -22,10 +22,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.Timeline
-import io.github.afropsycho.bydtriptracker.ui.createMapView
+import io.github.afropsycho.bydtriptracker.Prefs
+import io.github.afropsycho.bydtriptracker.ui.MapLook
+import io.github.afropsycho.bydtriptracker.ui.isNight
 import io.github.afropsycho.bydtriptracker.ui.isOnline
-import io.github.afropsycho.bydtriptracker.ui.showRoute
-import org.osmdroid.views.MapView
+import io.github.afropsycho.bydtriptracker.ui.newMapView
+import io.github.afropsycho.bydtriptracker.ui.showTrip
+import org.maplibre.android.maps.MapView
 
 /**
  * A wide window over whatever is on screen: the numbers of the drive that just ended in one line and
@@ -38,6 +41,7 @@ class TripEndWindow(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private var view: View? = null
     private var map: MapView? = null
+    private var mapRuns = false
     private var titleView: TextView? = null
     private var valuesRow: LinearLayout? = null
     private var mergeButton: Button? = null
@@ -77,15 +81,17 @@ class TripEndWindow(private val context: Context) {
         box.addView(LinearLayout(context).apply { setPadding(0, dp(8), 0, dp(10)) }.also { valuesRow = it })
 
         val online = isOnline(context)
-        val m = createMapView(context)
-        m.mapOverlay.isEnabled = online
-        m.setUseDataConnection(online)
+        val m = newMapView(context, inWindow = true)
+        m.onCreate(null)
         map = m
-        fill(content)
         val frame = FrameLayout(context).apply {
             setBackgroundColor(Color.rgb(15, 20, 24))
             addView(m, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
+        frame.addView(
+            text(MapLook.of(Prefs(context), isNight(context)).credit, 11f, SOFT).apply { setPadding(dp(6), dp(2), dp(6), dp(2)) },
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END),
+        )
         if (!online) {
             frame.addView(
                 text(context.getString(R.string.map_offline), 14f, Color.rgb(255, 180, 84)).apply { setPadding(dp(10), dp(8), dp(10), 0) },
@@ -133,7 +139,10 @@ class TripEndWindow(private val context: Context) {
         try {
             wm.addView(box, params)
             view = box
+            m.onStart()
             m.onResume()
+            mapRuns = true
+            fill(content)
             hideLater()
         } catch (_: Exception) {
             // The permission was taken back, or the firmware refuses: the notification is still there.
@@ -194,9 +203,7 @@ class TripEndWindow(private val context: Context) {
             }
         }
         map?.let {
-            it.overlays.clear()
-            showRoute(it, content.route)
-            it.invalidate()
+            showTrip(it, content.route)
         }
     }
 
@@ -220,10 +227,14 @@ class TripEndWindow(private val context: Context) {
             }
         }
         map?.let {
-            it.onPause()
-            it.onDetach()
+            if (mapRuns) {
+                it.onPause()
+                it.onStop()
+            }
+            it.onDestroy()
         }
         map = null
+        mapRuns = false
     }
 
     private fun hideLater() {
