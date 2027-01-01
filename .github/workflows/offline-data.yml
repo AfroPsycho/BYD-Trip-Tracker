@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 AfroPsycho
+#
+# Makes the packs for use without internet: the map of every province and of all of Türkiye, the
+# search database and the road data for routes. Started by hand; the packs replace the ones before.
+name: Offline data
+
+on:
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "What to make"
+        type: choice
+        options: [all, map, search, route]
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-data
+
+env:
+  OSM_URL: https://download.geofabrik.de/europe/turkey-latest.osm.pbf
+  TAG: offline-data
+
+jobs:
+  search:
+    if: inputs.part == 'all' || inputs.part == 'search' || inputs.part == 'map'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -yq osmium-tool && pip install -q "shapely>=2"
+      - name: Province outlines
+        run: |
+          curl -fsSL --retry 3 -o tr.osm.pbf "$OSM_URL"
+          osmium tags-filter tr.osm.pbf r/boundary=administrative -o admin.osm.pbf
+          osmium export admin.osm.pbf --geometry-types=polygon -f geojson -o admin.geojson
+          python3 offline/build_data.py provinces admin.geojson provinces
+      - name: Places and streets
+        if: inputs.part != 'map'
+        run: |
+          osmium tags-filter tr.osm.pbf n/name w/name r/type=multipolygon -o named.osm.pbf
+          osmium export named.osm.pbf -f geojsonseq -o named.geojsonseq
+          python3 offline/build_data.py search named.geojsonseq admin.geojson search-tr.db
+          gzip -9 search-tr.db
+          ls -l search-tr.db.gz
+      - uses: actions/upload-artifact@v4
+        with: { name: provinces, path: provinces, retention-days: 3 }
+      - uses: actions/upload-artifact@v4
+        if: inputs.part != 'map'
+        with: { name: pack-search, path: search-tr.db.gz, retention-days: 3 }
+
+  map:
+    needs: search
+    if: inputs.part == 'all' || inputs.part == 'map'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: provinces, path: provinces }
+      - name: Room on the disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup; df -h /
+      # The same kind of map the app shows with internet (OpenMapTiles), so the same style draws it.
+      - name: Map of Türkiye
+        run: |
+          mkdir -p data packs
+          curl -fsSL --retry 3 -o data/tr.osm.pbf "$OSM_URL"
+          docker run --rm -e JAVA_TOOL_OPTIONS=-Xmx10g -v "$PWD/data:/data" ghcr.io/onthegomap/planetiler:0.10.0 \
+            --download --osm-path=/data/tr.osm.pbf --output=/data/tr.pmtiles --languages=tr,en --force
+          sudo chown -R "$USER" data
+          ls -l data/tr.pmtiles
+      - name: Cut out the provinces
+        run: |
+          for f in provinces/[0-9]*.geojson; do
+            id="$(basename "$f" .geojson)"
+            docker run --rm -v "$PWD:/w" -w /w protomaps/go-pmtiles:latest extract data/tr.pmtiles "packs/map-$id.pmtiles" --region="$f" > log.txt 2>&1 || { cat log.txt; exit 1; }
+          done
+          sudo chown -R "$USER" packs
+          mv data/tr.pmtiles packs/map-tr.pmtiles
+          cp provinces/provinces.json packs/
+          du -ch packs | tail -1; ls -l packs | head -90
+      - uses: actions/upload-artifact@v4
+        with: { name: pack-map, path: packs, retention-days: 3, compression-level: 0 }
+
+  route:
+    if: inputs.part == 'all' || inputs.part == 'route'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Room on the disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup; df -h /
+      # The version inside the app's routing engine.
+      - name: Road data
+        run: |
+          mkdir -p v && curl -fsSL --retry 3 -o v/tr.osm.pbf "$OSM_URL"
+          cat > v/make.sh <<'S'
+          set -e
+          cd /v
+          valhalla_build_config --mjolnir-tile-dir /v/tiles --mjolnir-tile-extract /v/route-tr.tar --mjolnir-admin /v/admin.sqlite > conf.json
+          valhalla_build_admins -c conf.json tr.osm.pbf
+          valhalla_build_tiles -c conf.json tr.osm.pbf
+          valhalla_build_extract -c conf.json -v --overwrite
+          S
+          docker run --rm --user root --entrypoint bash -v "$PWD/v:/v" ghcr.io/valhalla/valhalla:3.9.2 /v/make.sh > log.txt 2>&1 || { tail -60 log.txt; exit 1; }
+          tail -5 log.txt; ls -l v
+      - uses: actions/upload-artifact@v4
+        with: { name: pack-route, path: v/route-tr.tar, retention-days: 3 }
+
+  publish:
+    needs: [search, map, route]
+    if: always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # puts the packs on the release that the app downloads from
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: pack-*, path: packs, merge-multiple: true }
+      - name: Publish
+        run: |
+          cd packs
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Offline data" \
+            --notes "Map, search and road data for use without internet. The app downloads these files by itself. Data © OpenStreetMap contributors, ODbL; map schema © OpenMapTiles."
+          gh release download "$TAG" -p index.json -O old.json 2>/dev/null || echo '{"files":{}}' > old.json
+          python3 - <<'P'
+          import glob, hashlib, json, os, datetime
+          index = json.load(open("old.json"))
+          today = datetime.date.today().isoformat()
+          for f in sorted(glob.glob("*.pmtiles") + glob.glob("*.tar") + glob.glob("*.gz")):
+              h = hashlib.sha256()
+              with open(f, "rb") as s:
+                  while b := s.read(1 << 20):
+                      h.update(b)
+              index["files"][f] = {"bytes": os.path.getsize(f), "sha256": h.hexdigest(), "date": today}
+              if os.path.getsize(f) >= 2 << 30:
+                  raise SystemExit(f + " is too big for a release")
+          if os.path.exists("provinces.json"):
+              index["provinces"] = json.load(open("provinces.json"))
+          json.dump(index, open("index.json", "w"), ensure_ascii=False)
+          P
+          rm -f old.json provinces.json
+          gh release upload "$TAG" --clobber $(ls | grep -v index.json)
+          # Last, so that it never names a file that is not there yet.
+          gh release upload "$TAG" --clobber index.json
