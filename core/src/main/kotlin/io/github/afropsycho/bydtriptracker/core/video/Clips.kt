@@ -166,4 +166,18 @@ class VideoSync(private val t: Timeline, clips: List<Clip>) {
         // Between two samples time runs evenly.
         return at(t.boot[i], t.upMs[i] + (axisMs - t.axisMs[i]).toLong())
     }
+
+    companion object {
+        private const val HOLE_MS = 10_000L
+
+        /** The other way round: the moment of the trip that [clip] shows at [offsetMs], or null when the trip was not recorded then. */
+        fun axisOf(t: Timeline, clip: Clip, offsetMs: Long): Double? {
+            val up = clip.startUp + offsetMs
+            var i = -1
+            for (k in 0 until t.size) if (t.boot[k] == clip.boot && t.upMs[k] in 0..up && (i < 0 || t.upMs[k] >= t.upMs[i])) i = k
+            if (i < 0) return null
+            val next = if (i + 1 < t.size && t.breakAfter(i) == null) t.axisMs[i + 1] else t.axisMs[i]
+            return if (up - t.upMs[i] > HOLE_MS) null else minOf(t.axisMs[i] + up - t.upMs[i], next).toDouble()
+        }
+    }
 }

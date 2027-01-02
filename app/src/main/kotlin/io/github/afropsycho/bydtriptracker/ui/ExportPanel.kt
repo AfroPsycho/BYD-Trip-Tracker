@@ -3,7 +3,9 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.ui
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -11,10 +13,15 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -22,7 +29,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -38,16 +47,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.Timeline
+import io.github.afropsycho.bydtriptracker.core.video.Clip
 import io.github.afropsycho.bydtriptracker.core.video.ExportPlan
 import io.github.afropsycho.bydtriptracker.core.video.VideoSync
-import io.github.afropsycho.bydtriptracker.offline.MapFiles
+import io.github.afropsycho.bydtriptracker.maps.MapFiles
+import io.github.afropsycho.bydtriptracker.maps.Streets
 import io.github.afropsycho.bydtriptracker.recorder.RecorderState
 import io.github.afropsycho.bydtriptracker.video.ExportState
+import io.github.afropsycho.bydtriptracker.video.ExportTarget
 import io.github.afropsycho.bydtriptracker.video.TripSticker
 import io.github.afropsycho.bydtriptracker.video.VideoExport
 import io.github.afropsycho.bydtriptracker.video.VideoFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -66,20 +79,56 @@ import kotlin.math.max
 /** The button, and while it works the progress, of making one video of a part of the trip. [from] and [to] are on the drive axis. */
 @Composable
 internal fun ExportPanel(tl: Timeline, sync: VideoSync, files: VideoFiles, from: Long, to: Long, chosen: Boolean) {
-    val state by VideoExport.state.collectAsStateWithLifecycle()
-    val live by RecorderState.live.collectAsStateWithLifecycle()
-    val parked = if (live.gear != null) live.gear == "P" else live.speedKmh < 1
     var asking by remember { mutableStateOf(false) }
     var preparing by remember { mutableStateOf(false) }
     // Not that of the dialog, which is gone as soon as it is answered.
     val scope = rememberCoroutineScope()
+    ExportButton(R.string.export_title, preparing, Modifier.fillMaxWidth()) { asking = true }
+    if (asking) ExportDialog(tl, sync, files, from, to, chosen, scope, { preparing = it }) { asking = false }
+}
+
+/** Copies the chosen recordings as they are. */
+@Composable
+internal fun CopyPanel(files: VideoFiles, clips: List<Clip>) {
+    val context = LocalContext.current.applicationContext
+    var asking by remember { mutableStateOf(false) }
+    ExportButton(R.string.copy_title, false, Modifier) { asking = true }
+    if (!asking) return
+    var target by remember { mutableStateOf<ExportTarget?>(null) }
+    val bytes by produceState(0L, clips) { value = withContext(Dispatchers.IO) { clips.sumOf { files.file(it).length() } } }
+    AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text(stringResource(R.string.copy_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.copy_hint), fontSize = 14.sp, color = AppColors.Muted)
+                Targets(target, true) { target = it }
+                Text(stringResource(R.string.copy_size, clips.size, bytes / 1_000_000), fontSize = 14.sp, color = AppColors.Muted)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = target != null, onClick = {
+                asking = false
+                target?.let { VideoExport.copy(context, files, clips, it) }
+            }) { Text(stringResource(R.string.export_start)) }
+        },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.btn_cancel)) } },
+    )
+}
+
+/** A button that only works in P, and how the work is going. */
+@Composable
+private fun ExportButton(title: Int, preparing: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val state by VideoExport.state.collectAsStateWithLifecycle()
+    val live by RecorderState.live.collectAsStateWithLifecycle()
+    val parked = if (live.gear != null) live.gear == "P" else live.speedKmh < 1
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when (val s = state) {
             is ExportState.Running -> {
                 Text(stringResource(R.string.export_running, s.percent), color = AppColors.Accent)
-                BigOutlinedButton(stringResource(R.string.btn_cancel), { VideoExport.cancel() }, Modifier.fillMaxWidth())
+                BigOutlinedButton(stringResource(R.string.btn_cancel), { VideoExport.cancel() }, modifier)
             }
-            is ExportState.Done -> Text(stringResource(R.string.export_done, VideoExport.FOLDER, s.name), fontSize = 14.sp, color = AppColors.Accent)
+            is ExportState.Done -> Text(stringResource(R.string.export_done, s.place), fontSize = 14.sp, color = AppColors.Accent)
             is ExportState.Failed -> Text(
                 when (s.why) {
                     ExportState.Why.CANCELLED -> stringResource(R.string.export_cancelled)
@@ -94,12 +143,56 @@ internal fun ExportPanel(tl: Timeline, sync: VideoSync, files: VideoFiles, from:
         if (state !is ExportState.Running) {
             when {
                 preparing -> Text(stringResource(R.string.export_preparing), color = AppColors.Muted)
-                parked -> BigOutlinedButton(stringResource(R.string.export_title), { asking = true }, Modifier.fillMaxWidth())
-                else -> Text(stringResource(R.string.export_title) + ": " + stringResource(R.string.only_in_p), fontSize = 13.sp, color = AppColors.Muted)
+                parked -> BigOutlinedButton(stringResource(title), onClick, modifier)
+                else -> Text(stringResource(title) + ": " + stringResource(R.string.only_in_p), fontSize = 13.sp, color = AppColors.Muted)
             }
         }
     }
-    if (asking) ExportDialog(tl, sync, files, from, to, chosen, scope, { preparing = it }) { asking = false }
+}
+
+/** The head unit, the disks that are plugged in, and a folder of the person's choice. [disk] prefers a disk. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Targets(target: ExportTarget?, disk: Boolean, onPick: (ExportTarget) -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { Prefs(context) }
+    var round by remember { mutableIntStateOf(0) }
+    var noPicker by remember { mutableStateOf(false) }
+    // A disk can be plugged in while the question is open.
+    val all by produceState(emptyList<ExportTarget>(), round) {
+        while (true) {
+            value = withContext(Dispatchers.IO) { ExportTarget.all(context, prefs.exportFolder) }
+            delay(2_000)
+        }
+    }
+    LaunchedEffect(all) {
+        if (all.isNotEmpty() && target !in all) onPick(if (disk) all.last() else all.first())
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            } catch (_: SecurityException) {
+                // Then it holds only until the app ends.
+            }
+            prefs.exportFolder = uri.toString()
+            ExportTarget.folder(context, uri)?.let(onPick)
+            round++
+        }
+    }
+    Text(stringResource(R.string.export_to), fontSize = 14.sp)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (t in all) FilterChip(selected = t == target, onClick = { onPick(t) }, label = { Text(t.label) })
+        FilterChip(selected = false, onClick = {
+            try {
+                pick.launch(null)
+            } catch (_: ActivityNotFoundException) {
+                noPicker = true
+            }
+        }, label = { Text(stringResource(R.string.export_pick)) })
+    }
+    if (noPicker) Text(stringResource(R.string.export_no_picker), fontSize = 13.sp, color = AppColors.Warn)
+    else if (all.size == 1) Text(stringResource(R.string.export_no_disk), fontSize = 13.sp, color = AppColors.Muted)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,23 +202,23 @@ private fun ExportDialog(
     onPreparing: (Boolean) -> Unit, onClose: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
-    var camera by remember { mutableStateOf(1) }
-    var map by remember { mutableStateOf(true) }
+    val prefs = remember { Prefs(context) }
+    // As it was last watched.
+    var camera by remember { mutableIntStateOf(prefs.videoCamera) }
+    var map by remember { mutableStateOf(prefs.videoMap) }
     var hide by remember { mutableStateOf(true) }
+    var target by remember { mutableStateOf<ExportTarget?>(null) }
     val plan by produceState<ExportPlan?>(null, hide) { value = withContext(Dispatchers.Default) { ExportPlan.of(tl, sync, from, to, hide) } }
     val p = plan
     val some = p != null && p.pieces.isNotEmpty()
+    val bytes = if (p == null) 0 else VideoExport.size(p, camera)
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.export_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(if (chosen) R.string.export_part else R.string.export_whole), fontSize = 14.sp, color = AppColors.Muted)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((n, name) in listOf(R.string.cam_front, R.string.cam_rear, R.string.cam_left, R.string.cam_right).withIndex()) {
-                        FilterChip(selected = camera == n + 1, onClick = { camera = n + 1 }, label = { Text(stringResource(name)) })
-                    }
-                }
+                CameraChips(camera, Modifier.horizontalScroll(rememberScrollState())) { camera = it }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.export_map), Modifier.weight(1f))
                     Switch(checked = map, onCheckedChange = { map = it })
@@ -134,23 +227,29 @@ private fun ExportDialog(
                     Text(stringResource(R.string.export_hide), Modifier.weight(1f))
                     Switch(checked = hide, onCheckedChange = { hide = it })
                 }
+                Targets(target, false) { target = it }
                 if (p != null) {
+                    val large = bytes > VideoExport.LARGEST
                     Text(
-                        if (some) stringResource(R.string.export_size, Fmt.duration(p.lengthMs), VideoExport.size(p) / 1_000_000) else stringResource(R.string.export_nothing),
-                        fontSize = 14.sp, color = if (some) AppColors.Muted else AppColors.Warn,
+                        if (!some) stringResource(R.string.export_nothing)
+                        else if (large) stringResource(R.string.export_large)
+                        else stringResource(R.string.export_size, Fmt.duration(p.lengthMs), bytes / 1_000_000),
+                        fontSize = 14.sp, color = if (some && !large) AppColors.Muted else AppColors.Warn,
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(enabled = some, onClick = {
+            TextButton(enabled = some && target != null && bytes <= VideoExport.LARGEST, onClick = {
+                val to1 = target!!
                 onClose()
                 onPreparing(true)
                 scope.launch {
                     try {
-                        val name = "BYD_" + SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date(tl.tMs[tl.indexAtAxis(p!!.fromAxis)])) + "_" + listOf("on", "arka", "sol", "sag")[camera - 1] + ".mp4"
-                        val width = withContext(Dispatchers.IO) { VideoExport.width(files, p) }
-                        VideoExport.start(context, files, p, camera, name, MapSticker.make(context, tl, p, width, map))
+                        val name = "BYD_" + SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date(tl.tMs[tl.indexAtAxis(p!!.fromAxis)])) + "_" + listOf("tum", "on", "arka", "sol", "sag")[camera] + ".mp4"
+                        val width = withContext(Dispatchers.IO) { VideoExport.width(files, p, camera) }
+                        val sticker = MapSticker.make(context, tl, p, width, camera == 0, map)
+                        VideoExport.start(context, files, p, camera, to1, name, sticker)
                     } catch (e: java.io.IOException) {
                         VideoExport.fail(e.message ?: "")
                     } finally {
@@ -163,7 +262,7 @@ private fun ExportDialog(
     )
 }
 
-/** Speed and time, and above them the map with the part of the way that the video shows. */
+/** Speed and time, and above them the street and the map with the part of the way that the video shows. */
 private class MapSticker(
     private val tl: Timeline,
     private val from: Int,
@@ -172,12 +271,15 @@ private class MapSticker(
     private val map: Bitmap?,
     /** Where the samples from [from] on lie in [map]. */
     private val way: List<PointF>,
+    /** For every sample of the trip, or null without street names. */
+    private val streets: Array<String?>?,
     credit: String,
 ) : TripSticker {
     private val strip = side / 4
     private val mapH = if (way.isEmpty()) 0 else side
     override val width = side
-    override val height = mapH + strip
+    private val streetH = if (streets == null) 0 else side / 7
+    override val height = mapH + streetH + strip
     private val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(out)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -233,8 +335,15 @@ private class MapSticker(
         paint.color = Color.argb(170, 0, 0, 0)
         canvas.drawRect(0f, mapH.toFloat(), width.toFloat(), height.toFloat(), paint)
         paint.color = Color.WHITE
+        val street = streets?.get(i)
+        if (street != null) {
+            paint.textSize = streetH * 0.66f
+            val room = width * 0.92f
+            val n = paint.breakText(street, true, room, null)
+            canvas.drawText(if (n < street.length) street.take((n - 1).coerceAtLeast(1)) + "…" else street, width * 0.04f, mapH + streetH * 0.82f, paint)
+        }
         paint.textSize = strip * 0.5f
-        val base = mapH + strip * 0.67f
+        val base = mapH + streetH + strip * 0.67f
         canvas.drawText(Fmt.speed(tl.speedKmh[i] + (tl.speedKmh[j] - tl.speedKmh[i]) * u), width * 0.04f, base, paint)
         paint.textSize = strip * 0.42f
         val time = clock.format(Date(tl.tMs[i] + (axisMs - tl.axisMs[i]).toLong().coerceAtLeast(0)))
@@ -244,9 +353,10 @@ private class MapSticker(
 
     companion object {
         /** Main thread. Without the internet and without a map on the device, the way is drawn on plain ground. */
-        suspend fun make(context: Context, tl: Timeline, plan: ExportPlan, videoWidth: Int, withMap: Boolean): TripSticker {
-            val side = videoWidth * 3 / 10 / 2 * 2
-            if (!withMap) return MapSticker(tl, 0, side, null, emptyList(), "")
+        suspend fun make(context: Context, tl: Timeline, plan: ExportPlan, videoWidth: Int, allCameras: Boolean, withMap: Boolean): TripSticker {
+            val side = videoWidth * (if (allCameras) 18 else 30) / 100 / 2 * 2
+            if (!withMap) return MapSticker(tl, 0, side, null, emptyList(), null, "")
+            val streets = withContext(Dispatchers.Default) { Streets(context).along(tl).takeIf { s -> s.any { it != null } } }
             val a = tl.indexAtAxis(plan.fromAxis)
             val b = tl.indexAtAxis(plan.toAxis)
             var south = 90.0
@@ -287,7 +397,7 @@ private class MapSticker(
                     (side / 2 - (tl.lat[it] - midLat) / half * side / 2).toFloat(),
                 )
             }
-            return withContext(Dispatchers.Default) { MapSticker(tl, a, side, taken?.first, way, look.credit) }
+            return withContext(Dispatchers.Default) { MapSticker(tl, a, side, taken?.first, way, streets, look.credit) }
         }
     }
 }

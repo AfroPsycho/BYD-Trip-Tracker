@@ -5,8 +5,10 @@ package io.github.afropsycho.bydtriptracker.data
 
 import android.content.Context
 import io.github.afropsycho.bydtriptracker.Prefs
+import io.github.afropsycho.bydtriptracker.core.DriveStyle
 import io.github.afropsycho.bydtriptracker.core.JourneyBrief
 import io.github.afropsycho.bydtriptracker.core.Merge
+import io.github.afropsycho.bydtriptracker.core.Parking
 import io.github.afropsycho.bydtriptracker.core.Refill
 import io.github.afropsycho.bydtriptracker.core.Stats
 import io.github.afropsycho.bydtriptracker.core.Timeline
@@ -24,6 +26,10 @@ data class JourneyItem(
     val isOpen: Boolean get() = segments.any { it.open }
     val isMerged: Boolean get() = segments.size > 1
     val stats: Stats get() = segments.map { it.toStats() }.reduce { a, b -> a + b }
+    /** Null until it was counted for every part. */
+    val style: DriveStyle?
+        get() = segments.map { DriveStyle(it.brakes ?: return null, it.launches ?: return null) }.reduce { a, b -> a + b }
+    val score: Int? get() = style?.score(segments.sumOf { it.distanceM })
     val brief: JourneyBrief
         get() = JourneyBrief(
             id = id,
@@ -37,7 +43,7 @@ data class JourneyItem(
 }
 
 /** A stop during which the battery was charged or the tank filled. */
-data class RefillStop(val startMs: Long, val endMs: Long, val refill: Refill)
+data class RefillStop(val startMs: Long, val endMs: Long, val refill: Refill, val lat: Double, val lon: Double)
 
 class Repository(context: Context) {
     private val dao = AppDatabase.get(context).tripDao()
@@ -53,8 +59,14 @@ class Repository(context: Context) {
     /** Charging and filling up between any two drives, merged or not. Newest first. */
     val refills: Flow<List<RefillStop>> = dao.observeSegments().map { segs ->
         segs.sortedBy { it.startMs }.zipWithNext { a, b ->
-            RefillStop(a.endMs, b.startMs, Refill(a.batteryToPct, b.batteryFromPct, a.fuelToPct, b.fuelFromPct))
+            RefillStop(a.endMs, b.startMs, Refill(a.batteryToPct, b.batteryFromPct, a.fuelToPct, b.fuelFromPct), a.endLat, a.endLon)
         }.filter { !it.refill.isEmpty && it.endMs >= it.startMs }.reversed()
+    }
+
+    /** What the battery lost at every stop long enough to tell. Newest first. */
+    val parkings: Flow<List<Parking>> = dao.observeSegments().map { segs ->
+        segs.sortedBy { it.startMs }.zipWithNext { a, b -> Parking.of(a.endMs, b.startMs, a.batteryToPct, b.batteryFromPct, a.sentry) }
+            .filterNotNull().reversed()
     }
 
     /** The last finished drive, to compare with what the car says now. */

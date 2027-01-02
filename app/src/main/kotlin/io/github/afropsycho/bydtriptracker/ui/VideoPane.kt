@@ -7,12 +7,18 @@ import android.content.Context
 import android.media.MediaPlayer
 import android.view.Surface
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,10 +35,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
+import io.github.afropsycho.bydtriptracker.core.Timeline
 import io.github.afropsycho.bydtriptracker.core.video.Clip
 import io.github.afropsycho.bydtriptracker.core.video.VideoSync
 import io.github.afropsycho.bydtriptracker.video.VideoFiles
@@ -141,6 +151,29 @@ fun CameraChips(camera: Int, modifier: Modifier = Modifier, onPick: (Int) -> Uni
     }
 }
 
+/** Which of the two are shown: the map and the picture. At least one of them always is. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ViewChips(map: Boolean, picture: Boolean, onPick: (Boolean, Boolean) -> Unit) {
+    val prefs = Prefs(LocalContext.current)
+    fun pick(m: Boolean, p: Boolean) {
+        prefs.videoMap = m
+        prefs.videoPicture = p
+        onPick(m, p)
+    }
+    FilterChip(selected = map, onClick = { pick(!map, if (map) true else picture) }, label = { Text(stringResource(R.string.view_map)) })
+    FilterChip(selected = picture, onClick = { pick(if (picture) true else map, !picture) }, label = { Text(stringResource(R.string.nav_video)) })
+}
+
+/** Speed and street over the map. */
+@Composable
+fun DriveLabel(tl: Timeline, streets: Array<String?>?, i: Int, modifier: Modifier = Modifier) {
+    Column(modifier.padding(10.dp).background(Color(0xB0000000), RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) {
+        Text(Fmt.speed(tl.speedKmh[i]), fontSize = 28.sp, color = Color.White, fontWeight = FontWeight.Bold)
+        streets?.getOrNull(i)?.let { Text(it, fontSize = 20.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 420.dp)) }
+    }
+}
+
 /** The video of the moment that [at] names, again and again. */
 @Composable
 fun VideoPane(files: VideoFiles, playing: Boolean, rate: Int, modifier: Modifier = Modifier, at: () -> VideoSync.Spot?) {
@@ -151,7 +184,8 @@ fun VideoPane(files: VideoFiles, playing: Boolean, rate: Int, modifier: Modifier
     val runs by rememberUpdatedState(playing)
     val speed by rememberUpdatedState(rate)
     var has by remember { mutableStateOf(true) }
-    var camera by remember { mutableIntStateOf(0) }
+    val prefs = remember { Prefs(context) }
+    var camera by remember { mutableIntStateOf(prefs.videoCamera) }
     LaunchedEffect(player) {
         while (true) {
             has = player.show(now(), runs, speed)
@@ -170,8 +204,11 @@ fun VideoPane(files: VideoFiles, playing: Boolean, rate: Int, modifier: Modifier
                 Text(stringResource(R.string.video_none_here), fontSize = 20.sp, color = AppColors.Muted)
             }
         }
-        Row(Modifier.align(Alignment.BottomCenter).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CameraChips(camera) { camera = it }
+        Row(Modifier.align(Alignment.BottomCenter).horizontalScroll(rememberScrollState()).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CameraChips(camera) {
+                camera = it
+                prefs.videoCamera = it
+            }
             FilterChip(selected = !flat, onClick = { flat = !flat }, label = { Text(stringResource(R.string.video_fisheye)) })
         }
     }

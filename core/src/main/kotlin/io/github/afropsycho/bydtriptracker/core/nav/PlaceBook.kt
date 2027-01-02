@@ -3,6 +3,8 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.core.nav
 
+import io.github.afropsycho.bydtriptracker.core.Geo
+
 /** A saved place. Two places with the same [id] are the same place; it follows from the name. */
 data class SavedPlace(val id: String, val name: String, val lat: Double, val lon: Double) {
     fun toPlace() = Place(name, "", lat, lon)
@@ -53,6 +55,10 @@ data class PlaceBook(
     val nextSeq: Long = 1,
 ) {
     operator fun get(id: String): SavedPlace? = places.firstOrNull { it.id == id }
+
+    /** The saved place closest to here, not further than [withinM]. */
+    fun near(lat: Double, lon: Double, withinM: Double): SavedPlace? =
+        places.map { it to Geo.distanceM(lat, lon, it.lat, it.lon) }.filter { it.second <= withinM }.minByOrNull { it.second }?.first
 
     fun put(name: String, lat: Double, lon: Double): PlaceBook {
         val shown = name.trim().take(PlaceNames.MAX_LENGTH)

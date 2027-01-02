@@ -37,7 +37,6 @@ private val LICENSES = listOf(
     "AndroidX (Compose, Room, Lifecycle, Core) — Apache-2.0",
     "Kotlin and kotlinx.coroutines — Apache-2.0",
     "OkHttp — Apache-2.0",
-    "Valhalla, valhalla-mobile — MIT",
     "MapLibre Native — BSD-2-Clause",
     "Turkish voice: Piper \"fettah\", recordings by Nabu Casa — CC0",
     "English voice: Piper \"kristin\", recordings from LibriVox — public domain",

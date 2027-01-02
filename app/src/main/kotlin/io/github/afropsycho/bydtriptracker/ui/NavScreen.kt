@@ -100,7 +100,7 @@ fun NavScreen() {
     val guiding = nav.route != null
     val car = when {
         // On the route the car is drawn on its line; as soon as it does not fit, where GPS says.
-        progress != null && progress.onLine -> CarPose(progress.lat, progress.lon, live.headingDeg ?: 0.0, live.speedKmh)
+        progress != null && progress.onRoad -> CarPose(progress.lat, progress.lon, live.headingDeg ?: 0.0, live.speedKmh)
         fix != null -> CarPose(fix.lat, fix.lon, fix.headingDeg ?: live.headingDeg ?: 0.0, live.speedKmh)
         lat != null && lon != null -> CarPose(lat, lon, live.headingDeg ?: 0.0, live.speedKmh)
         else -> null

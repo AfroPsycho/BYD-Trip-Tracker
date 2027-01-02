@@ -4,7 +4,7 @@
 package io.github.afropsycho.bydtriptracker
 
 import android.app.Application
-import io.github.afropsycho.bydtriptracker.offline.PackStore
+import io.github.afropsycho.bydtriptracker.maps.RouteKeeper
 import java.io.File
 
 class App : Application() {
@@ -12,11 +12,15 @@ class App : Application() {
         super.onCreate()
         // The video engine's process needs none of this.
         if (getProcessName() != packageName) return
-        PackStore.start(this)
+        RouteKeeper.purge(this)
         // The map tiles of the engine used before 0.6.1.
         Thread {
             File(filesDir, "osmdroid").deleteRecursively()
             File(cacheDir, "osmdroid").deleteRecursively()
+            // The offline packs, up to 0.7.0-dev.37.
+            File(filesDir, "offline").deleteRecursively()
+            File(noBackupFilesDir, "valhalla.json").delete()
+            deleteSharedPreferences("packs")
         }.start()
     }
 }

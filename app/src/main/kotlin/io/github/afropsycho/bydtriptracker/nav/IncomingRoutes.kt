@@ -33,6 +33,8 @@ data class IncomingRoute(
     val stops: List<Place>,
     /** Stops that were already reached. */
     val done: Int = 0,
+    /** Who sent it, when it was not the owner of the bot. */
+    val from: String = "",
 )
 
 /**
@@ -56,6 +58,7 @@ object IncomingRoutes {
         val running = Navigator.state.value.destination
         val title = context.getString(if (telegram) R.string.incoming_title else R.string.resume_title)
         val lines = ArrayList<String>()
+        if (route.from.isNotEmpty()) lines.add(context.getString(R.string.incoming_from, route.from))
         if (route.stops.size == 1) {
             lines.add(route.stops[0].name)
         } else {

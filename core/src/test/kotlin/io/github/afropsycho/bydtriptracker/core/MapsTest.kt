@@ -3,25 +3,33 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.core
 
+import io.github.afropsycho.bydtriptracker.core.maps.Corridor
+import io.github.afropsycho.bydtriptracker.core.maps.KeepRule
+import io.github.afropsycho.bydtriptracker.core.maps.RoadNames
+import io.github.afropsycho.bydtriptracker.core.maps.RoadTile
+import io.github.afropsycho.bydtriptracker.core.nav.Maneuver
 import io.github.afropsycho.bydtriptracker.core.nav.MapsLink
-import io.github.afropsycho.bydtriptracker.core.offline.PackIndex
-import io.github.afropsycho.bydtriptracker.core.offline.PmTiles
-import io.github.afropsycho.bydtriptracker.core.offline.SearchText
-import io.github.afropsycho.bydtriptracker.core.offline.Tiles
+import io.github.afropsycho.bydtriptracker.core.nav.NavRoute
+import io.github.afropsycho.bydtriptracker.core.nav.Place
+import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
+import io.github.afropsycho.bydtriptracker.core.nav.RouteStop
+import io.github.afropsycho.bydtriptracker.core.nav.RouteText
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.GZIPOutputStream
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan
+import kotlin.math.sinh
 
 /** Every coordinate here is made up. */
-class OfflineTest {
+class MapsTest {
     // ---------- colours of the route ----------
 
     private fun drive(n: Int, speed: (Int) -> Double): Timeline {
@@ -76,94 +84,119 @@ class OfflineTest {
         assertTrue(RouteColors.pieces(Timeline(emptyList())).isEmpty())
     }
 
-    // ---------- map packs ----------
-
-    private fun zip(b: ByteArray) = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(b) } }.toByteArray()
+    // ---------- road names ----------
 
     private class Out {
         val o = ByteArrayOutputStream()
-        fun v(x: Long): Out {
+        fun v(x: Int): Out {
             var n = x
             while (n >= 128) {
-                o.write((n and 127 or 128).toInt())
+                o.write(n and 127 or 128)
                 n = n ushr 7
             }
-            o.write(n.toInt())
+            o.write(n)
             return this
         }
-    }
 
-    /** id, run, length, offset + 1 (0: right after the one before). */
-    private fun directory(vararg e: LongArray): ByteArray {
-        val w = Out().v(e.size.toLong())
-        var last = 0L
-        for (x in e) {
-            w.v(x[0] - last)
-            last = x[0]
+        fun part(field: Int, b: ByteArray): Out {
+            v(field shl 3 or 2).v(b.size)
+            o.write(b)
+            return this
         }
-        for (k in 1..3) for (x in e) w.v(x[k])
-        return zip(w.o.toByteArray())
+
+        fun text(field: Int, s: String) = part(field, s.toByteArray())
+        fun bytes(): ByteArray = o.toByteArray()
     }
 
-    @Test
-    fun readsTilesThroughALeafDirectory() {
-        val one = zip("world".toByteArray())
-        val two = zip("deep".toByteArray())
-        val deep = PmTiles.tileId(5, 18, 11)
-        val leaf = directory(longArrayOf(deep, 3, two.size.toLong(), one.size + 1L))
-        val root = directory(longArrayOf(0, 1, one.size.toLong(), 1), longArrayOf(deep, 0, leaf.size.toLong(), 1))
-        val h = ByteBuffer.allocate(127).order(ByteOrder.LITTLE_ENDIAN)
-        h.put("PMTiles".toByteArray()).put(3)
-        h.putLong(127).putLong(root.size.toLong()).putLong(0).putLong(0)
-        h.putLong(127L + root.size).putLong(leaf.size.toLong()).putLong(127L + root.size + leaf.size).putLong((one.size + two.size).toLong())
-        h.put(97, 2).put(98, 2).put(100, 0).put(101, 14)
-        val f = File.createTempFile("map", ".pmtiles")
-        f.writeBytes(h.array() + root + leaf + one + two)
-        PmTiles(f).use { p ->
-            assertEquals("world", p.tile(0, 0, 0)?.let { String(it) })
-            assertEquals("deep", p.tile(5, 18, 11)?.let { String(it) })
-            assertNull(p.tile(1, 0, 0))
-            assertNull(p.tile(15, 0, 0))
+    private fun zz(n: Int) = (n shl 1) xor (n shr 31)
+
+    /** A layer with straight roads: name, class, and from where to where in a tile of 4096. */
+    private fun layer(name: String, vararg roads: Pair<List<String>, List<Int>>): ByteArray {
+        val l = Out().text(1, name)
+        val values = ArrayList<String>()
+        for ((words, p) in roads) {
+            val tags = Out()
+            for ((k, w) in words.withIndex()) {
+                tags.v(k).v(values.size)
+                values.add(w)
+            }
+            val shape = Out().v(1 shl 3 or 1).v(zz(p[0])).v(zz(p[1])).v(1 shl 3 or 2).v(zz(p[2] - p[0])).v(zz(p[3] - p[1]))
+            l.part(2, Out().part(2, tags.bytes()).part(4, shape.bytes()).bytes())
         }
-        f.delete()
+        l.text(3, "name").text(3, "class")
+        for (v in values) l.part(4, Out().text(1, v).bytes())
+        return l.bytes()
     }
 
-    @Test
-    fun tileNumbersFollowTheHilbertCurve() {
-        assertEquals(0L, PmTiles.tileId(0, 0, 0))
-        assertEquals(listOf(1L, 2L, 3L, 4L), listOf(PmTiles.tileId(1, 0, 0), PmTiles.tileId(1, 0, 1), PmTiles.tileId(1, 1, 1), PmTiles.tileId(1, 1, 0)))
-        // From the examples of the specification.
-        assertEquals(19078479L, PmTiles.tileId(12, 3423, 1763))
-    }
+    private fun zip(b: ByteArray) = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(b) } }.toByteArray()
 
     @Test
-    fun packListIsRead() {
-        val sha = "a".repeat(64)
-        val i = PackIndex.parse(
-            """{"files":{"map-06.pmtiles":{"bytes":123,"sha256":"$sha","date":"2027-01-01"},"../x":{"bytes":1,"sha256":"$sha"},"short":{"bytes":1,"sha256":"a"}},
-            "provinces":[{"id":"06","name":"Ankara","bbox":[31,39,33,41]}]}""",
+    fun theRoadUnderTheCarIsNamed() {
+        val names = layer(
+            "transportation_name",
+            listOf("Örnek Caddesi", "primary") to listOf(0, 2048, 4096, 2048),
+            listOf("Deneme Sokak", "minor") to listOf(2048, 0, 2048, 4096),
+            listOf("Patika", "path") to listOf(0, 1000, 4096, 1000),
         )
-        assertEquals(setOf("map-06.pmtiles"), i.files.keys)
-        assertEquals(123L, i.files[i.provinces[0].file]?.bytes)
-        assertEquals(true, i.provinces[0].box?.contains(40.0, 32.0))
+        val tile = zip(Out().part(3, layer("water", listOf("Göl", "lake") to listOf(0, 0, 9, 9))).part(3, names).bytes())
+        val cut = RoadTile.cut(tile)!!
+        assertTrue(cut.size in names.size..names.size + 4)
+        assertEquals(listOf("Örnek Caddesi", "Deneme Sokak"), RoadTile.parse(cut).roads.map { it.name })
+        assertNull(RoadTile.cut(Out().part(3, layer("water")).bytes()))
+        assertNull(RoadTile.cut(byteArrayOf(26, 127, 1)))
+        assertTrue(RoadTile.parse(byteArrayOf(1, 2, 3)).roads.isEmpty())
+
+        val id = Corridor.at(14, 40.0, 30.0)
+        fun lat(y: Double) = Math.toDegrees(atan(sinh(PI * (1 - 2 * (id.y + y) / 16384))))
+        fun lon(x: Double) = (id.x + x) / 16384 * 360 - 180
+        val r = RoadNames { x, y -> if (x == id.x && y == id.y) RoadTile.parse(cut) else null }
+        // Close to the crossing the direction decides.
+        assertEquals("Örnek Caddesi", r.at(lat(0.501), lon(0.502), 90.0))
+        assertEquals("Deneme Sokak", r.at(lat(0.501), lon(0.502), 0.0))
+        assertEquals("Deneme Sokak", r.at(lat(0.9), lon(0.5)))
+        assertNull(r.at(lat(0.25), lon(0.2)))
+        assertNull(r.at(41.0, 31.0))
+    }
+
+    // ---------- what is kept for a route ----------
+
+    @Test
+    fun theStripAlongARouteIsNarrowAndWithoutHoles() {
+        val lat = DoubleArray(11) { 40.0 + it * 0.05 }
+        val lon = DoubleArray(11) { 30.0 + it * 0.05 }
+        val all = Corridor.tiles(lat, lon, 5_000)
+        for (i in 0..1000) assertTrue(Corridor.at(14, 40.0 + i * 0.0005, 30.0 + i * 0.0005) in all)
+        // About 70 km, a good 2 km a tile: a whole square would be a thousand and more.
+        assertTrue("${all.size}", all.size in 80..400)
+        assertEquals(50, Corridor.tiles(lat, lon, 50).size)
+        assertTrue(Corridor.at(14, 40.0, 30.0) in Corridor.tiles(lat, lon, 50))
     }
 
     @Test
-    fun searchWordsLoseTheirDotsAndHooks() {
-        assertEquals("sisli carsi igdir cinar", SearchText.plain("  Şişli ÇARŞI, Iğdır-Çınar "))
-        assertEquals("sis* car*", SearchText.match("Şiş çar"))
-        assertNull(SearchText.match(" -* "))
+    fun whatIsKeptGoesAfterADay() {
+        assertFalse(KeepRule.over(1_000, 1_000 + KeepRule.DAY_MS - 1, false))
+        assertTrue(KeepRule.over(1_000, 1_000 + KeepRule.DAY_MS, false))
+        assertFalse(KeepRule.over(1_000, 1_000 + 2 * KeepRule.DAY_MS, true))
+        assertTrue(KeepRule.over(5_000, 1_000, false))
     }
 
     @Test
-    fun areasStayWithinTheLimit() {
-        val city = MapBox(40.9, 28.8, 41.1, 29.2)
-        val depth = Tiles.depthFor(city, 3000)
-        assertNotNull(depth)
-        assertEquals(Tiles.count(city, depth!!), Tiles.cover(city, depth).size)
-        assertTrue(Tiles.count(city, depth) <= 3000)
-        assertNull(Tiles.depthFor(MapBox(36.0, 26.0, 42.0, 45.0), 3000))
-        assertEquals(Triple(0, 0, 0), Tiles.cover(city, 3)[0])
+    fun aKeptRouteComesBackTheSame() {
+        val stop = Place("Ara \"durak\"", "", 40.1, 30.0)
+        val end = Place("Hedef", "Örnek Mah.", 40.2, 30.0)
+        val r = NavRoute(
+            doubleArrayOf(40.0, 40.1, 40.2), doubleArrayOf(30.0, 30.0, 30.0),
+            listOf(RouteStep(0.0, 0.0, Maneuver.DEPART), RouteStep(15_000.0, 700.0, Maneuver.ROUNDABOUT, "D-100", 2), RouteStep(22_000.0, 1_000.0, Maneuver.ARRIVE)),
+            1_000.0, end, listOf(RouteStop(stop, 11_119.5)),
+        )
+        val k = RouteText.read(RouteText.write(RouteText.Kept(r, listOf(stop, end), 77)))!!
+        assertEquals(77L, k.savedMs)
+        assertEquals(listOf(stop, end), k.stops)
+        assertEquals(r.steps, k.route.steps)
+        assertEquals(r.via, k.route.via)
+        assertEquals(r.lengthM, k.route.lengthM, 1e-6)
+        assertNull(RouteText.read("{\"at\":1"))
+        assertNull(RouteText.read("{}"))
     }
 
     // ---------- pasted links ----------

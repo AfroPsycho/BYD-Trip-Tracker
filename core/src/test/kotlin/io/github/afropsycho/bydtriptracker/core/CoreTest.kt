@@ -1106,6 +1106,103 @@ class CoreTest {
     }
 
     @Test
+    fun theCarIsNotHeldAtAMissedTurn() {
+        // Slowly past the corner: the route still fits, but the car must not stand still on it.
+        val t = RouteTracker(route())
+        for (m in listOf(1900, 1925, 1950, 1975, 1992)) assertTrue("at $m", t.onPosition(m * 100L, north(m.toDouble()), east(3.0), 5.0, 25.0, 0.0).onRoad)
+        for (m in listOf(2009, 2013, 2020, 2030)) assertFalse("at $m", t.onPosition(m * 100L, north(m.toDouble()), east(3.0), 5.0, 25.0, 0.0).onRoad)
+        // Taken: on the line again.
+        val u = RouteTracker(route())
+        u.onPosition(0, north(1980.0), 29.0, 5.0, 25.0, 5.0)
+        assertTrue(u.onPosition(4_000, north(1999.0), east(25.0), 5.0, 25.0, 88.0).onRoad)
+    }
+
+    // ---------- how it was driven, parked and paid ----------
+
+    private fun style(vararg speeds: Double) = DriveStyle.of(LongArray(speeds.size) { it * 1000L }, doubleArrayOf(*speeds))
+
+    @Test
+    fun hardBrakingAndAcceleratingAreCountedOnce() {
+        // 60 to 0 in four seconds is 4.2 m/s², 0 to 60 in five is 3.3.
+        assertEquals(DriveStyle(1, 1), style(0.0, 12.0, 24.0, 36.0, 48.0, 60.0, 60.0, 60.0, 45.0, 30.0, 15.0, 0.0, 0.0, 0.0))
+        // Ordinary town driving: 50 to 0 in eight seconds, and back.
+        assertEquals(DriveStyle(0, 0), style(50.0, 44.0, 38.0, 32.0, 25.0, 19.0, 13.0, 6.0, 0.0, 6.0, 12.0, 18.0, 25.0, 31.0, 38.0, 44.0, 50.0))
+        // One wrong speed is not braking, and nothing is made up across a hole.
+        assertEquals(DriveStyle(0, 0), style(50.0, 50.0, 45.0, 50.0, 50.0))
+        assertEquals(DriveStyle(0, 0), DriveStyle.of(longArrayOf(0, 1000, 2000, 60_000, 61_000, 62_000), doubleArrayOf(90.0, 90.0, 90.0, 0.0, 0.0, 0.0)))
+    }
+
+    @Test
+    fun scoreComparesShortAndLongDrives() {
+        assertEquals(100, DriveStyle(0, 0).score(5_000.0))
+        assertEquals(84, DriveStyle(1, 1).score(4_000.0))
+        assertEquals(92, DriveStyle(1, 1).score(20_000.0))
+        assertEquals(0, DriveStyle(20, 0).score(10_000.0))
+        assertNull(DriveStyle(0, 0).score(500.0))
+    }
+
+    @Test
+    fun parkingLosesPerHour() {
+        val h = 3_600_000L
+        val a = Parking.of(0, 10 * h, 60.0, 57.0, true)!!
+        val b = Parking.of(0, 2 * h, 57.0, 58.0, true)!!
+        assertEquals(0.3, a.lostPct / a.hours, 1e-9)
+        // Weighted by time, and one per cent up is the gauge.
+        assertEquals(3.0 / 12, Parking.lostPctPerHour(listOf(a, b))!!, 1e-9)
+        assertNull(Parking.of(0, 10 * h, 60.0, 90.0, true))
+        assertNull(Parking.of(0, h / 3, 60.0, 59.0, true))
+        assertNull(Parking.of(0, h, null, 59.0, true))
+        assertNull(Parking.lostPctPerHour(emptyList()))
+    }
+
+    @Test
+    fun electricityFromTwoPlacesMixes() {
+        val p = BatteryPrice(listOf(Charge(200, 50.0, 100.0, 10.0), Charge(100, 20.0, 80.0, 2.0)), 2.0)
+        assertEquals(2.0, p.at(50), 1e-9)
+        assertEquals(2.0, p.at(150), 1e-9)
+        assertEquals(6.0, p.at(200), 1e-9)
+        // A price not entered changes nothing, and without any there is none.
+        assertEquals(3.0, BatteryPrice(listOf(Charge(1, 10.0, 90.0, 0.0)), 3.0).at(5), 1e-9)
+        assertEquals(0.0, BatteryPrice(emptyList(), 0.0).at(5), 1e-9)
+        assertEquals(8.0, BatteryPrice(listOf(Charge(1, 10.0, 90.0, 8.0)), 0.0).at(5), 1e-9)
+    }
+
+    @Test
+    fun periodsFollowTheCalendar() {
+        val z = java.util.TimeZone.getTimeZone("Europe/Istanbul")
+        fun ms(y: Int, m: Int, d: Int, h: Int = 0) = java.util.GregorianCalendar(z).apply { clear(); set(y, m - 1, d, h, 0) }.timeInMillis
+        // A Saturday.
+        val now = ms(2027, 1, 2, 15)
+        assertEquals(listOf(ms(2026, 12, 31), ms(2027, 1, 1), ms(2027, 1, 2)), Span.DAY.last(3, now, z))
+        assertEquals(listOf(ms(2026, 12, 21), ms(2026, 12, 28)), Span.WEEK.last(2, now, z))
+        assertEquals(listOf(ms(2026, 11, 1), ms(2026, 12, 1), ms(2027, 1, 1)), Span.MONTH.last(3, now, z))
+        assertEquals(ms(2026, 12, 28), Span.WEEK.startOf(ms(2027, 1, 3, 23), z))
+        assertEquals(ms(2026, 12, 28), Span.WEEK.startOf(ms(2026, 12, 28), z))
+    }
+
+    @Test
+    fun thriftCountsBothKindsOfEnergy() {
+        assertEquals(15.0 + 2 * 8.9, Thrift.kwhPer100(Stats(distanceM = 100_000.0, electricWh = 15_000.0, fuelMl = 2_000.0))!!, 1e-9)
+        assertNull(Thrift.kwhPer100(Stats(distanceM = 5_000.0, electricWh = 100.0, fuelMl = 0.0)))
+        assertNull(Thrift.kwhPer100(Stats(distanceM = 50_000.0)))
+    }
+
+    @Test
+    fun savedPlaceNearby() {
+        val b = PlaceBook().put("Ev", 41.0, 29.0).put("İş", 41.01, 29.0)
+        assertEquals("Ev", b.near(41.001, 29.0, 200.0)?.name)
+        assertEquals("İş", b.near(41.009, 29.0, 200.0)?.name)
+        assertNull(b.near(41.005, 29.0, 200.0))
+    }
+
+    @Test
+    fun theSenderOfADestinationIsRead() {
+        val a = BotProtocol.parseSync("""{"rev":1,"target":{"id":"x","stops":[{"name":"Yer","lat":41,"lon":29}],"fromStart":false,"from":"Misafir"}}""")
+        assertEquals("Misafir", a.target!!.from)
+        assertEquals("", BotProtocol.parseSync("""{"rev":1,"target":{"id":"x","stops":[{"name":"Yer"}]}}""").target!!.from)
+    }
+
+    @Test
     fun takingTheTurnIsNotLeavingTheRoute() {
         val t = RouteTracker(route())
         // A wide right turn: the direction lags behind the road and the corner is cut.

@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,12 +59,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
+import io.github.afropsycho.bydtriptracker.core.Timeline
 import io.github.afropsycho.bydtriptracker.core.video.Clip
 import io.github.afropsycho.bydtriptracker.core.video.Sensitivity
 import io.github.afropsycho.bydtriptracker.core.video.VideoGroup
 import io.github.afropsycho.bydtriptracker.core.video.VideoSync
+import io.github.afropsycho.bydtriptracker.data.Repository
 import io.github.afropsycho.bydtriptracker.nav.BotLink
+import io.github.afropsycho.bydtriptracker.maps.Streets
 import io.github.afropsycho.bydtriptracker.recorder.RecorderState
 import io.github.afropsycho.bydtriptracker.recorder.RecordingService
 import io.github.afropsycho.bydtriptracker.video.AdbState
@@ -77,6 +82,7 @@ import io.github.afropsycho.bydtriptracker.video.VideoFiles
 import io.github.afropsycho.bydtriptracker.video.WebPassword
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -147,6 +153,7 @@ fun VideoScreen() {
                             reload++
                         }
                     })
+                    CopyPanel(files, shown.clips)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -249,11 +256,48 @@ private fun GroupPlayer(files: VideoFiles, g: VideoGroup) {
         }
         return g.clips.lastOrNull()?.let { VideoSync.Spot(it, (it.durationMs - 100).coerceAtLeast(0)) }
     }
+    val context = LocalContext.current
+    val prefs = remember { Prefs(context) }
+    var showMap by remember { mutableStateOf(prefs.videoMap) }
+    var showPicture by remember { mutableStateOf(prefs.videoPicture) }
+    // The trip that was being driven meanwhile. Sentry clips have none.
+    val trip by produceState<Pair<Timeline, Array<String?>>?>(null, g) {
+        value = null
+        if (g.clips.first().sentry) return@produceState
+        value = withContext(Dispatchers.Default) {
+            val repo = Repository(context)
+            val end = g.startMs + g.durationMs
+            repo.journeys.first().firstOrNull { j -> j.segments.any { it.startMs < end && it.endMs > g.startMs } }
+                ?.let { repo.loadTimeline(it.id) }?.takeIf { t -> !t.isEmpty && g.clips.any { VideoSync.axisOf(t, it, 0) != null || VideoSync.axisOf(t, it, it.durationMs) != null } }
+                ?.also { it.path }?.let { it to Streets(context).along(it) }
+        }
+    }
+    val axis = remember(g) { mutableDoubleStateOf(0.0) }
+    LaunchedEffect(trip) {
+        val t = trip?.first ?: return@LaunchedEffect
+        while (true) {
+            spot()?.let { VideoSync.axisOf(t, it.clip, it.offsetMs) }?.let { axis.doubleValue = it }
+            delay(60)
+        }
+    }
+    val withMap = trip != null && showMap
     Column(Modifier.fillMaxSize()) {
-        VideoPane(files, playing, rate, Modifier.weight(1f).fillMaxWidth()) { spot() }
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            val t = trip
+            if (withMap && t != null) Box(Modifier.weight(1f).fillMaxHeight()) {
+                val cursor by remember(t) { derivedStateOf { t.first.indexAtAxis(axis.doubleValue.toLong()) } }
+                RouteMap(t.first, axis, null, false, emptyList(), emptyList()) { }
+                DriveLabel(t.first, t.second, cursor, Modifier.align(Alignment.TopStart))
+            }
+            if (!withMap || showPicture) VideoPane(files, playing, rate, Modifier.weight(1f).fillMaxHeight()) { spot() }
+        }
         Row(Modifier.fillMaxWidth().background(AppColors.Panel).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { playing = !playing }) { Text(stringResource(if (playing) R.string.btn_pause else R.string.btn_play)) }
             for (r in listOf(1, 10, 60)) FilterChip(selected = rate == r, onClick = { rate = r }, label = { Text("${r}×") })
+            if (trip != null) ViewChips(showMap, showPicture) { m, p ->
+                showMap = m
+                showPicture = p
+            }
             // Read here a few times a second only, so the picture above is not laid out again for every frame.
             val shown by produceState(0L, g) {
                 while (true) {

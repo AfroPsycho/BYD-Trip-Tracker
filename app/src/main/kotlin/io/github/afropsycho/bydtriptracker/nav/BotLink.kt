@@ -229,7 +229,7 @@ object BotLink {
         done(c, t.id)
         val left = Stops.withoutStart(stops.take(Stops.MAX), t.fromStart, at?.lat, at?.lon)
         report(TargetEvent(t.id, TargetEvent.Type.RECEIVED, dropped = stops.size - left.size))
-        IncomingRoutes.offer(c, IncomingRoute(t.id, left))
+        IncomingRoutes.offer(c, IncomingRoute(t.id, left, from = t.from))
     }
 
     private fun done(c: Context, id: String) {

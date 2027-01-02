@@ -40,7 +40,7 @@ Harita ve yol tarifi anahtarsız çalışır. Trafik bilgisi ve yazarken öneri 
 2. Araçta **Ayarlar** → **Yol tarifi** → **TomTom anahtarı** alanına yazın, **Anahtarı dene**'ye basın. "Anahtar çalışıyor." görünmeli.
 3. **Sesi dene**'ye basın. "300 metre sonra sağa dönün" gibi bir cümle duymalısınız.
 
-**İnternetsiz kullanım:** **Ayarlar** → **Offline harita** bölümünden ilinizi ya da tüm Türkiye'yi indirin. Boyutlar listede yazar; indirme varsayılan olarak yalnızca Wi-Fi'de yapılır.
+**Yolda internet kesilirse:** Yol tarifi başlayınca rota ve haritanın o rotaya gereken dar şeridi araca alınır, tarif internetsiz sürer. Sizin bir şey yapmanız gerekmez; saklananlar 24 saat sonra silinir. Uzun bir yola çıkarken tarifi internet varken başlatın.
 
 ## 7. Telegram botu
 
@@ -93,7 +93,7 @@ Boyut sorusu, konumlu bildirimler ve başka kişilerin kullanması için botun y
 ## 8. Dashcam ve sentry
 
 1. Aracı P'ye alın, **Video** ekranını açın ve **ADB izni iste**'ye basın. Ünitenin sorusunda "her zaman izin ver" kutusunu işaretleyip izin verin. İzin olmadan dashcam uygulamanın içinde çalışmayı dener, sentry ise çalışmaz.
-2. Önce **Canlı görüntü**'ye basın. Dört kamerayı görmelisiniz. Görmüyorsanız **Teşhis** → **Kameradan tek kare al** çıktısını gönderin.
+2. Önce **Canlı görüntü**'ye basın. Dört kamerayı görmelisiniz. Görmüyorsanız **Ayarlar** → **Teşhis** → **Kameradan tek kare al** çıktısını gönderin.
 3. **Dashcam**'i açın. Ses kaydı kapalı gelir.
 4. **Algılamayı dene**'yi açıp aracın çevresinde yürüyün, hassasiyeti ayarlayın, sonra kapatın.
 5. **Sentry**'yi açın. Araç kapatıldıktan 30 saniye sonra başlar; en çok 4 saat çalışır. 12 V aküsü 1 dakika 12,8 V altında kalırsa ya da batarya %15'e inerse kendiliğinden durur.

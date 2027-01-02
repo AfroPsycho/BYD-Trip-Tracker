@@ -16,7 +16,10 @@ import android.os.PowerManager
 import android.os.SystemClock
 import io.github.afropsycho.bydtriptracker.BuildConfig
 import io.github.afropsycho.bydtriptracker.core.Gear
+import io.github.afropsycho.bydtriptracker.core.video.CarMoment
 import io.github.afropsycho.bydtriptracker.core.video.Clip
+import io.github.afropsycho.bydtriptracker.core.video.Duty
+import io.github.afropsycho.bydtriptracker.core.video.DutyRule
 import io.github.afropsycho.bydtriptracker.core.video.MotionDetector
 import io.github.afropsycho.bydtriptracker.core.video.PowerGuard
 import io.github.afropsycho.bydtriptracker.core.video.ShockDetector
@@ -72,28 +75,15 @@ class Engine(
     @Volatile
     private var error = ""
 
-    // Driving: from D or R until P. N changes nothing.
-    private var driving = false
-    private var lastDriveUp = -1L
-    private var lastOnUp = -1L
+    /** Dashcam or sentry. */
+    private val rule = DutyRule({ config.sentryHours }, ::log)
 
-    // Parked.
-    private var offSinceUp = -1L
-
-    /** Sentry while the car is on, or has only just been switched off: somebody is probably in it or getting out. */
-    @Volatile
-    private var manned = false
-
-    /** The clip being recorded began while [manned]. */
+    /** The clip being recorded began while [DutyRule.manned]. */
     @Volatile
     private var quiet = false
 
     @Volatile
     private var mannedClipUp = -1L
-    private var guard: PowerGuard? = null
-    private var sentryUntilUp = 0L
-    private var sentryOver = false
-    private var stopped = ""
     private val motion = MotionDetector(Grabber.GREY_W, Grabber.GREY_H)
     private val shock = ShockDetector()
 
@@ -186,11 +176,11 @@ class Engine(
         val f = footage ?: return
         if (!f.flagging) {
             // Waiting in a busy street would otherwise fill the storage.
-            if (manned && reason == Clip.Reason.MOTION && mannedClipUp >= 0 && seenUp - mannedClipUp < MANNED_PAUSE_MS) return
-            quiet = manned
-            if (manned) mannedClipUp = seenUp
+            if (rule.manned && reason == Clip.Reason.MOTION && mannedClipUp >= 0 && seenUp - mannedClipUp < MANNED_PAUSE_MS) return
+            quiet = rule.manned
+            if (rule.manned) mannedClipUp = seenUp
         }
-        f.flag(reason, goOn = !manned || reason != Clip.Reason.MOTION)
+        f.flag(reason, goOn = !rule.manned || reason != Clip.Reason.MOTION)
     }
 
     private fun log(s: String) {
@@ -320,54 +310,16 @@ class Engine(
     private fun wantedMode(up: Long, c: EngineConfig): EngineMode {
         val n = car.now()
         val gear = n?.gear
-        if (gear == null && (n?.speedKmh ?: 0.0) > 1) driving = true else if (gear != null && gear != Gear.N) driving = gear != Gear.P
-        if (driving && (gear != null || (n?.speedKmh ?: 0.0) > 1)) lastDriveUp = up
-        // Without a gear only standing still for long tells that the drive is over.
-        if (driving && up - lastDriveUp > AFTER_STILL_MS) driving = false
-        if (n?.on == true) lastOnUp = up
-        offSinceUp = if (n?.off != true) -1 else if (offSinceUp < 0) up else offSinceUp
-        if (n?.on == true) {
-            sentryOver = false
-            stopped = ""
+        val m = CarMoment(up, gear != null, gear == Gear.P, gear == Gear.N, n?.speedKmh, n?.on, n?.off, n?.volts, n?.batteryPct)
+        val before = when (mode) {
+            EngineMode.DRIVE -> Duty.DRIVE
+            EngineMode.SENTRY -> Duty.SENTRY
+            else -> Duty.NONE
         }
-        val parkedOff = offSinceUp >= 0 && up - offSinceUp >= OFF_MS
-        manned = !parkedOff
-
-        if (c.sentry && host == ADB && parkedOff && !sentryOver) {
-            val g = guard ?: if (PowerGuard.mayStart(n?.volts, n?.batteryPct)) {
-                log("sentry on, ${n?.volts} V")
-                PowerGuard(up, c.sentryHours * 3_600_000L).also {
-                    guard = it
-                    sentryUntilUp = up + c.sentryHours * 3_600_000L
-                }
-            } else if (n?.volts == null && up - offSinceUp < OFF_MS * 3) {
-                // The voltage can take a moment.
-                return if (mode == EngineMode.SENTRY) mode else EngineMode.IDLE
-            } else {
-                endSentry(
-                    when {
-                        n?.volts == null -> PowerGuard.Stop.UNREADABLE
-                        n.volts < PowerGuard.LEAST_VOLTS -> PowerGuard.Stop.LOW_12V
-                        else -> PowerGuard.Stop.LOW_BATTERY
-                    },
-                )
-                return EngineMode.IDLE
-            }
-            val stop = g.check(up, n?.volts, n?.batteryPct)
-            if (stop == PowerGuard.Stop.NONE) return EngineMode.SENTRY
-            endSentry(stop)
-        } else if (!parkedOff || !c.sentry) {
-            guard = null
-            sentryUntilUp = 0
-        }
-        // Switched off in P: the file is closed before the head unit goes to sleep.
-        val over = n?.on == false && (n.gear == null || n.gear == Gear.P)
-        if (c.dashcam && !parkedOff && !over && driving) return EngineMode.DRIVE
-        // In P with the car on, and on through the half minute after switching it off. The battery guard only begins after that.
-        if (c.sentry && !c.test && host == ADB && !driving && !parkedOff) {
-            if (n?.on == true && gear == Gear.P) return EngineMode.SENTRY
-            if (mode == EngineMode.SENTRY && (offSinceUp >= 0 || gear == null && up - lastOnUp < ON_LOST_MS)) return EngineMode.SENTRY
-        }
+        val duty = rule.next(m, c.dashcam, c.sentry && host == ADB, before, ::endSentry)
+        // Trying the detectors out goes before sentry as long as somebody is in the car.
+        if (duty == Duty.SENTRY && !(c.test && rule.manned)) return EngineMode.SENTRY
+        if (duty == Duty.DRIVE) return EngineMode.DRIVE
         if (c.test) return EngineMode.TEST
         return if (files.looking()) EngineMode.LOOK else EngineMode.IDLE
     }
@@ -377,24 +329,20 @@ class Engine(
 
     /** Once per parking, when the car has been off and unlocked for three minutes. */
     private fun watchLock(up: Long, c: EngineConfig) {
-        if (offSinceUp < 0) lockTold = false
-        val open = offSinceUp >= 0 && extras.now()?.locked == false
+        if (rule.offSinceUp < 0) lockTold = false
+        val open = rule.offSinceUp >= 0 && extras.now()?.locked == false
         openSinceUp = if (!open) -1 else if (openSinceUp < 0) up else openSinceUp
         if (!c.lockNotice || lockTold || openSinceUp < 0 || up - openSinceUp < 180_000) return
         lockTold = true
-        link?.tell("unlocked", "")
+        link?.tell("unlocked", "", place = files.readPlace().near(up, false))
     }
 
     private fun endSentry(why: PowerGuard.Stop) {
-        sentryOver = true
-        stopped = why.name
-        guard = null
-        sentryUntilUp = 0
         log("sentry off: $why")
         // First the file is closed and the cameras are given back, then the message goes out.
         closeCamera()
         mode = EngineMode.IDLE
-        link?.tell(if (why == PowerGuard.Stop.TIME) "time" else if (why == PowerGuard.Stop.UNREADABLE) "blind" else "power", why.name)
+        link?.tell(if (why == PowerGuard.Stop.TIME) "time" else if (why == PowerGuard.Stop.UNREADABLE) "blind" else "power", why.name, place = files.readPlace().near(SystemClock.elapsedRealtime(), false))
         link?.flush(20_000)
     }
 
@@ -442,7 +390,7 @@ class Engine(
                 makeRoom(c)
                 if (files.root.usableSpace < LEAST_FREE) throw IOException("storage full")
             }
-            val f = Footage(files, c.boot, next == EngineMode.DRIVE, { encoder }, ::onClip) {
+            val f = Footage(files, c.boot, next == EngineMode.DRIVE, { encoder }, { clip, at, place -> onClip(clip, next == EngineMode.DRIVE, at, place) }) {
                 error = it
                 log(it)
             }
@@ -495,13 +443,17 @@ class Engine(
     }
 
     /** From the encoder's thread. */
-    private fun onClip(c: Clip) {
+    private fun onClip(c: Clip, drive: Boolean, flagUp: Long, place: PlaceNote?) {
         if (c.kind == Clip.Kind.FLAGGED) {
             log("clip ${c.name}")
-            if (!c.sentry || !quiet) link?.tell("flag", c.reason.name)
+            if (!c.sentry || !quiet) link?.tell("flag", c.reason.name, !drive, flagUp, place.near(flagUp, drive))
         }
         if (c.passing) makeRoom(config)
     }
+
+    /** The note, unless the car has most likely moved on since. Parked, it stays right for as long as the head unit runs. */
+    private fun PlaceNote?.near(up: Long, drive: Boolean): PlaceNote? =
+        this?.takeIf { it.boot == config.boot && (!drive || up - it.atUp in -5_000..45_000) }
 
     private val room = Any()
     private fun makeRoom(c: EngineConfig) = synchronized(room) {
@@ -557,7 +509,7 @@ class Engine(
         val x = extras.now()
         return EngineStatus(
             atUp = up, host = host, version = BuildConfig.VERSION_CODE, mode = mode, recording = encoder?.ready == true, fps = fps, size = g?.size ?: "",
-            error = error, volts = n?.volts, batteryPct = n?.batteryPct, stopped = stopped, sentryUntilUp = sentryUntilUp, usedBytes = usedBytes,
+            error = error, volts = n?.volts, batteryPct = n?.batteryPct, stopped = rule.stopped, sentryUntilUp = rule.sentryUntilUp, usedBytes = usedBytes,
             flagged = flagged, seen = seen, seenUp = seenUp, jolt = jolt, longestSleepMs = longestSleep, freeBytes = freeBytes,
             web = web?.address() ?: "", link = link?.mark ?: "",
             fuelPct = x?.fuelPct, chargeKw = x?.chargeKw, chargeLeftMin = x?.chargeLeftMin,
@@ -577,10 +529,7 @@ class Engine(
         /** Above the noise of the sensor. */
         private const val NOTE_JOLT = 0.08
         private const val SENTRY_SHARE = 0.6
-        private const val OFF_MS = 30_000L
-        private const val ON_LOST_MS = 30_000L
         private const val MANNED_PAUSE_MS = 150_000L
-        private const val AFTER_STILL_MS = 300_000L
 
         /** The picture needs a moment until the brightness is right. */
         private const val SETTLE_MS = 6_000L

@@ -9,7 +9,7 @@ import sqlite3
 impl = open(glob.glob("app/build/generated/**/AppDatabase_Impl.java", recursive=True)[0]).read()
 create = [s.replace('\\"', '"') for s in re.findall(r'execSQL\("(CREATE (?:TABLE|INDEX|UNIQUE INDEX)[^;]*?)"\);', impl) if "room_master" not in s]
 source = open(glob.glob("app/src/main/kotlin/**/AppDatabase.kt", recursive=True)[0]).read()
-last = source[source.index("MIGRATION_4_5 = object"):]
+last = source[source.index("MIGRATION_5_6 = object"):]
 last = last[: last.index("\n        }\n")]
 calls = re.findall(r"execSQL\(((?:\s*\"[^\"]*\"\s*\+?,?)+)\s*\)", last)
 steps = ["".join(re.findall(r'"([^"]*)"', c)) for c in calls]
@@ -32,10 +32,9 @@ for s in create:
 old = sqlite3.connect(":memory:")
 for s in create:
     old.execute(s)
-old.execute("DROP TABLE marks")
-for column in ("upMs", "boot"):
-    old.execute(f"ALTER TABLE samples DROP COLUMN {column}")
-assert len(steps) == 4, steps
+for column in ("startPlace", "endPlace", "brakes", "launches", "sentry"):
+    old.execute(f"ALTER TABLE segments DROP COLUMN {column}")
+assert len(steps) == 5, steps
 for s in steps:
     old.execute(s)
 a, b = shape(new), shape(old)

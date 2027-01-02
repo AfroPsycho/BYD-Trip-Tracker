@@ -33,6 +33,11 @@ data class Progress(
     val stopsDone: Int = 0,
     /** To the next stop, or to the destination when no stop is left. */
     val toStopM: Double = 0.0,
+    /**
+     * Whether the car may be drawn on the line. Stricter than [onLine]: just past a missed turn a car still fits
+     * the route, and drawn on the line it would stand still at the corner.
+     */
+    val onRoad: Boolean = false,
 )
 
 /**
@@ -58,6 +63,7 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
     private var offRoute = false
     private var arrived = false
     private var onLine = false
+    private var onRoad = false
     private var firstMs = -1L
     private var noticedAfterMs = 0L
 
@@ -84,6 +90,7 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
         if (!located && near.first < 1.0 && near.second > NEAR_M && near.second <= slackM + NEAR_M && tMs - firstMs < REACH_START_MS) {
             // Still on the way to where the route begins.
             onLine = false
+            onRoad = false
             return progress()
         }
         if (leavingM >= 0) {
@@ -105,11 +112,13 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
             bestAlongM = max(bestAlongM, alongM)
             located = true
             onLine = true
+            onRoad = hugs(near, accuracyM, speedKmh, headingDeg)
             bad = 0
             badSinceMs = -1
             offRoute = false
         } else if (speedKmh >= MOVING_KMH) {
             onLine = false
+            onRoad = false
             if (badSinceMs < 0) badSinceMs = tMs
             // A wrong direction and a distance together are two signs; one alone has to last a little longer.
             bad += if (misfit == Misfit.BOTH) 2 else 1
@@ -155,6 +164,20 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
         }
     }
 
+    /** Close to the line and going its way. */
+    private fun hugs(near: Pair<Double, Double>, accuracyM: Double, speedKmh: Double, headingDeg: Double?): Boolean {
+        if (near.second > (DRAW_M + accuracyM / 4).coerceAtMost(DRAW_MOST_M)) return false
+        if (headingDeg == null || speedKmh < HEADING_KMH) return true
+        // In a bend the car points somewhere between where it came from and where it goes.
+        val a = route.pointAt(max(0.0, near.first - LOOK_M))
+        val b = route.pointAt(near.first)
+        val c = route.pointAt(near.first + LOOK_M)
+        val before = if (near.first < 1) 180.0 else angle(headingDeg, bearing(a.first, a.second, b.first, b.second))
+        val after = if (route.lengthM - near.first < 1) 180.0 else angle(headingDeg, bearing(b.first, b.second, c.first, c.second))
+        // Past a corner only the new direction counts, otherwise a missed turn looks like a slow bend.
+        return after < DRAW_DEG || before < DRAW_DEG && near.second < DRAW_BEND_M
+    }
+
     private fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
         Math.toDegrees(atan2((lon2 - lon1) * cos(Math.toRadians(lat1)), lat2 - lat1))
 
@@ -169,6 +192,7 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
             alongM = (alongM + metres).coerceAtMost(limitM)
             bestAlongM = max(bestAlongM, alongM)
             onLine = true
+            onRoad = true
             checkArrival()
         }
         return progress()
@@ -237,6 +261,7 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
             offRoute = offRoute,
             arrived = arrived,
             onLine = onLine,
+            onRoad = onRoad,
             noticedAfterMs = noticedAfterMs,
             lat = at.first,
             lon = at.second,
@@ -264,6 +289,10 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
         const val BACKWARDS_M = 60.0
         const val OFF_SIGNS = 3
         const val OFF_MS = 900L
+        const val DRAW_M = 10.0
+        const val DRAW_MOST_M = 18.0
+        const val DRAW_BEND_M = 6.0
+        const val DRAW_DEG = 35.0
         const val MOVING_KMH = 5.0
         const val ARRIVED_M = 30.0
         const val PASSED_M = 8.0

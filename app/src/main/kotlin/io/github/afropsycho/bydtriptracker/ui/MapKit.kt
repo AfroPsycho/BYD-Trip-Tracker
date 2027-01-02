@@ -36,7 +36,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.nav.Json
-import io.github.afropsycho.bydtriptracker.offline.MapFiles
+import io.github.afropsycho.bydtriptracker.maps.MapFiles
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -87,7 +87,7 @@ fun newMapView(context: Context, inWindow: Boolean = false): MapView {
     return if (inWindow) MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true)) else MapView(context)
 }
 
-fun isNight(context: Context): Boolean =
+fun isNight(context: Context): Boolean = Prefs(context).theme != "light" &&
     context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
 /** A map inside a Compose screen, with its style once that has loaded. */

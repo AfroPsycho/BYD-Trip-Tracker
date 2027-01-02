@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.afropsycho.bydtriptracker.Prefs
@@ -59,6 +60,9 @@ import io.github.afropsycho.bydtriptracker.core.Timeline
 import io.github.afropsycho.bydtriptracker.core.video.Clip
 import io.github.afropsycho.bydtriptracker.core.video.VideoSync
 import io.github.afropsycho.bydtriptracker.data.MarkEntity
+import io.github.afropsycho.bydtriptracker.core.maps.TileId
+import io.github.afropsycho.bydtriptracker.maps.MapFiles
+import io.github.afropsycho.bydtriptracker.maps.Streets
 import io.github.afropsycho.bydtriptracker.video.EngineControl
 import io.github.afropsycho.bydtriptracker.data.JourneyItem
 import io.github.afropsycho.bydtriptracker.data.Repository
@@ -84,6 +88,9 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
         // The smoothed path is worked out here too, off the main thread.
         value = withContext(Dispatchers.Default) { repo.loadTimeline(journeyId).also { it.path } }
     }
+
+    val prices = rememberPrices(repo)
+    val book = rememberBook()
 
     val tl = loaded
     if (tl == null) {
@@ -112,7 +119,8 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
     val markPins = remember(marks) {
         marks.map { it.tMs to when (it.kind) { Clip.Reason.BRAKE.name -> brakeLetter; Clip.Reason.SHOCK.name -> shockLetter; else -> "⚑" } }
     }
-    var showVideo by remember { mutableStateOf(true) }
+    var showVideo by remember { mutableStateOf(prefs.videoPicture) }
+    var showMap by remember { mutableStateOf(prefs.videoMap) }
     val hasVideo = sync?.isEmpty == false
 
     // Where the car is, moved on every frame during playback; only the map reads it.
@@ -135,6 +143,9 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
 
     // The map over the whole screen. The cursor and the place on the map stay as they are.
     var full by remember(tl) { mutableStateOf(false) }
+    var streetsLoaded by remember(tl) { mutableIntStateOf(0) }
+    // Again at every change of the size: the map may have brought more of them by then.
+    val streets by produceState<Array<String?>?>(null, tl, full, streetsLoaded) { value = withContext(Dispatchers.Default) { Streets(context).along(tl) } }
     BackHandler(enabled = full) { full = false }
     DisposableEffect(full) {
         onFullScreen(full)
@@ -169,12 +180,14 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
     LaunchedEffect(playing) { if (!playing) axisPos = carAxis.doubleValue.toLong() }
 
     Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TripSummary(tl, journey, if (full) ({ full = false }) else onBack)
+        TripSummary(tl, journey, journey?.let { book.fromTo(it) }, if (full) ({ full = false }) else onBack)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // ---------- left: map, controls, slider, charts ----------
             Column(Modifier.weight(3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                val beside = full && hasVideo && showVideo
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!beside || showMap) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))) {
                     RouteMap(
                         timeline = tl,
                         axisMs = carAxis,
@@ -184,15 +197,17 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
                         marks = markPins,
                         onTapIndex = { idx -> seek(tl.axisMs[idx.coerceIn(0, tl.size - 1)]) },
                     )
-                    BigButton(
-                        stringResource(if (full) R.string.map_small else R.string.map_full), { full = !full },
-                        Modifier.align(Alignment.TopEnd).padding(10.dp),
-                    )
+                    DriveLabel(tl, streets, cursor, Modifier.align(Alignment.TopStart))
                 }
                 val s = sync
-                if (full && hasVideo && showVideo && files != null && s != null) {
+                if (beside && files != null && s != null) {
                     VideoPane(files, playing, rate, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))) { s.at(carAxis.doubleValue) }
                 }
+                }
+                BigButton(
+                    stringResource(if (full) R.string.map_small else R.string.map_full), { full = !full },
+                    Modifier.align(Alignment.TopEnd).padding(10.dp),
+                )
                 }
                 if (full) CursorBar(tl, cursor)
 
@@ -205,7 +220,10 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
                     for (r in RATES) {
                         FilterChip(selected = rate == r, onClick = { rate = r }, label = { Text("${r}×") })
                     }
-                    if (full && hasVideo) FilterChip(selected = showVideo, onClick = { showVideo = !showVideo }, label = { Text(stringResource(R.string.nav_video)) })
+                    if (full && hasVideo) ViewChips(showMap, showVideo) { m, p ->
+                        showMap = m
+                        showVideo = p
+                    }
                     Box(Modifier.weight(1f))
                     FilterChip(
                         selected = !rangeMode,
@@ -306,7 +324,9 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
                     }
                 }
 
-                StatsTable(tl, cursor, rangeIdx, prefs)
+                StatsTable(tl, cursor, rangeIdx, prices.driving(tl.startMs), prices.fuel)
+
+                journey?.let { ScorePanel(it) }
 
                 if (tl.breaks.isNotEmpty()) {
                     Panel(Modifier.fillMaxWidth()) {
@@ -322,7 +342,7 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
                                         stringResource(R.string.break_line, Fmt.timeOfDay(b.startMs), Fmt.timeOfDay(b.endMs), Fmt.minutes(b.durationMs)),
                                         fontSize = 15.sp,
                                     )
-                                    RefillLines(tl.refill(b), prefs)
+                                    RefillLines(tl.refill(b), prefs.tank, prices.charging(b.startMs, tl.lat[b.afterIndex], tl.lon[b.afterIndex]), prices.fuel)
                                     if (b.gapDistanceM > 50) {
                                         Text(
                                             stringResource(R.string.break_moved, Fmt.distance(b.gapDistanceM)),
@@ -360,6 +380,16 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
                     Panel(Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.trip_video_title), fontWeight = FontWeight.SemiBold)
                         Text(stringResource(R.string.trip_video_hint), fontSize = 13.sp, color = AppColors.Muted)
+                        BigButton(stringResource(R.string.trip_video_watch), {
+                            val s = sync
+                            // Where there is no picture at the cursor, from the first one on.
+                            if (s != null && s.at(carAxis.doubleValue) == null) s.covered.firstOrNull()?.let { seek(tl.axisMs[it.first]) }
+                            showVideo = true
+                            rate = 1
+                            full = true
+                            playing = true
+                        }, Modifier.fillMaxWidth())
+                        StreetsButton(tl, streetsLoaded) { streetsLoaded++ }
                         if (recorded.isNotEmpty()) {
                             val kept = recorded.all { it.kind == Clip.Kind.KEPT }
                             BigOutlinedButton(stringResource(if (kept) R.string.trip_video_unkeep else R.string.trip_video_keep), {
@@ -433,7 +463,7 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
 
 /** One line across the whole screen with what matters most about the trip. */
 @Composable
-private fun TripSummary(tl: Timeline, journey: JourneyItem?, onBack: () -> Unit) {
+private fun TripSummary(tl: Timeline, journey: JourneyItem?, title: String?, onBack: () -> Unit) {
     val total = remember(tl) { tl.total() }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppColors.Panel).padding(10.dp),
@@ -442,7 +472,7 @@ private fun TripSummary(tl: Timeline, journey: JourneyItem?, onBack: () -> Unit)
     ) {
         BigOutlinedButton(stringResource(R.string.btn_back), onBack)
         Column(Modifier.weight(1.9f)) {
-            Text(stringResource(R.string.summary_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(title ?: stringResource(R.string.summary_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 Fmt.date(tl.startMs) + "  " + Fmt.timeOfDay(tl.startMs) + " – " + Fmt.timeOfDay(tl.endMs) +
                     (journey?.let { if (it.isMerged) "  ·  " + stringResource(R.string.badge_parts, it.segments.size) else "" } ?: ""),
@@ -462,6 +492,42 @@ private fun TripSummary(tl: Timeline, journey: JourneyItem?, onBack: () -> Unit)
             Fmt.energy(total), Modifier.weight(2.1f), 20.sp,
         )
         Stat(stringResource(R.string.label_fuel), Fmt.litres(total.fuelMl), Modifier.weight(1f), 20.sp)
+    }
+}
+
+/** Offers to load the road names of the parts of the trip the map has not shown yet. Nothing is loaded unasked. */
+@Composable
+private fun StreetsButton(tl: Timeline, loaded: Int, onLoaded: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    val missing by produceState(emptyList<TileId>(), tl, loaded) { value = withContext(Dispatchers.IO) { Streets.missing(context, tl) } }
+    if (missing.isEmpty()) return
+    Text(stringResource(R.string.streets_missing), fontSize = 13.sp, color = AppColors.Muted)
+    BigOutlinedButton(stringResource(if (busy) R.string.streets_loading else R.string.streets_get, Streets.megabytes(missing.size)), {
+        if (!busy) {
+            busy = true
+            scope.launch {
+                withContext(Dispatchers.IO) { for (t in missing) if (!MapFiles.fetchRoads(context, t.x, t.y)) break }
+                busy = false
+                onLoaded()
+            }
+        }
+    }, Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun ScorePanel(j: JourneyItem) {
+    val style = j.style ?: return
+    val score = j.score ?: return
+    Panel(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.score_title), fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth()) {
+            Stat(stringResource(R.string.label_score), "$score / 100", Modifier.weight(1f), 20.sp)
+            Stat(stringResource(R.string.label_brakes), style.brakes.toString(), Modifier.weight(1f), 20.sp)
+            Stat(stringResource(R.string.label_launches), style.launches.toString(), Modifier.weight(1f), 20.sp)
+        }
+        Text(stringResource(R.string.score_hint), fontSize = 13.sp, color = AppColors.Muted)
     }
 }
 
@@ -493,7 +559,7 @@ private class Row3(val label: String, val show: (Stats) -> String)
  * after / whole). Rows with nothing to show in any column, such as energy without car data, are left out.
  */
 @Composable
-private fun StatsTable(tl: Timeline, cursor: Int, range: IntRange?, prefs: Prefs) {
+private fun StatsTable(tl: Timeline, cursor: Int, range: IntRange?, elec: Double, fuel: Double) {
     val last = tl.size - 1
     val columns: List<Pair<String, Stats>> = if (range == null) {
         listOf(
@@ -509,8 +575,6 @@ private fun StatsTable(tl: Timeline, cursor: Int, range: IntRange?, prefs: Prefs
             stringResource(R.string.col_total) to tl.total(),
         )
     }
-    val elec = prefs.electricPrice.toDouble()
-    val fuel = prefs.fuelPrice.toDouble()
     val rows = listOf(
         Row3(stringResource(R.string.label_distance)) { Fmt.distance(it.distanceM) },
         Row3(stringResource(R.string.label_time)) { Fmt.duration(it.durationMs) },

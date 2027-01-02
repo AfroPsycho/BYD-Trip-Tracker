@@ -28,6 +28,7 @@ import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.video.Clip
 import io.github.afropsycho.bydtriptracker.data.AppDatabase
 import io.github.afropsycho.bydtriptracker.data.Repository
+import io.github.afropsycho.bydtriptracker.data.TripFill
 import io.github.afropsycho.bydtriptracker.nav.BotLink
 import io.github.afropsycho.bydtriptracker.nav.Cluster
 import io.github.afropsycho.bydtriptracker.nav.IncomingRoutes
@@ -35,6 +36,8 @@ import io.github.afropsycho.bydtriptracker.nav.MusicVolume
 import io.github.afropsycho.bydtriptracker.nav.Navigator
 import io.github.afropsycho.bydtriptracker.vehicle.CarProvider
 import io.github.afropsycho.bydtriptracker.vehicle.VehicleProvider
+import io.github.afropsycho.bydtriptracker.maps.PlaceWriter
+import io.github.afropsycho.bydtriptracker.maps.RouteKeeper
 import io.github.afropsycho.bydtriptracker.video.EngineControl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +77,7 @@ class RecordingService : Service(), LocationListener {
         alerts = TripAlerts(this, Repository(this), Prefs(this)) { work -> scope.launch { work() } }
         recorder = Recorder(AppDatabase.get(this).tripDao(), Prefs(this), vehicle, EngineControl.boot(this)) { journeyId, continues ->
             scope.launch { alerts.tripFinished(journeyId, continues) }
+            scope.launch { TripFill.run(this@RecordingService) }
         }
         RecorderState.update { it.copy(status = RecStatus.WAITING, source = vehicle.name, vehicleData = vehicle.providesVehicleData) }
 
@@ -93,6 +97,8 @@ class RecordingService : Service(), LocationListener {
         scope.launch {
             recorder.restore(System.currentTimeMillis())
             startListening()
+            launch { TripFill.run(this@RecordingService) }
+            var nextPurge = 0L
             var nextTick = SystemClock.elapsedRealtime() + TICK_MS
             val measure = MeasureLog(this@RecordingService)
             var nextMeasure = 0L
@@ -101,6 +107,11 @@ class RecordingService : Service(), LocationListener {
                 recorder.onVehicle()
                 events.driving = recorder.isRecording
                 events.onCar(vehicle.read())
+                if (SystemClock.elapsedRealtime() >= nextPurge) {
+                    nextPurge = SystemClock.elapsedRealtime() + PURGE_MS
+                    launch(Dispatchers.IO) { RouteKeeper.purge(this@RecordingService) }
+                }
+                launch(Dispatchers.IO) { PlaceWriter.tick(this@RecordingService, RecorderState.live.value) }
                 launch(Dispatchers.Main) {
                     val live = RecorderState.live.value
                     Navigator.tick(if (live.vehicleData) live.speedKmh else null, live.gear)
@@ -272,6 +283,7 @@ class RecordingService : Service(), LocationListener {
         const val EXTRA_BY = "by"
         private const val VEHICLE_MS = 500L
         private const val MEASURE_MS = 950L
+        private const val PURGE_MS = 3_600_000L
         private const val TICK_MS = 30_000L
         private const val GPS_LOST_MS = 10_000L
         const val ACTION_RETRY_LOCATION = "io.github.afropsycho.bydtriptracker.RETRY_LOCATION"

@@ -44,7 +44,7 @@ import io.github.afropsycho.bydtriptracker.recorder.RecordingService
 import java.util.Locale
 
 @Composable
-fun SettingsScreen(onLanguageChanged: () -> Unit, onOffline: () -> Unit) {
+fun SettingsScreen(onLanguageChanged: () -> Unit, onDiagnostics: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     var language by remember { mutableStateOf(prefs.language) }
@@ -70,6 +70,22 @@ fun SettingsScreen(onLanguageChanged: () -> Unit, onOffline: () -> Unit) {
                             }
                         },
                         label = { Text(label) },
+                    )
+                }
+            }
+        }
+
+        Panel(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.set_theme), fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((code, label) in listOf("dark" to R.string.theme_dark, "light" to R.string.theme_light, "auto" to R.string.theme_auto)) {
+                    FilterChip(
+                        selected = AppColors.theme == code,
+                        onClick = {
+                            prefs.theme = code
+                            AppColors.theme = code
+                        },
+                        label = { Text(stringResource(label)) },
                     )
                 }
             }
@@ -102,6 +118,9 @@ fun SettingsScreen(onLanguageChanged: () -> Unit, onOffline: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NumberField(stringResource(R.string.set_price_kwh), prefs.electricPrice.toDouble(), Modifier.weight(1f)) {
                     prefs.electricPrice = it.toFloat()
+                }
+                NumberField(stringResource(R.string.set_price_station), prefs.stationPrice.toDouble(), Modifier.weight(1f)) {
+                    prefs.stationPrice = it.toFloat()
                 }
                 NumberField(stringResource(R.string.set_price_litre), prefs.fuelPrice.toDouble(), Modifier.weight(1f)) {
                     prefs.fuelPrice = it.toFloat()
@@ -141,12 +160,6 @@ fun SettingsScreen(onLanguageChanged: () -> Unit, onOffline: () -> Unit) {
 
         NavSettingsPanel()
 
-        Panel(Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.offline_title), fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.offline_hint), fontSize = 13.sp, color = AppColors.Muted)
-            BigOutlinedButton(stringResource(R.string.offline_open), onOffline)
-        }
-
         BotSettingsPanel()
 
         Panel(Modifier.fillMaxWidth()) {
@@ -169,6 +182,12 @@ fun SettingsScreen(onLanguageChanged: () -> Unit, onOffline: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(stringResource(R.string.set_map_restart), fontSize = 13.sp, color = AppColors.Muted)
+        }
+
+        Panel(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.nav_diag), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.set_diag_hint), fontSize = 13.sp, color = AppColors.Muted)
+            BigOutlinedButton(stringResource(R.string.set_diag_open), onDiagnostics)
         }
     }
 }

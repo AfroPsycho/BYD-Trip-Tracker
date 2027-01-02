@@ -14,13 +14,14 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.TimeZone
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
 /**
  * The engine's own line to the person's Telegram bot, because the app itself does not run while the
- * car is off. It tells that something happened, never sends a picture or a video, and can be told one
- * thing only: to switch the sentry on or off.
+ * car is off. It tells in words that something happened, and can be told two things only: to switch
+ * the sentry on or off, and to send one clip, after the person was told its size and said yes.
  */
 class EngineLink(private val address: String, private val token: String) {
     private val events = ArrayList<JSONObject>()
@@ -49,10 +50,15 @@ class EngineLink(private val address: String, private val token: String) {
         }
     }
 
-    fun tell(kind: String, detail: String) {
+    /** [sentry] is null where it makes no difference; [atUp] is when it happened, on the uptime clock. */
+    fun tell(kind: String, detail: String, sentry: Boolean? = null, atUp: Long = SystemClock.elapsedRealtime(), place: PlaceNote? = null) {
+        val e = JSONObject().put("id", "${SystemClock.elapsedRealtimeNanos()}").put("kind", kind).put("detail", detail)
+            .put("at", System.currentTimeMillis() - (SystemClock.elapsedRealtime() - atUp)).put("zone", TimeZone.getDefault().id)
+        if (sentry != null) e.put("sentry", sentry)
+        if (place != null) e.put("lat", place.lat).put("lon", place.lon).put("street", place.street)
         synchronized(events) {
             if (events.size > 50) events.removeAt(0)
-            events.add(JSONObject().put("id", "${SystemClock.elapsedRealtimeNanos()}").put("kind", kind).put("detail", detail).put("at", System.currentTimeMillis()))
+            events.add(e)
         }
         wake.release()
     }

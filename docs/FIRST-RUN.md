@@ -16,7 +16,7 @@ Sorun görürseniz ekran görüntüsü ve ne yaptığınızı gönderin.
 
 ## Teşhis raporu
 
-1. Soldaki menüden **Teşhis** → **Teşhisi çalıştır**. Birkaç saniye sürer.
+1. **Ayarlar** → **Teşhis** → **Teşhisi çalıştır**. Birkaç saniye sürer.
 2. Rapor ekranda görünür ve ayrıca şu dosyaya kaydedilir:
    `Android/data/io.github.afropsycho.bydtriptracker/files/diagnostics/byd-trip-tracker-diagnostics.txt`
    (USB belleğe kopyalayabilirsiniz). **Raporu paylaş** düğmesi de vardır; paylaşım uygulaması yoksa dosyayı USB ile alın.
@@ -43,4 +43,4 @@ Neden önemli: eğer bu yöntem gerçek sayılar döndürürse araç verisini **
 
 **Car test list:** install via USB, grant location, switch BYD's *Disable background Apps* OFF and restart, check that the gear letter next to the speed is right, select D (recording starts at once) and P (it ends and the summary appears), allow the end-of-drive window in Settings, compare electricity and fuel with the car's own trip screen, open the trip in *Trips*, try merge and split, reboot the head unit and check it starts by itself.
 
-**Diagnostics:** *Diagnostics → Run diagnostics*. The report is shown and saved to `Android/data/io.github.afropsycho.bydtriptracker/files/diagnostics/byd-trip-tracker-diagnostics.txt`; share it or copy it over USB. It contains the car model and software build, visible BYD packages, ADB state and which vehicle classes could or could not be read. It does not include your trips, location or chassis number, but it lists the current values of whatever car getters could be read, and I cannot know in advance what those are, so glance through it before sending. `missing` lines are useful too, and `SecurityException` means a permission is needed, which phase 2 will handle through the car's ADB bridge.
+**Diagnostics:** *Settings → Diagnostics → Run diagnostics*. The report is shown and saved to `Android/data/io.github.afropsycho.bydtriptracker/files/diagnostics/byd-trip-tracker-diagnostics.txt`; share it or copy it over USB. It contains the car model and software build, visible BYD packages, ADB state and which vehicle classes could or could not be read. It does not include your trips, location or chassis number, but it lists the current values of whatever car getters could be read, and I cannot know in advance what those are, so glance through it before sending. `missing` lines are useful too, and `SecurityException` means a permission is needed, which phase 2 will handle through the car's ADB bridge.

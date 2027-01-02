@@ -277,9 +277,12 @@ fun NavMap(
         while (true) {
             val t = if (glide) (withFrameNanos { it } - start) / 1e9 else 1.0
             val u = t.coerceIn(0.0, 1.0)
+            // The next position is late: on in the same direction for a moment, instead of standing still.
+            val onM = if (glide && to.speedKmh > 5) (t - 1).coerceIn(0.0, LATE_S) * to.speedKmh / 3.6 else 0.0
+            val way = Math.toRadians(to.headingDeg)
             val pose = CarPose(
-                from.lat + (to.lat - from.lat) * u,
-                from.lon + (to.lon - from.lon) * u,
+                from.lat + (to.lat - from.lat) * u + onM * Math.cos(way) / M_PER_DEG,
+                from.lon + (to.lon - from.lon) * u + onM * Math.sin(way) / (M_PER_DEG * Math.cos(Math.toRadians(to.lat))),
                 turned(from.headingDeg, to.headingDeg, u),
                 to.speedKmh,
             )
@@ -304,13 +307,15 @@ fun NavMap(
                     ),
                 )
             }
-            if (u >= 1.0) break
+            if (!glide || t >= 1 + (if (to.speedKmh > 5) LATE_S else 0.0)) break
         }
     }
 
     MapFrame(holder, modifier)
 }
 
+private const val LATE_S = 1.5
+private const val M_PER_DEG = 111_195.0
 private const val DRIVEN_STEP_M = 2_000.0
 
 /** Closer in town, further out on the motorway. */

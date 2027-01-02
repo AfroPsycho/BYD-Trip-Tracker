@@ -17,7 +17,8 @@ class Footage(
     private val boot: Int,
     private val slices: Boolean,
     private val encoder: () -> AvEncoder?,
-    private val onClip: (Clip) -> Unit,
+    /** A clip is finished. For a flagged one also when it was flagged, on the uptime clock, and where the car was then. */
+    private val onClip: (Clip, Long, PlaceNote?) -> Unit,
     private val onError: (String) -> Unit,
 ) {
     private val ring = PacketRing(BEFORE_US + 1_000_000)
@@ -25,6 +26,8 @@ class Footage(
     private var clip: Mp4Writer? = null
     private var clipReason = Clip.Reason.NONE
     private var clipUntilUs = 0L
+    private var flagUp = 0L
+    private var flagPlace: PlaceNote? = null
     private var clipBytes = 0L
     private var closed = false
     private var count = 0
@@ -71,6 +74,8 @@ class Footage(
             val n = open(e)
             clip = n
             clipReason = reason
+            flagUp = nowUs / 1000
+            flagPlace = files.readPlace()
             clipUntilUs = nowUs + AFTER_US
             val earlier = ring.packets()
             earlier.forEach(n::write)
@@ -93,7 +98,7 @@ class Footage(
         }
         val startUp = first / 1000
         val c = Clip(boot, startUp, last / 1000 + 1000 / Grabber.FPS, System.currentTimeMillis() - (SystemClock.elapsedRealtime() - startUp), kind, reason)
-        if (w.file.renameTo(files.file(c))) onClip(c) else w.file.delete()
+        if (w.file.renameTo(files.file(c))) onClip(c, flagUp, flagPlace) else w.file.delete()
     }
 
     private fun closeSlice() {

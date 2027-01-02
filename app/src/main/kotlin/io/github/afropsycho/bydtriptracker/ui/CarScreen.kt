@@ -30,8 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.CarInfo
+import io.github.afropsycho.bydtriptracker.core.Parking
 import io.github.afropsycho.bydtriptracker.core.Tyres
 import io.github.afropsycho.bydtriptracker.data.JourneyItem
 import io.github.afropsycho.bydtriptracker.data.Repository
@@ -83,6 +85,7 @@ fun CarScreen(repo: Repository) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CarSummary(Modifier.fillMaxWidth())
                 VoltPanel(history)
+                ParkPanel(repo, history)
                 UsePanel(i, journeys)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -165,6 +168,41 @@ private fun UsePanel(i: CarInfo, journeys: List<JourneyItem>) = Panel(Modifier.f
         Row(Modifier.fillMaxWidth()) {
             Stat(stringResource(R.string.car_says), Fmt.kwhPer100(car), Modifier.weight(1f), 18.sp)
             Stat(stringResource(R.string.app_says), Fmt.kwhPer100(own), Modifier.weight(1f), 18.sp)
+        }
+    }
+}
+
+/** What the battery loses while the car stands, with sentry and without. */
+@Composable
+private fun ParkPanel(repo: Repository, volts: List<Pair<Long, Double>>) = Panel(Modifier.fillMaxWidth()) {
+    val context = LocalContext.current
+    val parks by repo.parkings.collectAsState(emptyList())
+    val kwh = remember { Prefs(context).batteryKwh.toDouble() }
+    fun rate(list: List<Parking>): String {
+        val p = Parking.lostPctPerHour(list.filter { it.hours >= 1 }) ?: return Fmt.DASH
+        return "%" + Fmt.num(p, 1) + "  (" + Fmt.num(p / 100 * kwh * 1000, 0) + " W)"
+    }
+    // The reading closest to the moment, if there is one within a quarter of an hour.
+    fun volt(ms: Long) = volts.minByOrNull { kotlin.math.abs(it.first - ms) }?.takeIf { kotlin.math.abs(it.first - ms) < 900_000 }?.let { Fmt.num(it.second, 1) } ?: Fmt.DASH
+    Text(stringResource(R.string.park_title), fontWeight = FontWeight.SemiBold)
+    if (parks.isEmpty()) {
+        Text(stringResource(R.string.park_none), color = AppColors.Muted)
+        return@Panel
+    }
+    Text(stringResource(R.string.park_hint), fontSize = 13.sp, color = AppColors.Muted)
+    Row(Modifier.fillMaxWidth()) {
+        Stat(stringResource(R.string.park_sentry), rate(parks.filter { it.sentry == true }), Modifier.weight(1f), 18.sp)
+        Stat(stringResource(R.string.park_plain), rate(parks.filter { it.sentry == false }), Modifier.weight(1f), 18.sp)
+    }
+    for (p in parks.take(6)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1.5f)) {
+                Text(Fmt.dateTime(p.startMs), fontSize = 14.sp)
+                val watched = when (p.sentry) { true -> R.string.park_sentry; false -> R.string.park_plain; null -> null }
+                Text(Fmt.minutes(p.endMs - p.startMs) + (watched?.let { "  ·  " + stringResource(it) } ?: ""), fontSize = 13.sp, color = AppColors.Muted)
+            }
+            Text(Fmt.percent(p.fromPct) + " → " + Fmt.percent(p.toPct), fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text("12 V: " + volt(p.startMs) + " → " + volt(p.endMs), fontSize = 14.sp, modifier = Modifier.weight(1.2f))
         }
     }
 }

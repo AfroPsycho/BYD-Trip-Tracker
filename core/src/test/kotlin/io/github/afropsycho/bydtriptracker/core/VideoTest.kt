@@ -6,10 +6,14 @@ package io.github.afropsycho.bydtriptracker.core
 import io.github.afropsycho.bydtriptracker.core.adb.AdbClient
 import io.github.afropsycho.bydtriptracker.core.adb.NotAllowed
 import io.github.afropsycho.bydtriptracker.core.video.BrakeDetector
+import io.github.afropsycho.bydtriptracker.core.video.CarMoment
 import io.github.afropsycho.bydtriptracker.core.video.Clip
+import io.github.afropsycho.bydtriptracker.core.video.Duty
+import io.github.afropsycho.bydtriptracker.core.video.DutyRule
 import io.github.afropsycho.bydtriptracker.core.video.ExportPlan
 import io.github.afropsycho.bydtriptracker.core.video.Lens
 import io.github.afropsycho.bydtriptracker.core.video.MotionDetector
+import io.github.afropsycho.bydtriptracker.core.video.Near
 import io.github.afropsycho.bydtriptracker.core.video.PowerGuard
 import io.github.afropsycho.bydtriptracker.core.video.Sensitivity
 import io.github.afropsycho.bydtriptracker.core.video.ShockDetector
@@ -109,6 +113,102 @@ class VideoTest {
         assertEquals(28_000L, hidden.pieces.first().axisMs)
         assertTrue(ExportPlan.of(t, s, 0, 20_000, true).pieces.isEmpty())
         assertTrue(ExportPlan.of(t, VideoSync(t, emptyList()), 0, 100_000, false).pieces.isEmpty())
+    }
+
+    @Test
+    fun aVideoKnowsItsPlaceOnTheTrip() {
+        val t = Timeline(listOf(fixes(100, 1_000_000, 50_000, 3), fixes(50, 5_000_000, 7_000, 4)))
+        val c = clip(40_000, 100_000)
+        val s = VideoSync(t, listOf(c))
+        val offset = s.at(30_500.0)!!.offsetMs
+        assertEquals(30_500.0, VideoSync.axisOf(t, c, offset)!!, 1.0)
+        // Before the trip began, and under another start of the head unit.
+        assertNull(VideoSync.axisOf(t, c, 0))
+        assertNull(VideoSync.axisOf(t, clip(40_000, 100_000, boot = 9), 20_000))
+    }
+
+    @Test
+    fun onlyTheSameNetworkCounts() {
+        fun ip(s: String) = InetAddress.getByName(s).address
+        assertTrue(Near.same(ip("192.168.43.1"), ip("192.168.43.77"), 24))
+        assertFalse(Near.same(ip("192.168.43.1"), ip("192.168.44.1"), 24))
+        assertTrue(Near.same(ip("10.0.0.1"), ip("10.0.3.9"), 22))
+        assertFalse(Near.same(ip("10.0.0.1"), ip("10.0.4.9"), 22))
+        assertFalse(Near.same(ip("10.0.0.1"), ip("fe80::1"), 8))
+        assertFalse(Near.same(ip("10.0.0.1"), ip("10.0.0.2"), 0))
+    }
+
+    // ---------- dashcam or sentry ----------
+
+    private class Car(hours: Int = 4) {
+        val ended = ArrayList<PowerGuard.Stop>()
+        val rule = DutyRule({ hours })
+        var now = Duty.NONE
+        var t = 0L
+
+        /** [s] seconds in this state; what is done at the end of it. */
+        fun run(s: Int, gear: Char?, on: Boolean?, volts: Double? = 13.2, kmh: Double = 0.0, pct: Double = 60.0, dashcam: Boolean = true, sentry: Boolean = true): Duty {
+            repeat(s) {
+                t += 1000
+                now = rule.next(CarMoment(t, gear != null, gear == 'P', gear == 'N', kmh, on, on?.not(), volts, pct), dashcam, sentry, now) { ended.add(it) }
+            }
+            return now
+        }
+    }
+
+    @Test
+    fun dashcamFromDriveToParkAndSentryAfter() {
+        val c = Car()
+        assertEquals(Duty.SENTRY, c.run(5, 'P', true))
+        assertTrue(c.rule.manned)
+        assertEquals(Duty.DRIVE, c.run(1, 'D', true))
+        assertEquals(Duty.DRIVE, c.run(900, 'D', true))
+        assertEquals(Duty.DRIVE, c.run(60, 'N', true))
+        assertEquals(Duty.DRIVE, c.run(5, 'R', true))
+        assertEquals(Duty.SENTRY, c.run(1, 'P', true))
+        // Through switching off without a break, and the guard only after half a minute.
+        for (i in 1..120) assertEquals("second $i", Duty.SENTRY, c.run(1, 'P', false))
+        assertFalse(c.rule.manned)
+        assertEquals(c.t - 89_000 + 4 * 3_600_000L, c.rule.sentryUntilUp)
+        assertEquals(Duty.DRIVE, c.run(2, 'D', true))
+        assertEquals(0L, c.rule.sentryUntilUp)
+    }
+
+    @Test
+    fun eachOfTheTwoWorksAlone() {
+        val c = Car()
+        assertEquals(Duty.NONE, c.run(5, 'D', true, dashcam = false))
+        assertEquals(Duty.SENTRY, c.run(5, 'P', true, dashcam = false))
+        val d = Car()
+        assertEquals(Duty.DRIVE, d.run(5, 'D', true, sentry = false))
+        assertEquals(Duty.NONE, d.run(5, 'P', true, sentry = false))
+        assertEquals(Duty.NONE, d.run(100, 'P', false, sentry = false))
+    }
+
+    @Test
+    fun sentryEndsForTheBatteryAndBeginsAgainWithTheCar() {
+        val c = Car()
+        c.run(5, 'P', true)
+        assertEquals(Duty.SENTRY, c.run(300, 'P', false))
+        assertEquals(Duty.NONE, c.run(1_800, 'P', false, volts = 11.5))
+        assertEquals(listOf(PowerGuard.Stop.LOW_12V), c.ended)
+        assertEquals("LOW_12V", c.rule.stopped)
+        assertEquals(Duty.NONE, c.run(60, 'P', false, volts = 13.0))
+        assertEquals(Duty.SENTRY, c.run(1, 'P', true))
+        assertEquals("", c.rule.stopped)
+        val t = Car(hours = 1)
+        t.run(5, 'P', true)
+        t.run(3_700, 'P', false)
+        assertEquals(listOf(PowerGuard.Stop.TIME), t.ended)
+    }
+
+    @Test
+    fun withoutAGearTheSpeedTells() {
+        val c = Car()
+        assertEquals(Duty.NONE, c.run(5, null, null))
+        assertEquals(Duty.DRIVE, c.run(5, null, null, kmh = 30.0))
+        assertEquals(Duty.DRIVE, c.run(200, null, null))
+        assertEquals(Duty.NONE, c.run(200, null, null))
     }
 
     @Test

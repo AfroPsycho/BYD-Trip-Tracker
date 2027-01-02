@@ -25,6 +25,21 @@ class Prefs(context: Context) {
         get() = sp.getFloat("electricPrice", 0f)
         set(v) = sp.edit().putFloat("electricPrice", v).apply()
 
+    /** The same at a charging station. 0: as at home. */
+    var stationPrice: Float
+        get() = sp.getFloat("stationPrice", 0f)
+        set(v) = sp.edit().putFloat("stationPrice", v).apply()
+
+    /** Where the charge of the stop that began at [startMs] happened, when it was chosen by hand. */
+    fun chargedAtHome(startMs: Long): Boolean? = if (sp.contains("charge:$startMs")) sp.getBoolean("charge:$startMs", true) else null
+
+    fun setChargedAtHome(startMs: Long, home: Boolean) = sp.edit().putBoolean("charge:$startMs", home).apply()
+
+    /** "dark", "light", or "auto" for what the car itself shows. */
+    var theme: String
+        get() = sp.getString("theme", "dark") ?: "dark"
+        set(v) = sp.edit().putString("theme", v).apply()
+
     /** Price of one litre of fuel in TL. 0 means unknown: no fuel cost is shown. */
     var fuelPrice: Float
         get() = sp.getFloat("fuelPrice", 0f)
@@ -85,11 +100,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("navMuted", false)
         set(v) = sp.edit().putBoolean("navMuted", v).apply()
 
-    /** Offline packs are big: by default they are not fetched over mobile data. */
-    var offlineWifiOnly: Boolean
-        get() = sp.getBoolean("offlineWifiOnly", true)
-        set(v) = sp.edit().putBoolean("offlineWifiOnly", v).apply()
-
     /** Stop the music while a sentence is spoken, instead of only turning it down. */
     var voicePausesMusic: Boolean
         get() = sp.getBoolean("voicePausesInstead", false)
@@ -104,6 +114,24 @@ class Prefs(context: Context) {
     var clusterCard: Boolean
         get() = sp.getBoolean("clusterCard", false)
         set(v) = sp.edit().putBoolean("clusterCard", v).apply()
+
+    /** How videos were last watched: with the map, with the picture, and which camera (0 is all four). */
+    var videoMap: Boolean
+        get() = sp.getBoolean("videoMap", true)
+        set(v) = sp.edit().putBoolean("videoMap", v).apply()
+
+    var videoPicture: Boolean
+        get() = sp.getBoolean("videoPicture", true)
+        set(v) = sp.edit().putBoolean("videoPicture", v).apply()
+
+    var videoCamera: Int
+        get() = sp.getInt("videoCamera", 0).coerceIn(0, 4)
+        set(v) = sp.edit().putInt("videoCamera", v).apply()
+
+    /** The folder picked last for exported videos, as a document tree address. */
+    var exportFolder: String
+        get() = sp.getString("exportFolder", "") ?: ""
+        set(v) = sp.edit().putString("exportFolder", v).apply()
 
     var setupSeen: Boolean
         get() = sp.getBoolean("setupSeen", false)

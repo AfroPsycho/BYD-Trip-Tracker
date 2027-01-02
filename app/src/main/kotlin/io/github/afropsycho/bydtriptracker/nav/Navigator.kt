@@ -20,6 +20,7 @@ import io.github.afropsycho.bydtriptracker.core.nav.RouteTracker
 import io.github.afropsycho.bydtriptracker.core.nav.Spoken
 import io.github.afropsycho.bydtriptracker.core.nav.Stops
 import io.github.afropsycho.bydtriptracker.core.nav.VoicePlan
+import io.github.afropsycho.bydtriptracker.maps.RouteKeeper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -177,6 +178,7 @@ object Navigator {
         end()
         _state.value = NavState()
         remember()
+        app?.let { RouteKeeper.end(it) }
     }
 
     private fun end() {
@@ -260,6 +262,7 @@ object Navigator {
                 stops, old.stopsDone, route = route, problem = a.problem, traffic = a.tomTom, driven = drivenSoFar(old), fix = old.fix,
             )
             if (f != null) follow(f)
+            app?.let { RouteKeeper.begin(it, route, stops) }
         }
     }
 
@@ -394,6 +397,7 @@ object Navigator {
         say(Spoken(listOf(phrases.arrived)))
         _state.value = NavState(arrivedAt = to)
         remember()
+        app?.let { RouteKeeper.end(it) }
     }
 
     private var prepared: Spoken? = null

@@ -4,6 +4,7 @@
 package io.github.afropsycho.bydtriptracker.video
 
 import io.github.afropsycho.bydtriptracker.core.video.Clip
+import io.github.afropsycho.bydtriptracker.core.video.Near
 import io.github.afropsycho.bydtriptracker.core.video.VideoGroup
 import org.json.JSONArray
 import org.json.JSONObject
@@ -15,7 +16,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.net.Inet4Address
-import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -70,7 +70,7 @@ class WebServer(private val files: VideoFiles, private val config: () -> EngineC
     }
 
     fun address(): String = try {
-        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback && !MOBILE.containsMatchIn(it.name) }
             .sortedBy { if (it.name.startsWith("wlan") || it.name.startsWith("ap")) 0 else 1 }
             .flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.let { "http://${it.hostAddress}:$PORT" } ?: ""
     } catch (_: IOException) {
@@ -87,11 +87,18 @@ class WebServer(private val files: VideoFiles, private val config: () -> EngineC
 
     private class Request(val method: String, val path: String, val query: String, val headers: Map<String, String>, val body: String)
 
-    private fun near(a: InetAddress) = a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress || (a.address.size == 16 && a.address[0].toInt() and 0xFE == 0xFC)
+    /** Only a device of the very network the call came in by, never one behind a router or the mobile network. */
+    private fun near(s: Socket): Boolean {
+        val a = s.inetAddress
+        if (a.isLoopbackAddress) return true
+        val own = NetworkInterface.getByInetAddress(s.localAddress) ?: return false
+        if (MOBILE.containsMatchIn(own.name)) return false
+        return own.interfaceAddresses.any { Near.same(it.address.address, a.address, it.networkPrefixLength.toInt()) }
+    }
 
     private fun serve(s: Socket) {
         try {
-            if (!near(s.inetAddress)) return
+            if (!near(s)) return
             s.soTimeout = 15_000
             val r = read(s.getInputStream()) ?: return
             val out = BufferedOutputStream(s.getOutputStream(), 64 * 1024)
@@ -255,6 +262,9 @@ class WebServer(private val files: VideoFiles, private val config: () -> EngineC
 
     private companion object {
         const val PORT = 8765
+
+        /** The names Android gives to the modem. The page is never offered there. */
+        private val MOBILE = Regex("^(rmnet|ccmni|ppp|seth|wwan|tun|v4-)")
         const val HTML = "text/html; charset=utf-8"
         const val HEAD = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>BYD Trip Tracker</title><style>" +
             "body{font:16px system-ui;background:#101418;color:#e6eaee;max-width:60em;margin:0 auto;padding:1em}button,input,a.b{font:inherit;padding:.6em 1em;border-radius:.5em;border:1px solid #3a4550;" +

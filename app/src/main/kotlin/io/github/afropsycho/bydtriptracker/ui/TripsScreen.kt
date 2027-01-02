@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +51,8 @@ fun TripsScreen(repo: Repository, onOpen: (Long) -> Unit) {
     val prefs = remember { Prefs(context) }
     val scope = rememberCoroutineScope()
     val journeys by repo.journeys.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val book = rememberBook()
 
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
@@ -155,11 +158,12 @@ fun TripsScreen(repo: Repository, onOpen: (Long) -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (selecting) Checkbox(checked = isSel, onCheckedChange = null)
-                        Column(Modifier.weight(1.4f)) {
+                        Column(Modifier.weight(2f)) {
                             Text(
                                 Fmt.timeOfDay(j.startMs) + " – " + Fmt.timeOfDay(j.endMs),
                                 fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                             )
+                            book.fromTo(j)?.let { Text(it, fontSize = 15.sp, color = AppColors.Accent, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (j.isMerged) Chip(stringResource(R.string.badge_parts, j.segments.size), AppColors.Speed)
                                 if (j.isOpen) Chip(stringResource(R.string.badge_recording), AppColors.Accent)
@@ -169,6 +173,7 @@ fun TripsScreen(repo: Repository, onOpen: (Long) -> Unit) {
                         Stat(stringResource(R.string.label_time), Fmt.duration(stats.durationMs), Modifier.weight(1f))
                         Stat(stringResource(R.string.label_avg_speed), Fmt.speed(stats.avgSpeedKmh), Modifier.weight(1f))
                         Stat(stringResource(R.string.label_max_speed), Fmt.speed(stats.maxSpeedKmh), Modifier.weight(1f))
+                        Stat(stringResource(R.string.label_score), j.score?.toString() ?: Fmt.DASH, Modifier.weight(0.6f))
                     }
                 }
             }

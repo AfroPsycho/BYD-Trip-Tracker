@@ -30,6 +30,22 @@ abstract class TripDao {
     @Query("SELECT * FROM marks WHERE segmentId IN (SELECT id FROM segments WHERE journeyId = :journeyId) ORDER BY tMs ASC")
     abstract suspend fun marksOf(journeyId: Long): List<MarkEntity>
 
+    /** Finished drives about which something is still to be worked out, the newest first. */
+    @Query("SELECT * FROM segments WHERE open = 0 AND (brakes IS NULL OR startPlace IS NULL OR endPlace IS NULL OR (sentry IS NULL AND endMs > :since)) ORDER BY startMs DESC")
+    abstract suspend fun unfilled(since: Long): List<SegmentEntity>
+
+    @Query("UPDATE segments SET brakes = :brakes, launches = :launches WHERE id = :id")
+    abstract suspend fun setStyle(id: Long, brakes: Int, launches: Int)
+
+    @Query("UPDATE segments SET startPlace = :place WHERE id = :id")
+    abstract suspend fun setStartPlace(id: Long, place: String)
+
+    @Query("UPDATE segments SET endPlace = :place WHERE id = :id")
+    abstract suspend fun setEndPlace(id: Long, place: String)
+
+    @Query("UPDATE segments SET sentry = :on WHERE id = :id")
+    abstract suspend fun setSentry(id: Long, on: Boolean)
+
     @Query("SELECT * FROM journeys")
     abstract fun observeJourneys(): Flow<List<JourneyEntity>>
 

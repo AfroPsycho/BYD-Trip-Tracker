@@ -126,6 +126,22 @@ data class EngineStatus(
     }
 }
 
+/** Where the car was last, as the app saw it. */
+data class PlaceNote(
+    val lat: Double,
+    val lon: Double,
+    /** Empty when it is not known. */
+    val street: String,
+    val atUp: Long,
+    val boot: Int,
+) {
+    fun toJson(): JSONObject = JSONObject().put("lat", lat).put("lon", lon).put("street", street).put("atUp", atUp).put("boot", boot)
+
+    companion object {
+        fun parse(s: String): PlaceNote = JSONObject(s).let { PlaceNote(it.getDouble("lat"), it.getDouble("lon"), it.optString("street"), it.optLong("atUp"), it.optInt("boot")) }
+    }
+}
+
 /** The folder that the app and the engine share. [root] lies in the app's folder on the shared storage. */
 class VideoFiles(val root: File) {
     val config = File(root, "config.json")
@@ -136,6 +152,7 @@ class VideoFiles(val root: File) {
     val live = File(root, "live.jpg")
     private val look = File(root, "look")
     private val flag = File(root, "flag")
+    private val place = File(root, "place.json")
 
     /** See VoltLog. */
     val volts = File(root, "volts.csv")
@@ -159,6 +176,14 @@ class VideoFiles(val root: File) {
     }
 
     fun writeStatus(s: EngineStatus) = replace(status, s.toJson().toString())
+
+    fun writePlace(p: PlaceNote) = replace(place, p.toJson().toString())
+
+    fun readPlace(): PlaceNote? = try {
+        PlaceNote.parse(place.readText())
+    } catch (_: Exception) {
+        null
+    }
 
     /** Asks for live pictures for the next seconds. */
     fun wantLook() = touch(look, "")

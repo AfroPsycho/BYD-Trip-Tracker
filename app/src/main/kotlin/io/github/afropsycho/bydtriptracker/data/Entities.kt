@@ -63,6 +63,14 @@ data class SegmentEntity(
     /** Kilometres the car counted as electric and as hybrid; it counts whole ones. */
     val evKm: Double? = null,
     val hevKm: Double? = null,
+    /** The streets it began and ended in. Null until looked up, empty when there is none with a name. */
+    val startPlace: String? = null,
+    val endPlace: String? = null,
+    /** Hard braking and hard acceleration; null until counted. */
+    val brakes: Int? = null,
+    val launches: Int? = null,
+    /** Whether sentry was switched on when the car was parked after this drive. */
+    val sentry: Boolean? = null,
 ) {
     fun toStats() = Stats(
         distanceM = distanceM,

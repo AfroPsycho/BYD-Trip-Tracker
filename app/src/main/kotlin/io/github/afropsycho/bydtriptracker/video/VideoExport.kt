@@ -3,7 +3,6 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.video
 
-import android.content.ContentValues
 import android.content.Context
 import android.graphics.SurfaceTexture
 import android.media.MediaCodec
@@ -11,25 +10,27 @@ import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
-import android.net.Uri
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
 import android.opengl.EGLExt
 import android.opengl.EGLSurface
-import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
-import android.provider.MediaStore
 import android.view.Surface
+import io.github.afropsycho.bydtriptracker.core.video.Clip
 import io.github.afropsycho.bydtriptracker.core.video.ExportPlan
 import io.github.afropsycho.bydtriptracker.recorder.RecorderState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -37,14 +38,14 @@ import kotlin.concurrent.thread
 sealed class ExportState {
     object Idle : ExportState()
     data class Running(val percent: Int) : ExportState()
-    data class Done(val name: String) : ExportState()
+    data class Done(val place: String) : ExportState()
     data class Failed(val why: Why, val detail: String = "") : ExportState()
 
     enum class Why { CANCELLED, MOVING, STORAGE, OTHER }
 }
 
 /**
- * Makes one MP4 of a part of a trip: one camera, straightened, with a small map, the speed and the time on top.
+ * Makes one MP4 of a part of a trip: one camera or all four, straightened, with a small map, the street, the speed and the time on top.
  * The recordings are only read. Works only while the car stands in P, and ends by itself when it no longer does.
  */
 object VideoExport {
@@ -57,7 +58,12 @@ object VideoExport {
     private class Stop(val why: ExportState.Why) : Exception()
 
     /** What the export is likely to take, in bytes. */
-    fun size(plan: ExportPlan): Long = plan.lengthMs * (RATE / 8) / 1_000 * 5 / 4
+    fun size(plan: ExportPlan, camera: Int): Long = plan.lengthMs * (rate(camera) / 8) / 1_000 * 5 / 4
+
+    private fun rate(camera: Int) = if (camera == 0) 9_000_000 else 5_000_000
+
+    /** Neither the format nor the usual file system of USB disks goes beyond 4 GB. */
+    const val LARGEST = 3_900_000_000L
 
     fun parked(): Boolean = RecorderState.live.value.let { if (it.gear != null) it.gear == "P" else it.speedKmh < 1 }
 
@@ -69,20 +75,28 @@ object VideoExport {
         if (_state.value !is ExportState.Running) _state.value = ExportState.Failed(ExportState.Why.OTHER, why)
     }
 
-    /** How wide the finished video will be. */
-    fun width(files: VideoFiles, plan: ExportPlan): Int = plan.pieces.firstOrNull()?.let { sizeOf(files.file(it.clip)).first / 2 / 16 * 16 } ?: throw IOException("no video")
+    /** One camera is a quarter of the picture. */
+    private fun side(of: Int, camera: Int) = of / (if (camera == 0) 1 else 2) / 16 * 16
 
-    /** [sticker] is null for the bare picture. */
+    /** How wide the finished video will be. */
+    fun width(files: VideoFiles, plan: ExportPlan, camera: Int): Int = plan.pieces.firstOrNull()?.let { side(sizeOf(files.file(it.clip)).first, camera) } ?: throw IOException("no video")
+
+    /** [camera] 0 is all four; [sticker] is null for the bare picture. */
+    fun start(context: Context, files: VideoFiles, plan: ExportPlan, camera: Int, target: ExportTarget, name: String, sticker: TripSticker?) = run(context) { c ->
+        save(c, target, name, size(plan, camera)) { work(files, plan, camera, sticker, it) }
+        target.placeOf(name)
+    }
+
+    /** One at a time. [job] gives the place where the result lies. */
     @Synchronized
-    fun start(context: Context, files: VideoFiles, plan: ExportPlan, camera: Int, name: String, sticker: TripSticker?) {
+    private fun run(context: Context, job: (Context) -> String) {
         if (_state.value is ExportState.Running) return
         cancelled = false
         _state.value = ExportState.Running(0)
         val c = context.applicationContext
         thread(name = "export") {
             _state.value = try {
-                save(c, name, plan) { work(files, plan, camera, sticker, it) }
-                ExportState.Done(name)
+                ExportState.Done(job(c))
             } catch (e: Stop) {
                 ExportState.Failed(e.why)
             } catch (e: Throwable) {
@@ -91,36 +105,46 @@ object VideoExport {
         }
     }
 
-    /** Into the head unit's own folder for films. Nobody sees the file before it is whole. */
-    private fun save(c: Context, name: String, plan: ExportPlan, work: (MediaMuxer) -> Unit) {
-        if (Environment.getExternalStorageDirectory().usableSpace < size(plan) + Engine.LITTLE_FREE) throw Stop(ExportState.Why.STORAGE)
-        val all = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val v = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, name)
-            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-            put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/$FOLDER")
-            put(MediaStore.Video.Media.IS_PENDING, 1)
-        }
-        val r = c.contentResolver
-        val uri: Uri = r.insert(all, v) ?: throw IOException("no place for the file")
-        try {
-            val fd = r.openFileDescriptor(uri, "rw") ?: throw IOException("the file does not open")
-            fd.use {
-                val m = MediaMuxer(it.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    private fun save(c: Context, target: ExportTarget, name: String, bytes: Long, work: (MediaMuxer) -> Unit) =
+        target.write(c, name, bytes, { throw Stop(ExportState.Why.STORAGE) }) {
+            val m = MediaMuxer(it, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            try {
+                work(m)
+            } finally {
                 try {
-                    work(m)
-                } finally {
-                    try {
-                        m.release()
-                    } catch (_: RuntimeException) {
+                    m.release()
+                } catch (_: RuntimeException) {
+                }
+            }
+        }
+
+    /** Copies recordings as they are, all four cameras, with sound if they have it. */
+    fun copy(context: Context, files: VideoFiles, clips: List<Clip>, target: ExportTarget) = run(context) { c ->
+        val all = clips.map { it to files.file(it) }.filter { it.second.exists() }
+        if (all.isEmpty()) throw IOException("no video")
+        val total = all.sumOf { it.second.length() }.coerceAtLeast(1)
+        val names = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US)
+        var done = 0L
+        var last = ""
+        for ((clip, f) in all) {
+            last = "BYD_" + names.format(Date(clip.startMs)) + ".mp4"
+            // Room for all that is left, so that it does not stop half way.
+            target.write(c, last, total - done, { throw Stop(ExportState.Why.STORAGE) }) { fd ->
+                val out = FileOutputStream(fd)
+                f.inputStream().use { from ->
+                    val b = ByteArray(1 shl 20)
+                    while (true) {
+                        check()
+                        val n = from.read(b)
+                        if (n < 0) break
+                        out.write(b, 0, n)
+                        done += n
+                        _state.value = ExportState.Running((100 * done / total).toInt().coerceIn(0, 99))
                     }
                 }
             }
-            r.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
-        } catch (e: Throwable) {
-            r.delete(uri, null, null)
-            throw e
         }
+        target.placeOf(if (all.size == 1) last else "") + if (all.size == 1) "" else "(${all.size})"
     }
 
     private fun check() {
@@ -131,10 +155,9 @@ object VideoExport {
     private fun work(files: VideoFiles, plan: ExportPlan, camera: Int, sticker: TripSticker?, muxer: MediaMuxer) {
         val first = plan.pieces.firstOrNull() ?: throw IOException("no video")
         val (fw, fh) = sizeOf(files.file(first.clip))
-        // One camera is a quarter of the picture.
-        val w = fw / 2 / 16 * 16
-        val h = fh / 2 / 16 * 16
-        Packer(w, h, muxer).use { out ->
+        val w = side(fw, camera)
+        val h = side(fh, camera)
+        Packer(w, h, rate(camera), muxer).use { out ->
             Stage(out.surface, w, h, camera, sticker).use { stage ->
                 var doneMs = 0L
                 for (p in plan.pieces) {
@@ -224,7 +247,7 @@ object VideoExport {
     }
 
     /** Packs what is drawn on [surface] into the file. */
-    private class Packer(w: Int, h: Int, private val muxer: MediaMuxer) : AutoCloseable {
+    private class Packer(w: Int, h: Int, rate: Int, private val muxer: MediaMuxer) : AutoCloseable {
         private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         val surface: Surface
         private val info = MediaCodec.BufferInfo()
@@ -234,7 +257,7 @@ object VideoExport {
             codec.configure(
                 MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
                     setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-                    setInteger(MediaFormat.KEY_BIT_RATE, RATE)
+                    setInteger(MediaFormat.KEY_BIT_RATE, rate)
                     setInteger(MediaFormat.KEY_FRAME_RATE, Grabber.FPS)
                     setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
                 },
@@ -348,8 +371,6 @@ object VideoExport {
         }
     }
 
-    const val FOLDER = "BYD Trip Tracker"
-    private const val RATE = 5_000_000
 }
 
 /** The small picture in the corner of an exported video. */

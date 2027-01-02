@@ -85,7 +85,7 @@ fun LineChart(
             if (range != null) {
                 val x0 = (range.first.toDouble() / axisLength * w).toFloat()
                 val x1 = (range.last.toDouble() / axisLength * w).toFloat()
-                drawRect(Color.White.copy(alpha = 0.10f), Offset(x0, 0f), Size(max(1f, x1 - x0), h))
+                drawRect(AppColors.Text.copy(alpha = 0.10f), Offset(x0, 0f), Size(max(1f, x1 - x0), h))
             }
 
             // One point per pixel column at most.
@@ -110,7 +110,7 @@ fun LineChart(
             drawPath(path, color, style = Stroke(width = 3f))
 
             val cx = (cursorAxis.toDouble() / axisLength * w).toFloat()
-            drawLine(Color.White, Offset(cx, 0f), Offset(cx, h), strokeWidth = 2f)
+            drawLine(AppColors.Text, Offset(cx, 0f), Offset(cx, h), strokeWidth = 2f)
         }
     }
 }

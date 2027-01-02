@@ -14,6 +14,8 @@ data class SentTarget(
     val stops: List<SentStop>,
     /** The first stop was the start of a route in Google Maps. */
     val fromStart: Boolean,
+    /** Who sent it, when it was not the owner of the bot. */
+    val from: String = "",
 )
 
 /** What became of a [SentTarget]. The names are the words of the bot's interface. */
@@ -72,7 +74,7 @@ object BotProtocol {
             places = if (!j["places"].exists) null else j["places"].list.mapNotNull {
                 SavedPlace(it["id"].text, it["name"].text, it["lat"].number ?: return@mapNotNull null, it["lon"].number ?: return@mapNotNull null)
             },
-            target = if (t["id"].text.isEmpty() || stops.isEmpty()) null else SentTarget(t["id"].text, stops, t["fromStart"].isTrue),
+            target = if (t["id"].text.isEmpty() || stops.isEmpty()) null else SentTarget(t["id"].text, stops, t["fromStart"].isTrue, t["from"].text.take(40)),
             locate = j["locate"].isTrue,
             sentry = if (j["sentry"].exists) j["sentry"].isTrue else null,
         )
