@@ -1,12 +1,12 @@
 name: Emulator check
 on:
   push:
-    branches: [emulator-0.7]
+    branches: [emulator-harita]
 permissions:
   contents: write
   actions: read
 concurrency:
-  group: emulator
+  group: emulator-harita
   cancel-in-progress: true
 jobs:
   emulator:
@@ -19,10 +19,9 @@ jobs:
       - name: Get the APKs
         run: |
           . emu/config
-          mkdir -p old new
-          [ -z "$OLD_RUN" ] || gh run download "$OLD_RUN" -R "$GITHUB_REPOSITORY" -D old
+          mkdir -p new
           gh run download "$NEW_RUN" -R "$GITHUB_REPOSITORY" -D new
-          find old new -type f
+          find new -type f
       - name: Emulator
         run: |
           mkdir -p out "$HOME/avd"; exec > >(tee out/setup.txt) 2>&1; set -x
@@ -41,16 +40,18 @@ jobs:
           adb shell getprop ro.product.cpu.abilist
       - name: Checks
         run: |
-          sudo apt-get install -y tesseract-ocr tesseract-ocr-tur ffmpeg python3-pil fonts-dejavu-core >/dev/null 2>&1
-          git clone -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" src; echo '{"type":"module"}' > package.json
-          mkdir -p ca; openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=emulator-bot -addext "subjectAltName=IP:10.0.2.2" -keyout ca/key.pem -out ca/cert.pem 2>/dev/null
-          node emu/bot.mjs "$PWD/src/bot/src/index.js" > bot.log 2>&1 & sleep 3; cat bot.log
-          R=0; /usr/bin/python3 emu/check.py || R=1; /usr/bin/python3 emu/check_b.py || R=1; exit $R
+          python3 -c "import PIL" 2>/dev/null || sudo apt-get install -y python3-pil >/dev/null 2>&1
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); P=$(ls -d "$ANDROID_HOME"/platforms/android-3[4-6] | sort -V | head -1)/android.jar
+          mkdir -p cls; javac --release 11 -cp "$P" -d cls emu/FakeCar.java; "$B/d8" --min-api 29 --lib "$P" --output car.jar $(find cls -name '*.class')
+          "$B/aapt2" link -I "$P" --manifest emu/stub/AndroidManifest.xml -o stub0.apk
+          keytool -genkeypair -keystore t.jks -storepass stubstub -alias a -keyalg RSA -dname CN=stub >/dev/null 2>&1
+          "$B/apksigner" sign --ks t.jks --ks-pass pass:stubstub --out stub.apk stub0.apk
+          /usr/bin/python3 emu/map.py
       - name: Keep the results
         if: always()
         run: |
           mkdir -p out; cp emulator.log out/ 2>/dev/null || true
-          cd out; git init -q -b emulator-results
+          cd out; git init -q -b emulator-harita-results
           git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Run ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" emulator-results
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" emulator-harita-results
