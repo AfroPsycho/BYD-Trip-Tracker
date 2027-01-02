@@ -3,8 +3,8 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 
 /**
- * A Telegram bot that sends destinations to the car. It answers one person only: whoever opened the
- * link on its setup page first. The app in the car asks it every ten seconds whether there is
+ * A Telegram bot that sends destinations to the car. It belongs to whoever opened the link on its setup
+ * page first, and answers only this owner and the people the owner let in. The app in the car asks it every ten seconds whether there is
  * something new, so nothing has to reach into the car.
  *
  * All state is one small object in one Durable Object. Destinations are deleted when they are
@@ -47,6 +47,8 @@ Konum linki: link, enlem boylam ya da mevcut konum
 Komutlar:
 /konumlar  kayıtlı konumlar, yeniden adlandırma ve silme
 /iptal  bekleyen konumu iptal et
+/kisiler  botu kullanabilecek kişileri ekle ya da çıkar
+/bildirim  araç bildirimlerini aç ya da kapat
 /sure 10  araç kapalıyken kaç dakika denensin
 /durum  akü, batarya, yakıt, kayıt durumu
 /konum  araç nerede
@@ -56,6 +58,29 @@ Komutlar:
 /sentry  park kaydını aç ya da kapat
 /arac  araç için yeni eşleştirme kodu
 /unut  bottaki her şeyi sil`;
+
+/** For the people the owner let in. */
+const GUEST_HELP = `Araca konum göndermek için bana şunları gönderebilirsiniz:
+
+• Google Maps linki (birden fazlaysa yazdığınız sırayla durak olur)
+• Enlem ve boylam, örneğin 41.0082, 28.9784
+• Telegram'ın konum paylaşımı
+• Alttaki konum düğmeleri
+
+Komutlar:
+/konumlar  kayıtlı konumlar
+/iptal  gönderdiğiniz konumu iptal et
+/durum  akü, batarya, yakıt, kayıt durumu
+/konum  araç nerede
+/yolculuk  son sürüş
+/sarj  şarj durumu ve son şarjlar
+/bayraklar  sentry ve sürüş videoları
+/bildirim  araç bildirimlerini aç ya da kapat
+/ayril  botu kullanmayı bırak`;
+const GUEST_COMMANDS = ["/start", "/konumlar", "/iptal", "/durum", "/konum", "/yolculuk", "/sarj", "/şarj", "/bayraklar", "/bildirim", "/ayril"];
+const GUEST_BUTTONS = ["go", "again", "first", "flags", "clip", "clipok", "clipno", "leave", "no"];
+const MAX_GUESTS = 10;
+const INVITE_MS = DAY;
 
 const FRESH = () => ({ owner: null, claim: random(20), seen: [], places: [], rev: 1, next: 1, minutes: 10 });
 
@@ -79,6 +104,23 @@ const clock = (ms) => new Date(ms).toLocaleString("tr-TR", { timeZone: "Europe/I
 const num = (v, digits = 0) => (Number.isFinite(v) ? v.toLocaleString("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits }) : null);
 const span = (ms) => (ms < 90 * SECOND ? `${Math.round(ms / SECOND)} sn` : ms < 60 * MINUTE ? `${Math.round(ms / MINUTE)} dk` : `${Math.floor(ms / (60 * MINUTE))} sa ${Math.round((ms / MINUTE) % 60)} dk`);
 const REASONS = { SHOCK: "darbe", KNOCK: "darbe", MOTION: "hareket", BRAKE: "sert fren", BUTTON: "düğme" };
+const megabytes = (b) => `${num(b / 1e6, b < 9.95e6 ? 1 : 0)} MB`;
+/** The time on the car's own clock. */
+const carClock = (e) => {
+  const f = { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" };
+  try {
+    return new Date(e.at).toLocaleString("tr-TR", { ...f, timeZone: e.zone });
+  } catch {
+    return clock(e.at);
+  }
+};
+/** What an event tells about itself, one line each: drive or sentry and when, the street, a link to the map. Unknown lines are left out. */
+const about = (e) => [
+  [typeof e.sentry === "boolean" && (e.sentry ? "Sentry" : "Sürüş"), Number.isFinite(e.at) && carClock(e)].filter(Boolean).join(" · "),
+  typeof e.street === "string" && e.street.slice(0, 100),
+  isPoint(e) && `https://www.google.com/maps/search/?api=1&query=${e.lat.toFixed(5)},${e.lon.toFixed(5)}`,
+].filter(Boolean);
+const where = (e, when) => (isPoint(e) ? "\n" + about(e).join("\n") : when);
 const isPoint = (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
 const listed = (stops) => stops.map((s, i) => `${i + 1}. ${s.name}`).join("\n");
 
@@ -101,6 +143,42 @@ export class Room {
     this.s = null;
   }
 
+  /** The same bot talking with person [id]. Nothing may be assigned on it but through [root]. */
+  as(id) {
+    const v = Object.create(this.root);
+    v.who = id;
+    return v;
+  }
+
+  get root() {
+    return Object.hasOwn(this, "who") ? Object.getPrototypeOf(this) : this;
+  }
+
+  /** What is being talked about with this person. */
+  get chat() {
+    const all = (this.s.chats ??= {});
+    return (all[this.who ?? this.s.owner] ??= {});
+  }
+
+  get guest() {
+    return this.who !== undefined && this.who !== this.s.owner;
+  }
+
+  guests() {
+    return this.s.guests ?? [];
+  }
+
+  knows(id) {
+    return id === this.s.owner || this.guests().some((g) => g.id === id);
+  }
+
+  /** Whoever has not switched the notices off. */
+  async tellAll(text, markup) {
+    for (const id of [this.s.owner, ...this.guests().map((g) => g.id)]) {
+      if (id && !this.s.chats?.[id]?.mute) await this.as(id).say(text, markup);
+    }
+  }
+
   async load() {
     if (this.s) return;
     const saved = await this.store.get("state");
@@ -113,11 +191,11 @@ export class Room {
   /** Writes the state and sets the clock for whatever is due next. */
   async save() {
     await this.store.put("state", this.s);
-    const { target: t, locate, last } = this.s;
+    const { target: t, last } = this.s;
     const due = [];
     if (t?.status === "pending") due.push(t.warned ? t.until : Math.min(t.at + NO_ANSWER_MS, t.until));
     else if (t) due.push(t.at + KEEP_MS);
-    if (locate) due.push(locate.until);
+    for (const l of this.s.locates ?? []) due.push(l.until);
     if (last) due.push(last.at + KEEP_MS);
     if (this.s.clip) due.push(this.s.clip.until);
     if (due.length) await this.store.setAlarm(Math.max(Math.min(...due), this.now() + 100));
@@ -130,27 +208,28 @@ export class Room {
     const now = this.now();
     const t = s.target;
     if (t?.status === "pending" && now >= t.until) {
-      s.last = { stops: t.stops, fromStart: t.fromStart, at: now };
+      s.last = { stops: t.stops, fromStart: t.fromStart, at: now, by: t.by };
       s.target = null;
       await this.save();
-      await this.say("Araca ulaşılamadı, konum iptal edildi.", keys([[["🔁 Yeniden gönder", "again"]]]));
+      await this.as(t.by ?? s.owner).say("Araca ulaşılamadı, konum iptal edildi.", keys([[["🔁 Yeniden gönder", "again"]]]));
     } else if (t?.status === "pending" && !t.warned && now >= t.at + NO_ANSWER_MS) {
       t.warned = true;
       await this.save();
-      await this.say(`Araca ulaşılamıyor, ${s.minutes} dakika boyunca yeniden denenecek.`);
+      await this.as(t.by ?? s.owner).say(`Araca ulaşılamıyor, ${s.minutes} dakika boyunca yeniden denenecek.`);
     } else if (t && t.status !== "pending" && now >= t.at + KEEP_MS) {
       s.target = null;
     }
     if (s.last && now >= s.last.at + KEEP_MS) s.last = null;
-    if (s.locate && now >= s.locate.until) {
-      const { name, show } = s.locate;
-      s.locate = null;
-      if (show) await this.showParked();
-      else await this.offerParked(name);
+    const late = (s.locates ?? []).filter((l) => now >= l.until);
+    if (late.length) s.locates = s.locates.filter((l) => !late.includes(l));
+    for (const l of late) {
+      if (l.show) await this.as(l.by).showParked();
+      else await this.as(l.by).offerParked(l.name);
     }
     if (s.clip && now >= s.clip.until) {
+      const by = s.clip.by ?? s.owner;
       s.clip = null;
-      await this.say("Video alınamadı. Ünite uykuda ya da internetsiz olabilir.");
+      await this.as(by).say("Video alınamadı. Ünite uykuda ya da internetsiz olabilir.");
     }
     await this.save();
   }
@@ -197,8 +276,9 @@ export class Room {
   }
 
   async say(text, markup) {
-    if (!this.s.owner) return;
-    return this.api("sendMessage", { chat_id: this.s.owner, text, link_preview_options: { is_disabled: true }, ...(markup ? { reply_markup: markup } : {}) });
+    const to = this.who ?? this.s.owner;
+    if (!to) return;
+    return this.api("sendMessage", { chat_id: to, text, link_preview_options: { is_disabled: true }, ...(markup ? { reply_markup: markup } : {}) });
   }
 
   /** The buttons under the chat: one per saved place. */
@@ -206,7 +286,7 @@ export class Room {
     const names = this.s.places.map((p) => ({ text: "📍 " + p.name }));
     const rows = [];
     for (let i = 0; i < names.length; i += 2) rows.push(names.slice(i, i + 2));
-    rows.push([{ text: NEW_PLACE }, { text: LIST }]);
+    rows.push(this.guest ? [{ text: LIST }] : [{ text: NEW_PLACE }, { text: LIST }]);
     return { keyboard: rows, resize_keyboard: true, is_persistent: true };
   }
 
@@ -249,28 +329,104 @@ export class Room {
       if (u.message?.text === "/start " + s.claim) {
         s.owner = from;
         s.claim = null;
-        await this.greet(origin);
+        await this.as(from).greet(origin);
         await this.save();
       }
       return;
     }
-    if (from !== s.owner) return;
+    const me = this.as(from);
+    if (!this.knows(from)) {
+      // A stranger gets no answer, unless they hold an invitation.
+      if (u.message?.text?.startsWith("/start ")) await me.knock(u.message.text.slice(7).trim(), u.message.from);
+      await this.save();
+      return;
+    }
     try {
       if (u.callback_query) {
         await this.api("answerCallbackQuery", { callback_query_id: u.callback_query.id });
-        await this.onButton(u.callback_query.data ?? "");
+        await me.onButton(u.callback_query.data ?? "");
       } else if (u.message) {
-        await this.onMessage(u.message, origin);
+        await me.onMessage(u.message, origin);
       }
     } catch (e) {
       console.error(e?.message);
-      await this.say("Bir şeyler ters gitti. Lütfen yeniden gönderin.");
+      await me.say("Bir şeyler ters gitti. Lütfen yeniden gönderin.");
     }
     await this.save();
   }
 
+  // ------------------------------------------------------------------ People
+
+  /** Somebody opens an invitation: it is used up, and the owner decides. */
+  async knock(code, person) {
+    const { s } = this;
+    const i = s.invite;
+    if (!i || i.v !== code || this.now() > i.until) return;
+    s.invite = null;
+    const name = [person.first_name, person.last_name].filter(Boolean).join(" ").trim().slice(0, 40) || "Adsız";
+    s.knocks = [...(s.knocks ?? []).filter((k) => k.id !== this.who), { id: this.who, name, until: this.now() + INVITE_MS }].slice(-MAX_GUESTS);
+    await this.say("İsteğiniz bot sahibine iletildi. Onaylanınca buradan haber verilecek.");
+    await this.as(s.owner).say(`${name}${person.username ? ` (@${person.username})` : ""} botu kullanmak istiyor. Onaylarsanız araca konum gönderebilir, aracın yerini görebilir ve videoları isteyebilir.`,
+      keys([[["Onayla", "admit:" + this.who], ["Reddet", "refuse:" + this.who]]]));
+  }
+
+  async showPeople() {
+    const g = this.guests();
+    return this.say(g.length ? "Sizden başka botu kullanabilenler:" : "Botu şu an yalnızca siz kullanabiliyorsunuz.",
+      keys([...g.map((p) => [["❌ " + p.name + " çıkar", "expel:" + p.id]]), [["➕ Kişi davet et", "invite"]]]));
+  }
+
+  async invite() {
+    const { s } = this;
+    if (this.guests().length >= MAX_GUESTS) return this.say(`En çok ${MAX_GUESTS} kişi eklenebilir.`);
+    const me = await this.api("getMe", {});
+    if (!me.ok) return this.say("Telegram'a ulaşılamadı. Biraz sonra yeniden deneyin.");
+    s.invite = { v: random(24), until: this.now() + INVITE_MS };
+    await this.say("Aşağıdaki linki ekleyeceğiniz kişiye gönderin. Link bir kez kullanılabilir ve 24 saat geçerlidir. Kişi linke basıp Başlat'a dokununca size sorulacak.");
+    return this.say(`https://t.me/${me.result.username}?start=${s.invite.v}`);
+  }
+
+  async admit(id) {
+    const { s } = this;
+    const k = (s.knocks ?? []).find((x) => x.id === id && this.now() < x.until);
+    s.knocks = (s.knocks ?? []).filter((x) => x.id !== id);
+    if (!k) return this.say("Bu istek artık geçerli değil. Yeni bir davet gönderin.");
+    if (this.guests().length >= MAX_GUESTS) return this.say(`En çok ${MAX_GUESTS} kişi eklenebilir.`);
+    s.guests = [...this.guests(), { id, name: k.name }];
+    const them = this.as(id);
+    await them.say(`Merhaba! Artık bu botu kullanabilirsiniz.\n\n${GUEST_HELP}`, them.keyboard());
+    return this.say(`${k.name} artık botu kullanabilir. Çıkarmak için /kisiler yazın.`);
+  }
+
+  async refuse(id) {
+    const { s } = this;
+    if (!(s.knocks ?? []).some((x) => x.id === id)) return this.say("Bu istek artık geçerli değil.");
+    s.knocks = s.knocks.filter((x) => x.id !== id);
+    await this.as(id).say("İsteğiniz kabul edilmedi.");
+    return this.say("Reddedildi.");
+  }
+
+  /** From now on a stranger, and what they still waited for is dropped. */
+  remove(id) {
+    const { s } = this;
+    const g = this.guests().find((x) => x.id === id);
+    if (!g) return null;
+    s.guests = s.guests.filter((x) => x !== g);
+    if (s.chats) delete s.chats[id];
+    if (s.target?.by === id) s.target = null;
+    if (s.last?.by === id) s.last = null;
+    if (s.clip?.by === id) s.clip = null;
+    s.locates = (s.locates ?? []).filter((l) => l.by !== id);
+    return g.name;
+  }
+
+  async farewell(id, text) {
+    return this.api("sendMessage", { chat_id: id, text, reply_markup: { remove_keyboard: true } });
+  }
+
   async greet(origin) {
-    await this.say(`Merhaba! Bu bot artık yalnızca size cevap verir.\n\n${HELP}`, this.keyboard());
+    if (this.guest) return this.say(GUEST_HELP, this.keyboard());
+    await this.say(`Merhaba! Bu bot yalnızca size ve eklediğiniz kişilere cevap verir.\n\n${HELP}`, this.keyboard());
     await this.giveCode(origin);
   }
 
@@ -282,44 +438,45 @@ export class Room {
 
   async onMessage(m, origin) {
     const { s } = this;
-    const talk = s.talk && this.now() < s.talk.until ? s.talk : null;
+    const { chat } = this;
+    const talk = chat.talk && this.now() < chat.talk.until ? chat.talk : null;
     const text = (m.text ?? m.caption ?? "").trim();
 
     if (m.location) {
       const p = { name: m.venue?.title ?? `${m.location.latitude.toFixed(5)}, ${m.location.longitude.toFixed(5)}`, lat: m.location.latitude, lon: m.location.longitude };
-      s.talk = null;
+      chat.talk = null;
       if (talk?.kind === "where") return this.savePlace(talk.name, p);
       return this.send([p]);
     }
     if (!text) return this.say("Bunu anlayamadım. Google Maps linki, enlem boylam ya da konum gönderin.");
 
     if (text.startsWith("/")) {
-      s.talk = null;
+      chat.talk = null;
       return this.onCommand(text, origin);
     }
-    if (text === NEW_PLACE) {
-      s.talk = { kind: "name", until: this.now() + TALK_MS };
+    if (text === NEW_PLACE && !this.guest) {
+      chat.talk = { kind: "name", until: this.now() + TALK_MS };
       return this.say("Konumun adı ne olsun? Örneğin: Ev");
     }
     if (text === LIST) return this.showPlaces();
     const button = text.startsWith("📍 ") && s.places.find((p) => p.name === text.slice(3).trim());
     if (button) {
-      s.talk = null;
+      chat.talk = null;
       return this.send([{ name: button.name, lat: button.lat, lon: button.lon }]);
     }
 
-    const form = saveForm(text);
+    const form = this.guest ? null : saveForm(text);
     if (form) {
-      s.talk = null;
+      chat.talk = null;
       if (!form.name) {
-        s.talk = { kind: "name", until: this.now() + TALK_MS };
+        chat.talk = { kind: "name", until: this.now() + TALK_MS };
         return this.say("Konumun adı ne olsun? Örneğin: Ev");
       }
       return this.saveFrom(form.name, text, form.here);
     }
 
     if (talk) {
-      s.talk = null;
+      chat.talk = null;
       if (talk.kind === "name") {
         const name = text.split("\n")[0].slice(0, 40);
         if (!placeId(name)) return this.say("Bu ad kullanılamıyor. Harf ya da rakam içeren bir ad yazın.");
@@ -346,20 +503,31 @@ export class Room {
     if (askedFor(text) !== null || hits.length) {
       const near = hits.length ? hits : closest(asked, s.places);
       if (near.length) return this.say("Hangi konum?", keys(near.map((p) => [["📍 " + p.name, "go:" + p.n]])));
+      if (this.guest) return this.say(`"${asked}" adıyla kayıtlı bir konum yok.`, this.keyboard());
       return this.say(`"${asked}" adıyla kayıtlı bir konum yok. Kaydetmek için ${NEW_PLACE} düğmesine basın.`, this.keyboard());
     }
-    return this.say("Bunu anlayamadım.\n\n" + HELP, this.keyboard());
+    return this.say("Bunu anlayamadım.\n\n" + (this.guest ? GUEST_HELP : HELP), this.keyboard());
   }
 
   async onCommand(text, origin) {
     const { s } = this;
     const [cmd, arg = ""] = text.split(/\s+/);
-    switch (cmd.replace(/@.*/, "").toLowerCase()) {
+    const command = cmd.replace(/@.*/, "").toLowerCase();
+    if (this.guest && !GUEST_COMMANDS.includes(command)) return this.say(GUEST_HELP, this.keyboard());
+    switch (command) {
+      case "/kisiler":
+      case "/kişiler": return this.showPeople();
+      case "/bildirim": {
+        const off = !!this.chat.mute;
+        return this.say(`Araç bildirimleri size ${off ? "gönderilmiyor" : "gönderiliyor"}.`, keys([[off ? ["Aç", "mute:0"] : ["Kapat", "mute:1"]]]));
+      }
+      case "/ayril": return this.guest ? this.say("Botu kullanmayı bırakmak istiyor musunuz?", keys([[["Evet, ayrıl", "leave"], ["Vazgeç", "no"]]])) : this.say(HELP, this.keyboard());
       case "/start": return this.greet(origin);
       case "/arac": return this.giveCode(origin);
       case "/konumlar": return this.showPlaces();
       case "/iptal":
-        if (s.target?.status !== "pending") return this.say("Bekleyen konum yok.");
+        if (s.target?.status !== "pending" || (this.guest && s.target.by !== this.who)) return this.say("Bekleyen konum yok.");
+        if (s.target.by && s.target.by !== this.who) await this.as(s.target.by).say("Gönderdiğiniz konumu bot sahibi iptal etti.");
         s.target = null;
         return this.say("Bekleyen konum iptal edildi.");
       case "/sure": {
@@ -374,7 +542,7 @@ export class Room {
       case "/konum":
         if (!s.car) return this.say("Araç henüz eşleştirilmedi. Kod için /arac yazın.");
         if (!this.online()) return this.showParked();
-        s.locate = { show: true, until: this.now() + 25 * SECOND };
+        this.locate({ show: true });
         return this.say("Aracın konumu soruluyor.");
       case "/yolculuk": return this.say(this.tripText());
       case "/sarj":
@@ -386,21 +554,51 @@ export class Room {
         const on = s.sentry?.on ?? this.info.engine?.sentry ?? this.info.sentry;
         return this.say(`Park kaydı (sentry) ${on === undefined ? "durumu henüz bilinmiyor" : on ? "açık" : "kapalı"}.`, keys([[["Aç", "sentry:1"], ["Kapat", "sentry:0"]]]));
       }
-      case "/unut": return this.say("Kayıtlı konumlar, araç eşleştirmesi ve bekleyen konum silinsin mi?", keys([[["Evet, sil", "wipe"], ["Vazgeç", "no"]]]));
+      case "/unut": return this.say("Kayıtlı konumlar, eklediğiniz kişiler, araç eşleştirmesi ve bekleyen konum silinsin mi?", keys([[["Evet, sil", "wipe"], ["Vazgeç", "no"]]]));
       default: return this.say(HELP, this.keyboard());
     }
   }
 
-  async onButton(data) {
+  /** Asks the car where it is, once for each person. */
+  locate(what) {
     const { s } = this;
+    s.locates = [...(s.locates ?? []).filter((l) => l.by !== this.who), { ...what, by: this.who, until: this.now() + 25 * SECOND }];
+  }
+
+  async onButton(data) {
+    const { s, chat } = this;
     const [what, arg] = data.split(":");
+    if (this.guest && !GUEST_BUTTONS.includes(what) && what !== "mute") return;
     const place = s.places.find((p) => p.n === Number(arg));
     switch (what) {
+      case "invite": return this.invite();
+      case "admit": return this.admit(Number(arg));
+      case "refuse": return this.refuse(Number(arg));
+      case "expel": {
+        const g = this.guests().find((x) => x.id === Number(arg));
+        return g ? this.say(`${g.name} çıkarılsın mı?`, keys([[["Evet, çıkar", "expelok:" + g.id], ["Vazgeç", "no"]]])) : this.showPeople();
+      }
+      case "expelok": {
+        const name = this.remove(Number(arg));
+        if (!name) return this.showPeople();
+        await this.farewell(Number(arg), "Bot sahibi sizi çıkardı. Bu botu artık kullanamazsınız.");
+        return this.say(`${name} artık botu kullanamaz.`);
+      }
+      case "leave": {
+        if (!this.guest) return;
+        const id = this.who;
+        const name = this.remove(id);
+        await this.farewell(id, "Ayrıldınız. Yeniden katılmak için bot sahibinden davet isteyin.");
+        return name && this.as(s.owner).say(`${name} botu kullanmayı bıraktı.`);
+      }
+      case "mute":
+        chat.mute = arg === "1";
+        return this.say(chat.mute ? "Araç bildirimleri kapatıldı." : "Araç bildirimleri açıldı.");
       case "go": return place ? this.send([{ name: place.name, lat: place.lat, lon: place.lon }]) : this.say("Bu konum artık kayıtlı değil.");
       case "place": return place && this.say(place.name, keys([[["🧭 Yol tarifi", "go:" + place.n]], [["✏️ Yeniden adlandır", "rename:" + place.n], ["🗑 Sil", "delete:" + place.n]]]));
       case "rename":
         if (!place) return;
-        s.talk = { kind: "rename", n: place.n, until: this.now() + TALK_MS };
+        chat.talk = { kind: "rename", n: place.n, until: this.now() + TALK_MS };
         return this.say(`"${place.name}" için yeni ad?`);
       case "delete":
         if (!place) return;
@@ -408,32 +606,37 @@ export class Room {
         s.rev++;
         return this.say(`${place.name} silindi.`, this.keyboard());
       case "again":
-        if (!s.last) return this.say("Bu konum artık saklanmıyor. Yeniden gönderin.");
+        if (!s.last || (s.last.by ?? s.owner) !== this.who) return this.say("Bu konum artık saklanmıyor. Yeniden gönderin.");
         return this.send(s.last.stops, s.last.fromStart);
       case "first":
-        if (s.target?.id !== arg || s.target.stops.length < 2) return this.say("Bu konumun yerine yenisi geldi.");
+        if (s.target?.id !== arg || (s.target.by ?? s.owner) !== this.who || s.target.stops.length < 2) return this.say("Bu konumun yerine yenisi geldi.");
         return this.send(s.target.stops.slice(1));
       case "keep":
-        if (!s.recent) return this.say("Bu konum artık saklanmıyor. Yeniden gönderin.");
-        s.talk = { kind: "name", place: s.recent, until: this.now() + TALK_MS };
+        if (!chat.recent) return this.say("Bu konum artık saklanmıyor. Yeniden gönderin.");
+        chat.talk = { kind: "name", place: chat.recent, until: this.now() + TALK_MS };
         return this.say("Konumun adı ne olsun?");
       case "save": {
-        const d = s.draft;
-        s.draft = null;
+        const d = chat.draft;
+        chat.draft = null;
         return d && this.savePlace(d.name, d, true);
       }
       case "flags": return this.showFlags();
       case "sentry": return this.wantSentry(arg === "1");
       case "clip": return this.askClip(Number(arg));
+      case "clipok": return this.sendClip(Number(arg));
+      case "clipno":
+        chat.clipAsk = null;
+        return this.say("Video istenmedi.");
       case "wipe":
-        this.s = { ...FRESH(), owner: s.owner, claim: null, seen: s.seen, rev: s.rev + 1 };
-        this.carAt = 0;
+        for (const g of this.guests()) await this.farewell(g.id, "Bot sahibi botu sıfırladı. Bu botu artık kullanamazsınız.");
+        this.root.s = { ...FRESH(), owner: s.owner, claim: null, seen: s.seen, rev: s.rev + 1 };
+        this.root.carAt = 0;
         await this.store.delete("carAt");
-        this.info = {};
+        this.root.info = {};
         await this.store.delete("info");
         return this.say("Her şey silindi.", this.keyboard());
       case "no":
-        s.draft = null;
+        chat.draft = null;
         return this.say("Tamam, bir şey değişmedi.");
     }
   }
@@ -444,7 +647,7 @@ export class Room {
   async keep(part, urgent = false) {
     Object.assign(this.info, part);
     if (!urgent && this.now() - (this.infoAt ?? 0) < MINUTE) return;
-    this.infoAt = this.now();
+    this.root.infoAt = this.now();
     await this.store.put("info", this.info);
   }
 
@@ -501,7 +704,7 @@ export class Room {
   async showParked() {
     const { s } = this;
     if (!s.parked) return this.say("Araca ulaşılamıyor ve son park yeri bilinmiyor.");
-    await this.api("sendLocation", { chat_id: s.owner, latitude: s.parked.lat, longitude: s.parked.lon });
+    await this.api("sendLocation", { chat_id: this.who ?? s.owner, latitude: s.parked.lat, longitude: s.parked.lon });
     return this.say(`Son park yeri, ${clock(s.parked.at)}.`);
   }
 
@@ -532,16 +735,27 @@ export class Room {
   async showFlags() {
     const list = this.info.engine?.flags ?? [];
     if (!list.length) return this.say("Bayraklı video yok.");
-    const size = (b) => `${num(b / 1e6)} MB`;
-    return this.say("Bayraklı videolar. Birini seçerseniz araç onu buraya gönderir, bu aracın internetini kullanır.",
-      keys(list.map((f) => [[`${clock(f.at)} · ${REASONS[f.reason] ?? "kayıt"} · ${size(f.size)}`, "clip:" + f.at]])));
+    return this.say("Bayraklı videolar. Birini seçerseniz göndermeden önce bir kez daha sorulur.",
+      keys(list.map((f) => [[`${clock(f.at)} · ${REASONS[f.reason] ?? "kayıt"} · ${megabytes(f.size)}`, "clip:" + f.at]])));
   }
 
   async askClip(at) {
     const f = (this.info.engine?.flags ?? []).find((x) => x.at === at);
     if (!f) return this.say("Bu video artık listede değil.");
     if (f.size > MAX_CLIP) return this.say("Bu video Telegram için çok büyük. Araçta ya da web arayüzünden izleyebilirsiniz.");
-    this.s.clip = { name: f.name, asked: false, until: this.now() + CLIP_MS };
+    this.chat.clipAsk = at;
+    return this.say(`Emin misiniz? Bu dosyanın boyutu ${megabytes(f.size)}. Aracın internet kotasından gider.`,
+      keys([[["Evet, gönder", "clipok:" + at], ["Hayır", "clipno"]]]));
+  }
+
+  /** Only after the question with the size, and only once for each. */
+  async sendClip(at) {
+    const f = (this.info.engine?.flags ?? []).find((x) => x.at === at);
+    if (this.chat.clipAsk !== at || !f) return this.say("Bu soru artık geçerli değil. Videoyu /bayraklar listesinden yeniden seçin.");
+    this.chat.clipAsk = null;
+    // One after the other: the car's line is slow, and the answer carries only the name.
+    if (this.s.clip) return this.say("Şu an başka bir video gönderiliyor. Birkaç dakika sonra yeniden deneyin.");
+    this.s.clip = { name: f.name, by: this.who, asked: false, until: this.now() + CLIP_MS };
     return this.say("Video araçtan isteniyor.");
   }
 
@@ -563,17 +777,18 @@ export class Room {
       const when = Number.isFinite(e.at) && Math.abs(this.now() - e.at) > 2 * MINUTE ? ` (${clock(e.at)})` : "";
       switch (e.kind) {
         case "flag":
-          await this.say(`Yeni bir bayraklı kayıt var: ${REASONS[e.detail] ?? "kayıt"}${when}`, keys([[["Listele", "flags"]]]));
+          await this.tellAll([`Yeni bir bayraklı kayıt var: ${REASONS[e.detail] ?? "kayıt"}`, ...(typeof e.sentry === "boolean" ? about(e) : when ? [when.trim()] : [])].join("\n"),
+            keys([[["Listele", "flags"]]]));
           break;
         case "quota":
           if (this.now() - (s.quotaAt ?? -DAY) < DAY) break;
           s.quotaAt = this.now();
           await this.say(`${Number(e.detail) || 5} GB kota doldu, eski videolar silinerek üzerine yazılıyor. Lütfen depolamanızı kontrol edin.`);
           break;
-        case "power": await this.say(`Akü çok düşük, kayıt durduruluyor.${when}`); break;
-        case "blind": await this.say(`Akü voltajı okunamadığı için park kaydı çalışmıyor.${when}`); break;
-        case "time": await this.say(`Park kaydının süresi doldu, kayıt durdu.${when}`); break;
-        case "unlocked": await this.say(`Araç kilitlenmemiş görünüyor.${when}`); break;
+        case "power": await this.tellAll(`Akü çok düşük, kayıt durduruluyor.${where(e, when)}`); break;
+        case "blind": await this.tellAll(`Akü voltajı okunamadığı için park kaydı çalışmıyor.${where(e, when)}`); break;
+        case "time": await this.tellAll(`Park kaydının süresi doldu, kayıt durdu.${where(e, when)}`); break;
+        case "unlocked": await this.tellAll(`Araç kilitlenmemiş görünüyor.${where(e, when)}`); break;
       }
     }
     const out = { ok: true };
@@ -588,21 +803,22 @@ export class Room {
     return json(out);
   }
 
-  /** A video that the owner asked for. Anything else is not passed on. */
+  /** A video that somebody asked for. It goes only to them. Anything else is not passed on. */
   async clip(request, name) {
     const { s } = this;
     if (!s.clip || s.clip.name !== name) return json({ error: "unasked" }, 403);
     if (Number(request.headers.get("Content-Length") ?? 0) > MAX_CLIP) return json({ error: "size" }, 413);
     const data = await request.arrayBuffer();
     if (data.byteLength > MAX_CLIP) return json({ error: "size" }, 413);
+    const by = s.clip.by ?? s.owner;
     s.clip = null;
     await this.save();
     const form = new FormData();
-    form.set("chat_id", String(s.owner));
+    form.set("chat_id", String(by));
     form.set("supports_streaming", "true");
     form.set("video", new Blob([data], { type: "video/mp4" }), name.replace(/[^\w.-]/g, "_").slice(-80));
     const r = await this.api("sendVideo", form);
-    if (!r.ok) await this.say("Video Telegram'a yüklenemedi.");
+    if (!r.ok) await this.as(by).say("Video Telegram'a yüklenemedi.");
     return r.ok ? json({ ok: true }) : json({ error: "telegram" }, 502);
   }
 
@@ -613,7 +829,8 @@ export class Room {
   }
 
   async send(stops, fromStart = false) {
-    const { s } = this;
+    const { s, chat } = this;
+    if (!s.car && this.guest) return this.say("Araç henüz bota bağlanmadı. Bot sahibine haber verin.");
     if (!s.car) return this.say("Araç henüz eşleştirilmedi. Önce uygulamada Ayarlar → Telegram bölümüne kodu girin. Kod için /arac yazın.");
     const t = s.target;
     const waiting = t && (t.status === "pending" || t.status === "received") && this.now() < Math.max(t.until, t.at + 2 * MINUTE);
@@ -621,36 +838,39 @@ export class Room {
       return this.say(t.status === "pending" ? "Zaten gönderildi, aracın alması bekleniyor." : "Zaten gönderildi, araçta onay bekleniyor.");
     }
     const now = this.now();
-    s.target = { id: random(10), stops, fromStart, status: "pending", at: now, until: now + s.minutes * MINUTE, warned: false };
+    if (waiting && (t.by ?? s.owner) !== this.who) await this.as(t.by ?? s.owner).say("Başka biri araca yeni bir konum gönderdi, sizinkinin yerine geçti.");
+    s.target = { id: random(10), by: this.who, stops, fromStart, status: "pending", at: now, until: now + s.minutes * MINUTE, warned: false };
     s.last = null;
     const one = stops.length === 1 ? stops[0] : null;
-    s.recent = one && isPoint(one) ? one : null;
+    chat.recent = one && isPoint(one) ? one : null;
     const known = one && s.places.some((p) => isPoint(one) && distanceM(p, one) < 50);
     const text = one ? `📍 ${one.name}\nAraca gönderiliyor.` : `Duraklar:\n${listed(stops)}\nAraca gönderiliyor.`;
-    const buttons = fromStart ? [["İlk durağı çıkar", "first:" + s.target.id]] : s.recent && !known ? [["💾 Bu konumu kaydet", "keep"]] : null;
+    const buttons = fromStart ? [["İlk durağı çıkar", "first:" + s.target.id]] : chat.recent && !known && !this.guest ? [["💾 Bu konumu kaydet", "keep"]] : null;
     return this.say(text, buttons ? keys([buttons]) : undefined);
   }
 
   // ------------------------------------------------------------------ Saved places
 
   async showPlaces() {
+    if (!this.s.places.length && this.guest) return this.say("Kayıtlı konum yok.");
     if (!this.s.places.length) return this.say(`Kayıtlı konum yok. Eklemek için ${NEW_PLACE} düğmesine basın.`, this.keyboard());
+    if (this.guest) return this.say("Kayıtlı konumlar. Birine basınca araca gönderilir:", keys(this.s.places.map((p) => [["📍 " + p.name, "go:" + p.n]])));
     return this.say("Kayıtlı konumlar:", keys(this.s.places.map((p) => [["📍 " + p.name, "place:" + p.n]])));
   }
 
   async askWhere(name) {
-    this.s.talk = { kind: "where", name, until: this.now() + TALK_MS };
+    this.chat.talk = { kind: "where", name, until: this.now() + TALK_MS };
     return this.say(`"${name}" nerede? Google Maps linki, enlem boylam ya da Telegram konumu gönderin. Aracın bulunduğu yer için "mevcut konum" yazın.`);
   }
 
   /** Saves the place that [text] holds. [here]: where the car is now. */
   async saveFrom(name, text, here) {
-    const { s } = this;
+    const { s, chat } = this;
     const found = await stopsOf(text, this.net);
     if (!found.count && here) {
       if (!s.car) return this.say("Araç henüz eşleştirilmedi. Kod için /arac yazın.");
       if (!this.online()) return this.offerParked(name);
-      s.locate = { name, until: this.now() + 25 * SECOND };
+      this.locate({ name });
       return this.say("Aracın konumu soruluyor.");
     }
     if (!found.count) return this.askWhere(name);
@@ -667,8 +887,8 @@ export class Room {
       await this.askWhere(name);
       return this.say(`Linkte yalnızca bir ad var (${p.name}) ve yeri bulunamadı. Konumu Telegram'dan paylaşabilirsiniz.`);
     }
-    s.draft = { name, lat: hit.lat, lon: hit.lon };
-    await this.api("sendLocation", { chat_id: s.owner, latitude: hit.lat, longitude: hit.lon });
+    chat.draft = { name, lat: hit.lat, lon: hit.lon };
+    await this.api("sendLocation", { chat_id: this.who ?? s.owner, latitude: hit.lat, longitude: hit.lon });
     return this.say(`Linkte yalnızca bir ad var. Bulunan yer: ${hit.name}\n"${name}" olarak kaydedilsin mi?`, keys([[["Kaydet", "save"], ["Vazgeç", "no"]]]));
   }
 
@@ -685,19 +905,19 @@ export class Room {
   }
 
   async offerParked(name) {
-    const { s } = this;
+    const { s, chat } = this;
     if (!s.parked) return this.say("Araca ulaşılamıyor ve son park yeri bilinmiyor. Araç çalışırken yeniden deneyin ya da konumu Telegram'dan paylaşın.");
-    s.draft = { name, lat: s.parked.lat, lon: s.parked.lon };
+    chat.draft = { name, lat: s.parked.lat, lon: s.parked.lon };
     return this.say(`Araca ulaşılamıyor. Son park yeri (${clock(s.parked.at)}) "${name}" olarak kaydedilsin mi?`, keys([[["Kaydet", "save"], ["Vazgeç", "no"]]]));
   }
 
   async savePlace(name, p, replace = false) {
-    const { s } = this;
+    const { s, chat } = this;
     const id = placeId(name);
     if (!id) return this.askWhere("Yeni konum");
     const old = s.places.find((x) => x.id === id);
     if (old && !replace) {
-      s.draft = { name, lat: p.lat, lon: p.lon };
+      chat.draft = { name, lat: p.lat, lon: p.lon };
       return this.say(`${old.name} zaten kayıtlı. Yeni konumla değiştirilsin mi?`, keys([[["Değiştir", "save"], ["Vazgeç", "no"]]]));
     }
     if (!old && s.places.length >= MAX_PLACES) return this.say(`En çok ${MAX_PLACES} konum kaydedilebilir.`);
@@ -783,11 +1003,13 @@ export class Room {
       s.parked = { lat: b.parked.lat, lon: b.parked.lon, at: Number(b.parked.at) };
       dirty = true;
     }
-    if (s.locate && isPoint(b.here)) {
-      const { name, show } = s.locate;
-      s.locate = null;
-      if (show) await this.api("sendLocation", { chat_id: s.owner, latitude: b.here.lat, longitude: b.here.lon });
-      else await this.savePlace(name, b.here);
+    if (s.locates?.length && isPoint(b.here)) {
+      const all = s.locates;
+      s.locates = [];
+      for (const l of all) {
+        if (l.show) await this.api("sendLocation", { chat_id: l.by, latitude: b.here.lat, longitude: b.here.lon });
+        else await this.as(l.by).savePlace(l.name, b.here);
+      }
       dirty = true;
     }
     if (dirty) await this.save();
@@ -809,35 +1031,40 @@ export class Room {
     const sentry = typeof b.sentry === "boolean" ? await this.sentryNews(b.sentry) : undefined;
     if (sentry !== undefined) out.sentry = sentry;
     if (b.rev !== s.rev) out.places = s.places.map(({ id, name, lat, lon }) => ({ id, name, lat, lon }));
-    if (t?.status === "pending" && this.now() < t.until) out.target = { id: t.id, stops: t.stops, fromStart: !!t.fromStart };
-    if (s.locate) out.locate = true;
+    if (t?.status === "pending" && this.now() < t.until) {
+      out.target = { id: t.id, stops: t.stops, fromStart: !!t.fromStart };
+      const g = this.guests().find((x) => x.id === t.by);
+      if (g) out.target.from = g.name;
+    }
+    if (s.locates?.length) out.locate = true;
     return json(out);
   }
 
   async onEvent(e) {
     const t = this.s.target;
     if (!t || t.id !== e.target || t.status === e.type) return false;
+    const me = this.as(t.by ?? this.s.owner);
     switch (e.type) {
       case "received":
         if (t.status !== "pending") return false;
         t.status = "received";
-        await this.say(Number(e.dropped) > 0 ? "Araca iletildi, onay bekleniyor. İlk durak aracın yanında olduğu için çıkarıldı." : "Araca iletildi, onay bekleniyor.");
+        await me.say(Number(e.dropped) > 0 ? "Araca iletildi, onay bekleniyor. İlk durak aracın yanında olduğu için çıkarıldı." : "Araca iletildi, onay bekleniyor.");
         return true;
       case "started":
         t.status = "started";
-        await this.say("Yol tarifi başladı.");
+        await me.say("Yol tarifi başladı.");
         return true;
       case "cancelled":
         t.status = "cancelled";
-        await this.say("Araçta iptal edildi.");
+        await me.say("Araçta iptal edildi.");
         return true;
       case "closed":
         t.status = "closed";
-        await this.say("Araçta cevap verilmedi. Konum, Harita ekranında \"Gelen konum\" olarak duruyor.");
+        await me.say("Araçta cevap verilmedi. Konum, Harita ekranında \"Gelen konum\" olarak duruyor.");
         return true;
       case "missing":
         this.s.target = null;
-        await this.say(`Bulunamayan durak: ${String(e.name ?? "").slice(0, 120)}\nRota başlatılmadı. Bu yerin enlem ve boylamını ya da konumunu gönderin.`);
+        await me.say(`Bulunamayan durak: ${String(e.name ?? "").slice(0, 120)}\nRota başlatılmadı. Bu yerin enlem ve boylamını ya da konumunu gönderin.`);
         return true;
     }
     return false;

@@ -17,7 +17,7 @@ async function setup({ paired = true } = {}) {
     if (url.startsWith("https://api.telegram.org/")) {
       const method = url.split("/").pop();
       if (method === "sendDocument") w.docs++;
-      if (method === "sendVideo") w.videos.push(o.body.get("video").size);
+      if (method === "sendVideo") { w.videos.push(o.body.get("video").size); w.videoTo = o.body.get("chat_id"); }
       if (method === "sendLocation") w.locations.push(JSON.parse(o.body));
       if (method === "sendMessage") w.sent.push(JSON.parse(o.body));
       return Response.json({ ok: true, result: { username: "deneme_bot" } });
@@ -36,7 +36,7 @@ async function setup({ paired = true } = {}) {
   w.update = async (u, id = ++w.id) => w.post("/telegram", { update_id: id, ...u }, { "X-Telegram-Bot-Api-Secret-Token": await w.room.hookSecret() });
   w.text = (text, from = OWNER, id) => w.update({ message: { from: { id: from }, chat: { id: from, type: "private" }, text } }, id);
   w.place = (latitude, longitude) => w.update({ message: { from: { id: OWNER }, chat: { type: "private" }, location: { latitude, longitude } } });
-  w.press = (d) => w.update({ callback_query: { id: "1", from: { id: OWNER }, message: { chat: { type: "private" } }, data: d } });
+  w.press = (d, from = OWNER) => w.update({ callback_query: { id: "1", from: { id: from }, message: { chat: { type: "private" } }, data: d } });
   w.button = () => w.sent.at(-1).reply_markup.inline_keyboard.flat();
   w.last = () => w.sent.at(-1)?.text ?? "";
   w.page = async () => (await w.room.fetch(new Request(ORIGIN + "/"))).text();
@@ -312,12 +312,21 @@ test("a video comes only when it was chosen", async () => {
   await w.press(second.callback_data);
   assert.match(w.last(), /çok büyük/);
   await w.press(first.callback_data);
+  assert.match(w.last(), /Emin misiniz\? Bu dosyanın boyutu 15 MB/);
+  assert.equal((await w.engine({ flags })).send, undefined);
+  const [yes, no] = w.button();
+  await w.press(no.callback_data);
+  await w.press(yes.callback_data);
+  assert.match(w.last(), /artık geçerli değil/);
+  await w.press(first.callback_data);
+  await w.press(yes.callback_data);
   assert.equal((await w.engine({ flags })).send, name);
   assert.equal((await w.engine({ flags })).send, undefined);
   assert.equal((await up(name)).status, 200);
   assert.deepEqual(w.videos, [4]);
   assert.equal((await up(name)).status, 403);
   await w.press(first.callback_data);
+  await w.press(yes.callback_data);
   await w.wait(4 * 60_000);
   assert.match(w.last(), /alınamadı/);
 });
@@ -352,4 +361,133 @@ test("place, last drive and charging", async () => {
   await w.text("/sarj");
   assert.match(w.last(), /6,6 kW, kalan 1 sa 35 dk/);
   assert.match(w.last(), /%20 → %80, 11,0 kWh/);
+});
+
+test("a notice tells where, when and whether the car was parked", async () => {
+  const w = await setup();
+  await w.engine({ events: [{ id: "a", kind: "flag", detail: "MOTION", at: w.now, zone: "Europe/Istanbul", sentry: true, lat: 41.1, lon: 29.1, street: "Deneme Caddesi" }] });
+  assert.match(w.last(), /hareket\nSentry · .*\nDeneme Caddesi\nhttps:\/\/www\.google\.com\/maps\/search\/\?api=1&query=41\.10000,29\.10000$/);
+  // An older app says nothing of the kind.
+  await w.engine({ events: [{ id: "b", kind: "flag", detail: "BRAKE", at: w.now }] });
+  assert.equal(w.last(), "Yeni bir bayraklı kayıt var: sert fren");
+});
+
+const GUEST = 21;
+
+/** The owner lets GUEST in. */
+async function withGuest() {
+  const w = await setup();
+  w.join = (id, text, first_name = "Misafir") => w.update({ message: { from: { id, first_name }, chat: { id, type: "private" }, text } });
+  w.to = (id) => w.sent.filter((m) => m.chat_id === id).map((m) => m.text);
+  await w.text("/kisiler");
+  await w.press("invite");
+  w.invite = "/start " + /start=(\w+)/.exec(w.last())[1];
+  await w.join(GUEST, w.invite);
+  await w.press("admit:" + GUEST);
+  w.sent.length = 0;
+  return w;
+}
+
+test("an invitation works once and the owner has the last word", async () => {
+  const w = await setup();
+  const join = (id, text) => w.update({ message: { from: { id, first_name: "Misafir" }, chat: { id, type: "private" }, text } });
+  await w.press("invite", 99);
+  await join(99, "/start tahmin");
+  assert.equal(w.sent.length, 0);
+  await w.press("invite");
+  const start = "/start " + /start=(\w+)/.exec(w.last())[1];
+  await join(21, start);
+  assert.equal(w.sent.at(-1).chat_id, OWNER);
+  assert.match(w.last(), /Misafir botu kullanmak istiyor/);
+  const n = w.sent.length;
+  await join(22, start);
+  await w.press("admit:21", 21);
+  await w.text("/durum", 21);
+  assert.equal(w.sent.length, n);
+  await w.press("refuse:21");
+  await w.press("admit:21");
+  assert.match(w.last(), /artık geçerli değil/);
+  await w.press("invite");
+  const late = "/start " + /start=(\w+)/.exec(w.last())[1];
+  await w.wait(25 * 3_600_000);
+  const m = w.sent.length;
+  await join(23, late);
+  assert.equal(w.sent.length, m);
+});
+
+test("a guest sends places, and only the owner changes things", async () => {
+  const w = await withGuest();
+  await w.car();
+  await w.text("41.111, 29.111", GUEST);
+  assert.equal(w.sent.at(-1).chat_id, GUEST);
+  w.sleep();
+  const t = (await w.car()).target;
+  assert.equal(t.from, "Misafir");
+  await w.car({ events: [{ target: t.id, type: "received" }] });
+  await w.car({ events: [{ target: t.id, type: "started" }] });
+  assert.ok(w.to(GUEST).includes("Yol tarifi başladı."));
+  assert.equal(w.to(OWNER).length, 0);
+  for (const c of ["/arac", "/unut", "/sentry kapat", "/sure 5", "/kisiler"]) {
+    await w.text(c, GUEST);
+    assert.match(w.last(), /^Araca konum göndermek/);
+  }
+  for (const d of ["wipe", "sentry:0", "invite", "expelok:" + OWNER]) await w.press(d, GUEST);
+  assert.equal((await w.engine({ sentry: true })).sentry, undefined);
+  // A newer one of somebody else: the first is told.
+  await w.text("41.222, 29.222", GUEST);
+  await w.text("41.333, 29.333");
+  assert.ok(w.to(GUEST).some((x) => /yerine geçti/.test(x)));
+  assert.equal((await w.car()).target.from, undefined);
+});
+
+test("talks do not mix, and both may ask where the car is", async () => {
+  const w = await withGuest();
+  await w.car();
+  await w.text("➕ Yeni konum kaydet");
+  await w.text("merhaba", GUEST);
+  await w.text("Deneme yeri");
+  assert.match(w.last(), /"Deneme yeri" nerede/);
+  await w.text("/iptal");
+  await w.text("/konum");
+  await w.text("/konum", GUEST);
+  await w.car({ here: { lat: 41.5, lon: 29.5 } });
+  assert.deepEqual(w.locations.map((l) => l.chat_id), [OWNER, GUEST]);
+});
+
+test("a video goes to who asked, and notices can be switched off", async () => {
+  const w = await withGuest();
+  const flags = [{ name: "f.mp4", at: 5, ms: 30_000, reason: "MOTION", size: 15e6 }];
+  const events = (id) => ({ flags, events: [{ id, kind: "flag", detail: "MOTION", at: w.now }] });
+  await w.engine(events("a"));
+  assert.equal(w.to(GUEST).length, 1);
+  assert.equal(w.to(OWNER).length, 1);
+  await w.press("mute:1", GUEST);
+  const n = w.to(GUEST).length;
+  await w.engine(events("b"));
+  assert.equal(w.to(GUEST).length, n);
+  await w.press("clip:5", GUEST);
+  await w.press("clipok:5");
+  assert.match(w.to(OWNER).at(-1), /geçerli değil/);
+  await w.press("clipok:5", GUEST);
+  await w.press("clip:5");
+  await w.press("clipok:5");
+  assert.match(w.to(OWNER).at(-1), /başka bir video/);
+  await w.engine({ flags });
+  await w.post("/car/clip?name=f.mp4", "film", { Authorization: "Bearer " + w.token });
+  assert.equal(w.videoTo, String(GUEST));
+});
+
+test("who is removed is a stranger at once", async () => {
+  const w = await withGuest();
+  await w.car();
+  await w.text("41.111, 29.111", GUEST);
+  await w.press("expel:" + GUEST);
+  await w.press("expelok:" + GUEST);
+  assert.equal((await w.car()).target, undefined);
+  const n = w.sent.length;
+  await w.text("/durum", GUEST);
+  await w.text("41.111, 29.111", GUEST);
+  assert.equal(w.sent.length, n);
+  await w.join(GUEST, w.invite);
+  assert.equal(w.sent.length, n);
 });

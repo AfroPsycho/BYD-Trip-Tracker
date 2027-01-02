@@ -74,14 +74,21 @@ Bilgisayarda ya da telefonda, bir kez yapılır. Araca Telegram kurulmaz.
 - Araç kapalıysa bot 10 dakika dener. Süreyi `/sure 15` gibi değiştirebilirsiniz.
 - **➕ Yeni konum kaydet** ile evi, işi ve istediğiniz yerleri kaydedin; sonra tek düğmeyle gönderin.
 
-**0.5'ten geçiyorsanız botu güncelleyin**
+**Başkasının da kullanması**
 
-Yeni komutlar ve bildirimler (/konum, /bayraklar, /yolculuk, /sarj, /sentry) için botun yeni sürümü gerekir. Eski bot yol tarifini göndermeye devam eder.
+1. Bota `/kisiler` yazın ve **➕ Kişi davet et**'e basın. Bot tek kullanımlık, 24 saat geçerli bir link verir.
+2. Linki o kişiye gönderin. Linke basıp Telegram'da **Başlat**'a dokunur.
+3. Bot size sorar: **Onayla**. Kişi artık araca konum gönderebilir, aracın yerini ve durumunu görebilir, videoları isteyebilir ve bildirim alır.
+4. Çıkarmak için yine `/kisiler`. Ayarları, kayıtlı konumları, sentry'yi ve kişileri yalnızca siz değiştirebilirsiniz.
+
+**Botu 0.7 sürümüne güncelleyin**
+
+Boyut sorusu, konumlu bildirimler ve başka kişilerin kullanması için botun yeni sürümü gerekir. Eski bot yol tarifini göndermeye devam eder. Cloudflare'de yeni bir ayar gerekmez.
 
 1. Bilgisayarda [bot/src/index.js](../bot/src/index.js) sayfasını açın ve **Copy raw file** düğmesine basın.
 2. GitHub'da Cloudflare'in oluşturduğu kendi kopyanızı (`byd-trip-bot`) açın → `src` → `index.js` → kalem simgesi.
 3. Eski metnin tamamını silin, yenisini yapıştırın, **Commit changes**'e basın. Cloudflare bir iki dakika içinde yeni sürümü kurar. Eşleştirme ve kayıtlı yerler kalır.
-4. Telegram'da bota `/durum` yazın. 12 V ya da batarya satırını görüyorsanız güncellenmiştir (araç bir kez bağlandıktan sonra).
+4. Telegram'da bota `/kisiler` yazın. **➕ Kişi davet et** düğmesi çıkıyorsa güncellenmiştir.
 
 ## 8. Dashcam ve sentry
 
