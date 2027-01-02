@@ -161,6 +161,7 @@ def export():
         if m: break
     shot("42_export_done"); note(m.group(1) if m else "no end seen: " + t[:500])
     say(bool(m and m.group(1).startswith("Kaydedildi")), "B4 export ends well")
+    say("okunamadı" in t, "B4 export says that a broken film was left out"); note(" | ".join(x for x in t.split(" | ") if "okunamadı" in x))
     f = sh("ls -t /sdcard/Movies/*/*.mp4 2>/dev/null | head -1")
     if f.startswith("/sdcard"):
         adb("pull", f, "/tmp/e.mp4"); note(subprocess.run("ffprobe -v error -show_entries stream=codec_name,width,height,duration,nb_frames -of csv /tmp/e.mp4; ls -l /tmp/e.mp4 | cut -d' ' -f5", shell=True, capture_output=True, text=True).stdout)
