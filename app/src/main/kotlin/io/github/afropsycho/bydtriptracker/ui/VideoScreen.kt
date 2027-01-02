@@ -181,7 +181,7 @@ fun VideoScreen() {
 
 @Composable
 private fun Cover(covers: Covers, c: Clip) {
-    val picture by produceState<ImageBitmap?>(null, c) { value = covers.of(c)?.asImageBitmap() }
+    val picture by produceState<ImageBitmap?>(null, c) { value = covers.of(c)?.let { withContext(Dispatchers.Default) { Flatten.of(it) } }?.asImageBitmap() }
     Box(Modifier.size(144.dp, 108.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black)) {
         picture?.let { Image(it, null, Modifier.fillMaxSize()) }
     }
@@ -198,7 +198,7 @@ private fun LivePicture(files: VideoFiles) {
                 if (at != last && System.currentTimeMillis() - at < 15_000) {
                     last = at
                     try {
-                        BitmapFactory.decodeFile(files.live.path)?.let { value = it.asImageBitmap() }
+                        BitmapFactory.decodeFile(files.live.path)?.let { value = Flatten.of(it).asImageBitmap() }
                     } catch (_: IOException) {
                     }
                 }

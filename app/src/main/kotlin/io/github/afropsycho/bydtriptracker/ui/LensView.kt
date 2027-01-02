@@ -180,8 +180,7 @@ private class Painter(private val target: SurfaceTexture, private var w: Int, pr
         GLES20.glUniformMatrix4fv(at("turn"), 1, false, matrix, 0)
         GLES20.glUniform1f(at("one"), camera.toFloat())
         GLES20.glUniform1f(at("flat_"), if (flat) 1f else 0f)
-        val wide = camera > 0
-        GLES20.glUniform1f(at("span"), (if (wide) Lens.SPAN_ONE else Lens.SPAN_ALL).toFloat())
+        GLES20.glUniform1f(at("span"), Lens.SPAN.toFloat())
         GLES20.glUniform4f(at("lens"), Lens.F.toFloat(), Lens.K1.toFloat(), Lens.K2.toFloat(), Lens.SQUEEZE.toFloat())
         val a = GLES20.glGetAttribLocation(program, "at")
         GLES20.glEnableVertexAttribArray(a)

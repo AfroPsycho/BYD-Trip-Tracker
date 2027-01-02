@@ -334,17 +334,23 @@ class VideoTest {
 
     @Test
     fun lensBendsOutwardsAndEvenly() {
-        assertEquals(0.0, Lens.source(0.0, 0.0, Lens.SPAN_ONE).first, 1e-9)
+        assertEquals(0.0, Lens.source(0.0, 0.0).first, 1e-9)
         var last = 0.0
         for (i in 1..20) {
-            val (x, y) = Lens.source(i / 20.0, 0.0, Lens.SPAN_ONE)
+            val (x, y) = Lens.source(i / 20.0, 0.0)
             assertEquals(0.0, y, 1e-9)
             assertTrue(x > last)
             last = x
-            val (mx, _) = Lens.source(-i / 20.0, 0.0, Lens.SPAN_ONE)
+            val (mx, _) = Lens.source(-i / 20.0, 0.0)
             assertEquals(-x, mx, 1e-9)
         }
         // The flat picture is filled up to its sides.
         assertTrue(last <= 1.0)
+        val w = 160
+        val h = 120
+        val m = Lens.map(w, h)
+        // Every point comes out of its own camera's quarter.
+        for (i in m.indices) if (m[i] >= 0) assertEquals((i % w >= 80) to (i / w >= 60), (m[i] % w >= 80) to (m[i] / w >= 60))
+        assertTrue(m.count { it >= 0 } > m.size * 0.97)
     }
 }
