@@ -72,16 +72,24 @@ class Engine(
     @Volatile
     private var error = ""
 
-    // Driving.
+    // Driving: from D or R until P. N changes nothing.
+    private var driving = false
     private var lastDriveUp = -1L
-    private var gearKnown = false
     private var lastOnUp = -1L
-
-    /** On the move, or standing in P for less than a minute. */
-    private fun driving(up: Long) = lastDriveUp >= 0 && up - lastDriveUp < (if (gearKnown) AFTER_P_MS else AFTER_STILL_MS)
 
     // Parked.
     private var offSinceUp = -1L
+
+    /** Sentry while the car is on, or has only just been switched off: somebody is probably in it or getting out. */
+    @Volatile
+    private var manned = false
+
+    /** The clip being recorded began while [manned]. */
+    @Volatile
+    private var quiet = false
+
+    @Volatile
+    private var mannedClipUp = -1L
     private var guard: PowerGuard? = null
     private var sentryUntilUp = 0L
     private var sentryOver = false
@@ -110,7 +118,7 @@ class Engine(
             val j = shock.jolt(e.values[0], e.values[1], e.values[2])
             jolt = maxOf(j, jolt * 0.98)
             if (mode == EngineMode.SENTRY || mode == EngineMode.TEST) notePeak(j)
-            if ((mode == EngineMode.SENTRY || mode == EngineMode.TEST) && j >= ShockDetector.parkedLimit(config.shock)) noticed(Clip.Reason.SHOCK, "%.1f".format(java.util.Locale.ROOT, j))
+            if ((mode == EngineMode.SENTRY || mode == EngineMode.TEST) && j >= ShockDetector.parkedLimit(config.shock)) noticed(Clip.Reason.KNOCK, "%.1f".format(java.util.Locale.ROOT, j))
         }
 
         override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
@@ -174,7 +182,15 @@ class Engine(
     private fun noticed(reason: Clip.Reason, detail: String) {
         seen = "$reason $detail"
         seenUp = SystemClock.elapsedRealtime()
-        if (mode == EngineMode.SENTRY && SystemClock.elapsedRealtime() - openedUp > SETTLE_MS) footage?.flag(reason)
+        if (mode != EngineMode.SENTRY || seenUp - openedUp <= SETTLE_MS) return
+        val f = footage ?: return
+        if (!f.flagging) {
+            // Waiting in a busy street would otherwise fill the storage.
+            if (manned && reason == Clip.Reason.MOTION && mannedClipUp >= 0 && seenUp - mannedClipUp < MANNED_PAUSE_MS) return
+            quiet = manned
+            if (manned) mannedClipUp = seenUp
+        }
+        f.flag(reason, goOn = !manned || reason != Clip.Reason.MOTION)
     }
 
     private fun log(s: String) {
@@ -303,15 +319,19 @@ class Engine(
 
     private fun wantedMode(up: Long, c: EngineConfig): EngineMode {
         val n = car.now()
-        if (n?.gear != null) gearKnown = true
-        if (n != null && (n.gear != null && n.gear != Gear.P || n.gear == null && (n.speedKmh ?: 0.0) > 1)) lastDriveUp = up
-        if (n?.on == true) lastOnUp = up else if (n?.on == false) lastOnUp = -1
+        val gear = n?.gear
+        if (gear == null && (n?.speedKmh ?: 0.0) > 1) driving = true else if (gear != null && gear != Gear.N) driving = gear != Gear.P
+        if (driving && (gear != null || (n?.speedKmh ?: 0.0) > 1)) lastDriveUp = up
+        // Without a gear only standing still for long tells that the drive is over.
+        if (driving && up - lastDriveUp > AFTER_STILL_MS) driving = false
+        if (n?.on == true) lastOnUp = up
         offSinceUp = if (n?.off != true) -1 else if (offSinceUp < 0) up else offSinceUp
         if (n?.on == true) {
             sentryOver = false
             stopped = ""
         }
         val parkedOff = offSinceUp >= 0 && up - offSinceUp >= OFF_MS
+        manned = !parkedOff
 
         if (c.sentry && host == ADB && parkedOff && !sentryOver) {
             val g = guard ?: if (PowerGuard.mayStart(n?.volts, n?.batteryPct)) {
@@ -322,7 +342,7 @@ class Engine(
                 }
             } else if (n?.volts == null && up - offSinceUp < OFF_MS * 3) {
                 // The voltage can take a moment.
-                return EngineMode.IDLE
+                return if (mode == EngineMode.SENTRY) mode else EngineMode.IDLE
             } else {
                 endSentry(
                     when {
@@ -342,9 +362,12 @@ class Engine(
         }
         // Switched off in P: the file is closed before the head unit goes to sleep.
         val over = n?.on == false && (n.gear == null || n.gear == Gear.P)
-        // From switching on to switching off, whatever the gear. Should the car not say whether it is on, movement decides.
-        val on = lastOnUp >= 0 && up - lastOnUp < ON_LOST_MS
-        if (c.dashcam && !parkedOff && !over && (on || driving(up))) return EngineMode.DRIVE
+        if (c.dashcam && !parkedOff && !over && driving) return EngineMode.DRIVE
+        // In P with the car on, and on through the half minute after switching it off. The battery guard only begins after that.
+        if (c.sentry && !c.test && host == ADB && !driving && !parkedOff) {
+            if (n?.on == true && gear == Gear.P) return EngineMode.SENTRY
+            if (mode == EngineMode.SENTRY && (offSinceUp >= 0 || gear == null && up - lastOnUp < ON_LOST_MS)) return EngineMode.SENTRY
+        }
         if (c.test) return EngineMode.TEST
         return if (files.looking()) EngineMode.LOOK else EngineMode.IDLE
     }
@@ -390,8 +413,8 @@ class Engine(
         if (next != mode) {
             if (mode != EngineMode.IDLE || next != EngineMode.IDLE) log("$mode -> $next")
             if (wasRecording || next == EngineMode.IDLE) {
-                // Another kind of file, or none: the encoder begins anew.
-                closeCamera()
+                // Another kind of file, or none: the encoder begins anew. The cameras stay open where they are still needed.
+                if (record && wasRecording && grabber != null) closeFiles() else closeCamera()
                 nextOpenUp = 0
                 failures = 0
             }
@@ -429,10 +452,9 @@ class Engine(
             if (e.error.isNotEmpty()) log(e.error)
             g.setEncoder(e.surface, e.width, e.height)
         }
-        footage?.driving = driving(up)
         encoder?.error?.takeIf { it.startsWith("encoder") }?.let { throw IOException(it) }
         val asked = files.takeFlag()
-        if (asked != null) footage?.flag(asked)
+        if (asked != null) footage?.flag(if (next == EngineMode.SENTRY && asked == Clip.Reason.SHOCK) Clip.Reason.KNOCK else asked)
         if (files.looking()) savePicture(g)
     }
 
@@ -455,27 +477,30 @@ class Engine(
 
     private fun closeCamera() {
         val g = grabber
-        val e = encoder
+        closeFiles()
         grabber = null
+        g?.close()
+    }
+
+    private fun closeFiles() {
+        val e = encoder
         try {
-            if (e != null) g?.setEncoder(null, 0, 0)
+            if (e != null) grabber?.setEncoder(null, 0, 0)
         } catch (_: Exception) {
         }
         e?.close()
         footage?.close()
         footage = null
         encoder = null
-        g?.close()
     }
 
     /** From the encoder's thread. */
     private fun onClip(c: Clip) {
         if (c.kind == Clip.Kind.FLAGGED) {
             log("clip ${c.name}")
-            link?.tell("flag", c.reason.name)
-        } else {
-            makeRoom(config)
+            if (!c.sentry || !quiet) link?.tell("flag", c.reason.name)
         }
+        if (c.passing) makeRoom(config)
     }
 
     private val room = Any()
@@ -554,7 +579,7 @@ class Engine(
         private const val SENTRY_SHARE = 0.6
         private const val OFF_MS = 30_000L
         private const val ON_LOST_MS = 30_000L
-        private const val AFTER_P_MS = 60_000L
+        private const val MANNED_PAUSE_MS = 150_000L
         private const val AFTER_STILL_MS = 300_000L
 
         /** The picture needs a moment until the brightness is right. */

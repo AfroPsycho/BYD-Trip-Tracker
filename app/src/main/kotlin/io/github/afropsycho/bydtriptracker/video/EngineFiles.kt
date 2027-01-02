@@ -189,11 +189,7 @@ class VideoFiles(val root: File) {
     /** Keeps the slices of a trip from being overwritten, or lets them go again. */
     fun keep(list: List<Clip>, keep: Boolean) {
         for (c in list) {
-            val to = when {
-                keep && c.passing -> c.copy(kind = Clip.Kind.KEPT)
-                !keep && c.kind == Clip.Kind.KEPT -> c.copy(kind = Clip.Kind.DRIVE)
-                else -> continue
-            }
+            val to = c.kept(keep) ?: continue
             file(c).renameTo(file(to))
         }
     }

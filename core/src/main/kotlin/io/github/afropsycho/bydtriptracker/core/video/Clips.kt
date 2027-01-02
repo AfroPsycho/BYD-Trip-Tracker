@@ -23,9 +23,6 @@ data class Clip(
         /** Part of a drive; the oldest goes when the room is used up. */
         DRIVE('d'),
 
-        /** The car was switched on but stood in P. Treated like a drive. */
-        STANDING('p'),
-
         /** A drive the person wants to keep. */
         KEPT('k'),
 
@@ -33,19 +30,27 @@ data class Clip(
         FLAGGED('f'),
     }
 
-    enum class Reason { NONE, BUTTON, BRAKE, SHOCK, MOTION }
-
-    /** Goes when the room is used up. */
-    val passing: Boolean get() = kind == Kind.DRIVE || kind == Kind.STANDING
+    /** [SHOCK] is felt while driving, [KNOCK] while sentry watches. */
+    enum class Reason { NONE, BUTTON, BRAKE, SHOCK, MOTION, KNOCK }
 
     val durationMs: Long get() = endUp - startUp
 
-    /** Seen while the car stood switched off, and not during a drive. */
-    val sentry: Boolean get() = kind == Kind.FLAGGED && reason == Reason.MOTION
+    /** From sentry, and not from a drive. */
+    val sentry: Boolean get() = reason == Reason.MOTION || reason == Reason.KNOCK
+
+    /** Goes when the room is used up: drives, and mere motion around the parked car. */
+    val passing: Boolean get() = kind == Kind.DRIVE || kind == Kind.FLAGGED && reason == Reason.MOTION
+
+    /** What becomes of it when the person wants to keep it, or no longer does; null when nothing changes. */
+    fun kept(keep: Boolean): Clip? = when {
+        keep && passing -> copy(kind = Kind.KEPT)
+        !keep && kind == Kind.KEPT -> copy(kind = if (sentry) Kind.FLAGGED else Kind.DRIVE)
+        else -> null
+    }
 
     /** The moment that stands for the whole: of a flagged clip when it was flagged, which is 15 s after its start unless the engine had only just begun. */
     val coverMs: Long
-        get() = if (kind == Kind.FLAGGED) minOf(BEFORE_MS, durationMs - AFTER_MS).coerceAtLeast(0) else minOf(3_000, durationMs / 2)
+        get() = if (kind == Kind.FLAGGED || sentry) minOf(BEFORE_MS, durationMs - AFTER_MS).coerceAtLeast(0) else minOf(3_000, durationMs / 2)
 
     val name: String get() = "v_${boot}_${startUp}_${endUp}_${startMs}_${kind.letter}_${reason.name.lowercase()}.mp4"
 
@@ -54,7 +59,7 @@ data class Clip(
         const val BEFORE_MS = 15_000L
         const val AFTER_MS = 15_000L
 
-        private val form = Regex("v_(\\d{1,9})_(\\d{1,15})_(\\d{1,15})_(\\d{1,15})_([dpkf])_([a-z]{1,10})\\.mp4")
+        private val form = Regex("v_(\\d{1,9})_(\\d{1,15})_(\\d{1,15})_(\\d{1,15})_([dkf])_([a-z]{1,10})\\.mp4")
 
         fun parse(name: String): Clip? {
             val g = form.matchEntire(name)?.groupValues ?: return null
@@ -68,7 +73,7 @@ data class Clip(
 }
 
 object VideoQuota {
-    /** The files to delete, oldest first, so that drives and standing take no more than [limit]. Flagged and kept ones do not count. */
+    /** The files to delete, oldest first, so that the passing ones take no more than [limit]. The others do not count. */
     fun toDelete(files: List<Pair<Clip, Long>>, limit: Long): List<Clip> {
         val drives = files.filter { it.first.passing }.sortedWith(compareBy({ it.first.startMs }, { it.first.boot }, { it.first.startUp }))
         var used = drives.sumOf { it.second }
@@ -99,13 +104,14 @@ class VideoGroup(val clips: List<Clip>) {
                 if (cur.isNotEmpty()) out.add(VideoGroup(cur))
                 cur = ArrayList()
             }
-            for (c in clips.filter { it.kind != Clip.Kind.FLAGGED }.sortedWith(compareBy({ it.boot }, { it.startUp }))) {
+            val alone = { c: Clip -> c.kind == Clip.Kind.FLAGGED || c.sentry }
+            for (c in clips.filterNot(alone).sortedWith(compareBy({ it.boot }, { it.startUp }))) {
                 val last = cur.lastOrNull()
                 if (last != null && (c.boot != last.boot || c.startUp - last.endUp > HOLE_MS || c.endUp - cur.first().startUp > MOST_MS || c.kind != last.kind)) done()
                 cur.add(c)
             }
             done()
-            clips.filter { it.kind == Clip.Kind.FLAGGED }.forEach { out.add(VideoGroup(listOf(it))) }
+            clips.filter(alone).forEach { out.add(VideoGroup(listOf(it))) }
             return out.sortedByDescending { it.startMs }
         }
     }
@@ -125,7 +131,7 @@ class VideoSync(private val t: Timeline, clips: List<Clip>) {
         val boots = HashSet<Int>()
         for (i in 0 until t.size) if (t.upMs[i] >= 0) boots.add(t.boot[i])
         // Drives before flagged clips: they run on, while a flagged clip ends after half a minute.
-        this.clips = clips.filter { it.boot in boots }.sortedWith(compareBy({ it.kind == Clip.Kind.FLAGGED }, { it.startUp }))
+        this.clips = clips.filter { it.boot in boots }.sortedWith(compareBy({ it.kind == Clip.Kind.FLAGGED || it.sentry }, { it.startUp }))
         val out = ArrayList<IntRange>()
         var from = -1
         for (i in 0 until t.size) {

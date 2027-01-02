@@ -355,7 +355,7 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
                     }
                 }
 
-                val recorded = sync?.used.orEmpty().filter { it.kind != Clip.Kind.FLAGGED }
+                val recorded = sync?.used.orEmpty().filter { it.kind != Clip.Kind.FLAGGED && !it.sentry }
                 if (hasVideo) {
                     Panel(Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.trip_video_title), fontWeight = FontWeight.SemiBold)

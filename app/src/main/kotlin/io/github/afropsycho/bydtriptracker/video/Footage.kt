@@ -27,11 +27,6 @@ class Footage(
     private var clipUntilUs = 0L
     private var clipBytes = 0L
     private var closed = false
-
-    /** A new file begins where a drive begins or ends, so that the two can be told apart. */
-    @Volatile
-    var driving = false
-    private var sliceDriving = false
     private var count = 0
 
     val flagging: Boolean @Synchronized get() = clip != null
@@ -45,10 +40,9 @@ class Footage(
         try {
             if (slices) {
                 val s = slice
-                if (!p.sound && p.key && (s == null || s.firstUs >= 0 && (p.ptsUs - s.firstUs >= SLICE_US || sliceDriving != driving))) {
+                if (!p.sound && p.key && (s == null || s.firstUs >= 0 && p.ptsUs - s.firstUs >= SLICE_US)) {
                     closeSlice()
                     slice = open(e)
-                    sliceDriving = driving
                 }
                 slice?.write(p)
             }
@@ -64,8 +58,8 @@ class Footage(
 
     /** Something happens now. The clip goes on for as long as this is called again and again. */
     @Synchronized
-    fun flag(reason: Clip.Reason) {
-        if (closed) return
+    fun flag(reason: Clip.Reason, goOn: Boolean = true) {
+        if (closed || !goOn && clip != null) return
         val nowUs = SystemClock.elapsedRealtime() * 1000
         val c = clip
         if (c != null) {
@@ -105,7 +99,7 @@ class Footage(
     private fun closeSlice() {
         val s = slice ?: return
         slice = null
-        finish(s, if (sliceDriving) Clip.Kind.DRIVE else Clip.Kind.STANDING, Clip.Reason.NONE)
+        finish(s, Clip.Kind.DRIVE, Clip.Reason.NONE)
     }
 
     private fun closeClip() {

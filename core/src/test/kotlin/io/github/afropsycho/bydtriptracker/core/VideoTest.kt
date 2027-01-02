@@ -112,6 +112,22 @@ class VideoTest {
     }
 
     @Test
+    fun motionInTheCarParkCountsTowardsTheQuotaUnlessKept() {
+        fun seen(start: Long, r: Clip.Reason) = Clip(3, start, start + 30_000, 1_700_000_000_000 + start, Clip.Kind.FLAGGED, r)
+        val motion = seen(0, Clip.Reason.MOTION)
+        val knock = seen(60_000, Clip.Reason.KNOCK)
+        val all = listOf(motion, knock, clip(120_000, 180_000))
+        assertEquals(knock, Clip.parse(knock.name))
+        assertEquals(listOf(motion), VideoQuota.toDelete(all.map { it to 5_000L }, 5_000))
+        val kept = motion.kept(true)!!
+        assertTrue(kept.sentry && !kept.passing && kept.coverMs == motion.coverMs)
+        assertEquals(motion, kept.kept(false))
+        assertNull(knock.kept(true))
+        // Kept or not, they never join a drive.
+        assertEquals(3, VideoGroup.of(listOf(kept, knock, clip(30_000, 90_000).kept(true)!!)).size)
+    }
+
+    @Test
     fun motionIsAPersonAndNotTheLight() {
         val r = java.util.Random(4)
         for (s in Sensitivity.values()) {
@@ -330,15 +346,6 @@ class VideoTest {
         assertTrue(clip(90_000, Clip.Kind.FLAGGED, Clip.Reason.MOTION).sentry)
         assertFalse(clip(90_000, Clip.Kind.FLAGGED, Clip.Reason.BRAKE).sentry)
         assertFalse(clip(60_000, Clip.Kind.DRIVE, Clip.Reason.NONE).sentry)
-    }
-
-    @Test
-    fun standingIsListedApartAndCountsTowardsTheQuota() {
-        val all = listOf(clip(0, 60_000, Clip.Kind.STANDING), clip(60_000, 120_000, Clip.Kind.STANDING), clip(120_000, 180_000))
-        assertEquals(all[0], Clip.parse(all[0].name))
-        // Newest first: the drive, then the time in P before it.
-        assertEquals(listOf(1, 2), VideoGroup.of(all).map { it.clips.size })
-        assertEquals(all.take(2), VideoQuota.toDelete(all.map { it to 5_000L }, 5_000))
     }
 
     @Test

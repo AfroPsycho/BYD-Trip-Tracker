@@ -84,7 +84,7 @@ import kotlin.math.min
 
 internal fun reasonText(r: Clip.Reason): Int = when (r) {
     Clip.Reason.BRAKE -> R.string.mark_brake
-    Clip.Reason.SHOCK -> R.string.mark_shock
+    Clip.Reason.SHOCK, Clip.Reason.KNOCK -> R.string.mark_shock
     Clip.Reason.MOTION -> R.string.mark_motion
     else -> R.string.mark_button
 }
@@ -130,6 +130,16 @@ fun VideoScreen() {
                 })
                 BigButton(stringResource(R.string.video_flag_now), { RecordingService.start(context, RecordingService.ACTION_FLAG) })
                 if (shown != null) {
+                    val kept = shown.clips.all { it.kind == Clip.Kind.KEPT }
+                    if (kept || shown.clips.any { it.passing }) {
+                        BigOutlinedButton(stringResource(if (kept) R.string.trip_video_unkeep else R.string.video_keep), {
+                            open = null
+                            scope.launch {
+                                withContext(Dispatchers.IO) { files.keep(shown.clips, !kept) }
+                                reload++
+                            }
+                        })
+                    }
                     BigOutlinedButton(stringResource(R.string.btn_delete), {
                         open = null
                         scope.launch {
@@ -169,8 +179,7 @@ fun VideoScreen() {
                         when (c.kind) {
                             Clip.Kind.FLAGGED -> Text("⚑ " + stringResource(reasonText(c.reason)), color = AppColors.Warn)
                             Clip.Kind.KEPT -> Text(stringResource(R.string.video_kept), color = AppColors.Accent)
-                            Clip.Kind.DRIVE -> Text(stringResource(R.string.video_drive), color = AppColors.Accent)
-                            Clip.Kind.STANDING -> Text(stringResource(R.string.video_standing), color = AppColors.Muted)
+                            Clip.Kind.DRIVE -> Text(stringResource(R.string.video_drive), color = AppColors.Muted)
                         }
                     }
                 }

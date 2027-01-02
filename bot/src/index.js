@@ -78,7 +78,7 @@ const keys = (rows) => ({ inline_keyboard: rows.map((r) => r.map(([text, callbac
 const clock = (ms) => new Date(ms).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const num = (v, digits = 0) => (Number.isFinite(v) ? v.toLocaleString("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits }) : null);
 const span = (ms) => (ms < 90 * SECOND ? `${Math.round(ms / SECOND)} sn` : ms < 60 * MINUTE ? `${Math.round(ms / MINUTE)} dk` : `${Math.floor(ms / (60 * MINUTE))} sa ${Math.round((ms / MINUTE) % 60)} dk`);
-const REASONS = { SHOCK: "darbe", MOTION: "hareket", BRAKE: "sert fren", BUTTON: "düğme" };
+const REASONS = { SHOCK: "darbe", KNOCK: "darbe", MOTION: "hareket", BRAKE: "sert fren", BUTTON: "düğme" };
 const isPoint = (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
 const listed = (stops) => stops.map((s, i) => `${i + 1}. ${s.name}`).join("\n");
 
