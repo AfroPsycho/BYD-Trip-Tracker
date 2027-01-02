@@ -10,3 +10,13 @@
 
 # The speech engine calls these from native code.
 -keep class com.k2fsa.** { *; }
+
+# Looked up by name at run time: without it no screen opens (lifecycle 2.8 asks Compose 1.6 this way).
+-keep class androidx.compose.ui.platform.AndroidCompositionLocals_androidKt {
+    public static *** getLocalLifecycleOwner();
+}
+
+# These also find things by name or from native code. Keeping them whole costs little.
+-keep class androidx.lifecycle.** { *; }
+-keep class androidx.room.** { *; }
+-keep class org.maplibre.** { *; }
