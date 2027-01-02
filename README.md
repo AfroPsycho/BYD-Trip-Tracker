@@ -8,7 +8,7 @@
 
 BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritada nereden nereye gittiğinizi, süreyi, hızı ve rakımı kaydeder; yolculukları birleştirmenizi ve bir zaman çizgisiyle baştan sona izlemenizi sağlar.
 
-> **Durum: sürüm 0.6.1 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur (araca komut gönderilmez). ADB yalnızca dashcam ve sentry motorunu başlatmak için istenir; gerisi onsuz çalışır; konum GPS'ten gelir. Kamera, sentry, lastik basıncı, canlı şarj gücü ve kilit bilgisi henüz gerçek araçta denenmedi. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
+> **Durum: sürüm 0.6.1 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur (araca komut gönderilmez). ADB yalnızca dashcam ve sentry motorunu başlatmak için istenir; gerisi onsuz çalışır; konum GPS'ten gelir. Kamera, sentry motoru ve lastik basıncı park halinde bir Seal U DM-i'de denendi; canlı şarj gücü ve kilit bilgisi denenmedi. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
 
 ### Özellikler (0.6.1)
 
@@ -26,7 +26,7 @@ BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritad
 - **Telegram:** kendi botunuza Google Maps linki, konum ya da kayıtlı yer adı gönderin; araçta "Başlat / İptal et" penceresi açılır. Kayıtlı yerler araçta ve botta aynıdır. Bkz. [bot/](bot/README.md).
 - **Çevrimdışı:** il, tüm Türkiye ya da ekrandaki alan indirilir; harita, arama ve yol tarifi internetsiz çalışır.
 - **Dashcam:** dört kamera, bir dakikalık dosyalar, varsayılan 5 GB kota. Sert fren, darbe ya da düğmeyle bayraklı klip. Yolculuk detayında video ile harita aynı imleçle yan yana izlenir.
-- **Sentry:** araç kapalıyken harekette ya da darbede 15 saniye öncesiyle kayıt, 12 V ve batarya koruması, süre sınırı. ADB izni gerekir.
+- **Sentry:** araç kapalıyken harekette 15 saniye öncesiyle kayıt (darbe algılanamaz, aracın algılayıcısı kapalıyken susuyor), 12 V ve batarya koruması, süre sınırı. ADB izni gerekir.
 - **Uzaktan:** parolalı web arayüzü (aynı ağda) ve Telegram komutları (/durum, /konum, /bayraklar, /yolculuk, /sarj, /sentry).
 - **Araç ekranı:** 12 V geçmişi, lastik basıncı, şarj gücü, aracın ve uygulamanın tüketim ortalamaları. Araç neyi veriyorsa o görünür.
 - Türkçe/İngilizce arayüz, hesap veya bulut yok.
@@ -69,7 +69,7 @@ GPL-3.0-or-later. Bkz. [LICENSE](LICENSE) ve [AUTHORS](AUTHORS). Bu proje **sıf
 
 A trip recorder for BYD head units (DiLink 3, Android 10). It records where you went on a map, time, speed and altitude, lets you merge trips and replay a whole journey with a timeline.
 
-> **Status: version 0.6.1 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no command is ever sent to it). ADB is only used to start the dashcam and sentry engine; everything else works without it; the position comes from GPS. The cameras, sentry, tyre pressure, live charging power and the lock have not been tried in a real car yet. The units of the car's values have not been verified while driving yet.
+> **Status: version 0.6.1 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no command is ever sent to it). ADB is only used to start the dashcam and sentry engine; everything else works without it; the position comes from GPS. The cameras, the sentry engine and tyre pressure were tried in a parked Seal U DM-i; live charging power and the lock have not been tried yet. The units of the car's values have not been verified while driving yet.
 
 ### Features (0.6.1)
 
@@ -87,7 +87,7 @@ A trip recorder for BYD head units (DiLink 3, Android 10). It records where you 
 - **Telegram:** send a Google Maps link, a location or the name of a saved place to your own bot, and the car asks "Start / Cancel". Saved places are the same in the car and in the bot. See [bot/](bot/README.md).
 - **Offline:** download a province, all of Turkey or the area on screen; map, search and routes then work without internet.
 - **Dashcam:** four cameras, files of one minute, 5 GB by default. Flagged clips on hard braking, a knock or the button. A trip shows video and map side by side with one cursor.
-- **Sentry:** with the car off, motion or a knock is recorded from 15 seconds before; protects the 12 V and the main battery and has a time limit. Needs the ADB permission.
+- **Sentry:** with the car off, motion is recorded from 15 seconds before (knocks cannot be noticed, the car's sensor is silent then); protects the 12 V and the main battery and has a time limit. Needs the ADB permission.
 - **From afar:** a web page with a password (same network) and Telegram commands.
 - **Car screen:** 12 V history, tyre pressure, charging power, the car's and the app's consumption side by side. Shows whatever the car tells.
 - Turkish/English UI, no account or cloud.

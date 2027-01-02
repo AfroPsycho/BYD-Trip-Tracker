@@ -412,10 +412,10 @@
     <string name="video_quota">Most space for drive videos</string>
     <string name="video_quota_hint">When it is used up, the oldest drive video is deleted. Flagged and kept videos are not deleted and do not count.</string>
     <string name="video_sentry">Sentry (while parked)</string>
-    <string name="video_sentry_hint">Watches the surroundings while the car is off. On motion or a knock it records, beginning 15 seconds before.</string>
+    <string name="video_sentry_hint">Watches the surroundings while the car is off. On motion it records, beginning 15 seconds before.</string>
     <string name="video_sentry_needs_adb">Sentry needs the ADB permission above, because the head unit ends apps when the car is switched off.</string>
     <string name="video_sens_motion">Motion sensitivity</string>
-    <string name="video_sens_shock">Knock sensitivity</string>
+    <string name="video_no_shock">The car\'s motion sensor falls silent when the car is off. A knock without any movement in front of the cameras is not recorded.</string>
     <string name="level_low">Low</string>
     <string name="level_medium">Medium</string>
     <string name="level_high">High</string>

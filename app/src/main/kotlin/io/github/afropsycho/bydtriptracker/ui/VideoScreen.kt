@@ -285,8 +285,8 @@ private fun VideoSettings(files: VideoFiles, status: EngineStatus?, modifier: Mo
             if (c.sentry && adb != AdbState.ALLOWED) Text(stringResource(R.string.video_sentry_needs_adb), fontSize = 14.sp, color = AppColors.Warn)
             Text(stringResource(R.string.video_sens_motion), fontWeight = FontWeight.SemiBold)
             Levels(c.motion) { v -> change { it.copy(motion = v) } }
-            Text(stringResource(R.string.video_sens_shock), fontWeight = FontWeight.SemiBold)
-            Levels(c.shock) { v -> change { it.copy(shock = v) } }
+            // The car's sensors are silent while it is off, so there is no knock sensitivity to choose.
+            Text(stringResource(R.string.video_no_shock), fontSize = 13.sp, color = AppColors.Muted)
             Text(stringResource(R.string.video_hours), fontWeight = FontWeight.SemiBold)
             Choices(listOf(1, 2, 4, 8, 12, 24), c.sentryHours, { Fmt.minutes(it * 3_600_000L) }) { v -> change { it.copy(sentryHours = v) } }
             Text(stringResource(R.string.video_power_hint), fontSize = 13.sp, color = AppColors.Muted)

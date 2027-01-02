@@ -116,6 +116,7 @@ class Engine(
     private var lastJoltUp = 0L
     private var nextJoltTryUp = 0L
     private var joltsSilent = false
+    private var joltTries = 0
     private var joltHandler: Handler? = null
 
     /** The sensor can fall silent when the car is switched off. Asking for it anew may wake it. */
@@ -124,9 +125,12 @@ class Engine(
         val silent = up - lastJoltUp > 5_000
         if (silent != joltsSilent) {
             joltsSilent = silent
+            joltTries = 0
             log(if (silent) "the acceleration sensor is silent" else "the acceleration sensor is back")
         }
-        if (!silent || up < nextJoltTryUp) return
+        // On the Seal U it stays silent until the car is switched on, and then goes on by itself.
+        if (!silent || up < nextJoltTryUp || joltTries >= 3) return
+        joltTries++
         nextJoltTryUp = up + 30_000
         try {
             val sm = systemContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager

@@ -411,10 +411,10 @@
     <string name="video_quota">Sürüş videoları için en çok yer</string>
     <string name="video_quota_hint">Dolunca en eski sürüş videosu silinir. Bayraklı ve saklanan videolar silinmez, kotaya sayılmaz.</string>
     <string name="video_sentry">Sentry (park kaydı)</string>
-    <string name="video_sentry_hint">Araç kapalıyken çevreyi izler. Hareket ya da darbe olursa 15 saniye öncesiyle birlikte kaydeder.</string>
+    <string name="video_sentry_hint">Araç kapalıyken çevreyi izler. Hareket görürse 15 saniye öncesiyle birlikte kaydeder.</string>
     <string name="video_sentry_needs_adb">Sentry için yukarıdaki ADB izni gerekir. Araç kapanınca ünite uygulamaları durdurur.</string>
     <string name="video_sens_motion">Hareket hassasiyeti</string>
-    <string name="video_sens_shock">Darbe hassasiyeti</string>
+    <string name="video_no_shock">Aracın sarsıntı algılayıcısı araç kapanınca susuyor. Kameraların önünde hareket olmadan gelen bir darbe kaydedilmez.</string>
     <string name="level_low">Düşük</string>
     <string name="level_medium">Orta</string>
     <string name="level_high">Yüksek</string>
