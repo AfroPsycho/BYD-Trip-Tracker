@@ -97,10 +97,11 @@ class ShockDetector {
 
     companion object {
         /**
-         * Standing still. Measured on a Seal U: closing a door 2.3 to 2.6, the boot 4.1, opening a door 0.6, a light
-         * knock on the glass or people moving about less than 0.2.
+         * Standing still. Measured on a Seal U: closing a door 2.3 to 2.6, the boot 4.1, opening one 0.6, a hard
+         * slap on a door 0.7 and on the bumper 0.35, pushing the car 0.3 to 0.55, a light knock on the glass or
+         * people moving about less than 0.2. Wind and passing lorries were not measured.
          */
-        fun parkedLimit(s: Sensitivity): Double = doubleArrayOf(2.5, 1.2, 0.4)[s.ordinal]
+        fun parkedLimit(s: Sensitivity): Double = doubleArrayOf(1.5, 0.5, 0.28)[s.ordinal]
 
         /** While driving, where the road shakes the car all the time. */
         const val DRIVING_LIMIT = 9.0
