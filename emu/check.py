@@ -48,7 +48,7 @@ def crashes(): return [l for l in adb("logcat", "-d", "-b", "crash").splitlines(
 def alive(): return bool(sh(f"pidof {PKG}"))
 
 def install(d):
-    apk = glob.glob(f"{d}/**/*.apk", recursive=True)[0]
+    apk = [f for f in glob.glob(f"{d}/**/*.apk", recursive=True) if os.path.isfile(f)][0]
     r = adb("install", "-r", "-g", apk, t=400)
     return apk, r
 
