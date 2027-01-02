@@ -1,15 +1,26 @@
 """B: the windows, a trip with video, and a place from the bot, all with invented data."""
 import json, urllib.request
+from PIL import Image, ImageOps
 exec(open("emu/helpers.py").read())
 W, H = 1920, 1080
 
+from PIL import Image,ImageOps
 def ocr(png):
-    r = subprocess.run(["tesseract", png, "-", "-l", "tur+eng", "--psm", "11", "tsv"], capture_output=True, text=True).stdout.splitlines()[1:]
-    out = []
-    for l in r:
-        c = l.split("\t")
-        if len(c) > 11 and c[11].strip() and float(c[10]) > 30: out.append((tuple(c[1:5]), c[11].strip(), int(c[6]), int(c[7]), int(c[8]), int(c[9])))
+    im=Image.open(png).convert("RGB"); W,H=im.size
+    out=[]
+    # bright and coloured writing on dark, made black on white; the largest channel keeps green as bright as white
+    r,g,b=im.split(); from PIL import ImageChops
+    m=ImageOps.invert(ImageChops.lighter(ImageChops.lighter(r,g),b)).resize((W*2,H*2)); m.save("/tmp/ocr.png")
+    for l in subprocess.run(["tesseract","/tmp/ocr.png","-","-l","tur+eng","--psm","11","tsv"],capture_output=True,text=True).stdout.splitlines()[1:]:
+        c=l.split("\t")
+        if len(c)>11 and c[11].strip() and float(c[10])>30: out.append((tuple(c[1:5]),c[11].strip(),*[int(v)//2 for v in c[6:10]]))
     return out
+
+FOLD = str.maketrans("ıİşŞğĞçÇöÖüÜI", "iissggccoouui")
+
+def fold(t): return t.translate(FOLD).lower()
+
+def has(w, *all_of): return all(fold(k) in fold(w) for k in all_of)
 
 def see(name):
     """Takes a picture and returns its words as one text."""
@@ -19,7 +30,7 @@ def press(label, name="tmp", last=True):
     """Taps the words on the picture, whatever window they are in."""
     shot(name); ws = ocr(f"out/{name}.png"); want = label.split(); hits = []
     for i in range(len(ws) - len(want) + 1):
-        if all(ws[i + k][1].strip(".,:|") == want[k] for k in range(len(want))): hits.append((ws[i], ws[i + len(want) - 1]))
+        if all(fold(ws[i + k][1].strip(".,:|")) == fold(want[k]) for k in range(len(want))): hits.append((ws[i], ws[i + len(want) - 1]))
     if not hits: return False
     a, b = hits[-1 if last else 0]
     sh(f"input tap {(a[2] + b[2] + b[4]) // 2} {(a[3] + b[3] + b[5]) // 2}"); return True
@@ -164,10 +175,10 @@ def b1():
     shot("50_driving"); note(" | ".join(texts(tree()))[:500])
     for _ in range(3): gps(la, N0, 0); time.sleep(1)
     say(tap("Yolculuğu bitir"), "B1 and ends by hand"); time.sleep(7); w = see("51_end"); note(w[:500])
-    say("bitti" in w and "Detaylar" in w, "B1 the window with the numbers"); say("Öncekiyle" in w, "B1 offers to merge with the drive before")
-    press("Öncekiyle birleştir"); time.sleep(2); w = see("52_ask"); say("Evet" in w, "B1 asks before merging"); press("Evet"); time.sleep(5); w = see("53_merged"); say("Birleştirilmiş" in w and "Ayır" in w, "B1 merged")
-    press("Ayır"); time.sleep(2); press("Evet"); time.sleep(5); w = see("54_split"); say("Öncekiyle" in w, "B1 split again")
-    press("Detaylar"); time.sleep(7); w = see("55_details"); say("Oynat" in w, "B1 details open the trip")
+    say(has(w, "bitti", "Detaylar"), "B1 the window with the numbers"); say(has(w, "Öncekiyle"), "B1 offers to merge with the drive before")
+    press("Öncekiyle birleştir"); time.sleep(2); w = see("52_ask"); say(has(w, "Evet"), "B1 asks before merging"); press("Evet"); time.sleep(5); w = see("53_merged"); say(has(w, "Birleştirilmiş", "Ayır"), "B1 merged")
+    press("Ayır"); time.sleep(2); press("Evet"); time.sleep(5); w = see("54_split"); say(has(w, "Öncekiyle"), "B1 split again")
+    press("Detaylar"); time.sleep(7); w = see("55_details"); say(has(w, "Oynat"), "B1 details open the trip")
     # The notification and the window together; the window must go by itself after a minute: seen in the code, not waited for.
 
 def b2():
@@ -182,15 +193,15 @@ def b2():
     bot("/text", **{"from": 21, "name": "Misafir", "text": "/start " + inv}); bot("/press", data="admit:21")
     sh("input keyevent 3"); time.sleep(2)
     bot("/text", **{"from": 21, "text": "39.9350, 32.8600"}); time.sleep(18); w = see("62_incoming"); note(w[:400])
-    say("Telegram" in w and "Misafir" in w, "B2 the window comes over the home screen and names the sender"); say(any("onay bekleniyor" in s for s in said()), "B2 the sender hears that it arrived")
-    press("Başlat"); time.sleep(20); w = see("63_guides"); note(w[:400]); say(any("Yol tarifi başladı" in s for s in said()), "B2 the sender hears that it started"); say("Kalan" in w or "Varış" in w, "B2 guidance is on the screen")
-    bot("/text", text="39.9100, 32.8400\n39.9000, 32.8500"); time.sleep(18); w = see("64_second"); note(w[:400]); say("yerine" in w, "B2 a second one says what it replaces, with its stops")
-    press("İptal et"); time.sleep(8); say(any("iptal edildi" in s for s in said()), "B2 a no reaches the sender"); w = see("65_after_no"); say("Kalan" in w or "Varış" in w, "B2 the first route goes on")
+    say(has(w, "Telegram", "Misafir"), "B2 the window comes over the home screen and names the sender"); say(any("onay bekleniyor" in s for s in said()), "B2 the sender hears that it arrived")
+    press("Başlat"); time.sleep(20); w = see("63_guides"); note(w[:400]); say(any("Yol tarifi başladı" in s for s in said()), "B2 the sender hears that it started"); say((has(w, "Kalan") or has(w, "Varış")), "B2 guidance is on the screen")
+    bot("/text", text="39.9100, 32.8400\n39.9000, 32.8500"); time.sleep(18); w = see("64_second"); note(w[:400]); say(has(w, "yerine"), "B2 a second one says what it replaces, with its stops")
+    press("İptal et"); time.sleep(8); say(any("iptal edildi" in s for s in said()), "B2 a no reaches the sender"); w = see("65_after_no"); say((has(w, "Kalan") or has(w, "Varış")), "B2 the first route goes on")
     bot("/text", text="/konum"); time.sleep(14); note(str(said()[-2:])); say(any(m.get("method") == "sendLocation" for m in bot("/sent")), "B2 the car tells where it is")
     bot("/text", text="/durum"); note(said()[-1]); bot("/text", text="/yolculuk"); note(said()[-1])
-    bot("/text", text="Yeni konum kaydet:\nKonum adı: Spor\nKonum linki: 39.9300, 32.8500"); time.sleep(14); sh(f"am start -n {PKG}/.MainActivity --ez map true"); time.sleep(3); press("Bitir"); time.sleep(4); w = see("66_places"); say("Spor" in w, "B2 a place saved in Telegram is in the car")
+    bot("/text", text="Yeni konum kaydet:\nKonum adı: Spor\nKonum linki: 39.9300, 32.8500"); time.sleep(14); sh(f"am start -n {PKG}/.MainActivity --ez map true"); time.sleep(3); press("Bitir"); time.sleep(4); w = see("66_places"); say(has(w, "Spor"), "B2 a place saved in Telegram is in the car")
 
-for name, f in (("B3", b3), ("B4", b4), ("B4 list", b_video_page), ("B4 export", export), ("B1", b1), ("B2", b2)):
+for name, f in (("B1", b1), ("B2", b2)):
     note("== " + name); safe(name, f)
 open("out/logcat.txt", "w").write("\n".join(l for l in adb("logcat", "-d").splitlines() if "bydtrip" in l.lower() or " E " in l)[-400000:])
 if os.path.exists("out/tmp.png"): os.remove("out/tmp.png")

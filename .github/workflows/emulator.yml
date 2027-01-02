@@ -41,11 +41,11 @@ jobs:
           adb shell getprop ro.product.cpu.abilist
       - name: Checks
         run: |
-          sudo apt-get install -y tesseract-ocr tesseract-ocr-tur ffmpeg fonts-dejavu-core >/dev/null 2>&1
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-tur ffmpeg python3-pil fonts-dejavu-core >/dev/null 2>&1
           git clone -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" src; echo '{"type":"module"}' > package.json
           mkdir -p ca; openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=emulator-bot -addext "subjectAltName=IP:10.0.2.2" -keyout ca/key.pem -out ca/cert.pem 2>/dev/null
           node emu/bot.mjs "$PWD/src/bot/src/index.js" > bot.log 2>&1 & sleep 3; cat bot.log
-          python3 emu/check_b.py
+          /usr/bin/python3 emu/check_b.py
       - name: Keep the results
         if: always()
         run: |
