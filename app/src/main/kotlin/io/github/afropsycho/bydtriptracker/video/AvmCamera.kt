@@ -105,6 +105,26 @@ class AvmCamera private constructor(private val camera: Any, val id: Int) {
             throw e.cause ?: e
         }
 
+        /**
+         * The firmware keeps its list of cameras in a property that only apps may read. Started over ADB the list
+         * stays empty and every number is turned down before the camera is even asked. What the app finds on this
+         * car, the surround view under number 0, is put there then.
+         */
+        private fun fillList(l: ClassLoader) {
+            try {
+                val c = Class.forName(INFO, true, l)
+                // Lets the firmware fill it by itself first.
+                find(c, "isValidCamera", Int::class.javaPrimitiveType!!)?.let { if (Modifier.isStatic(it.modifiers)) invoke(it, null, 0) }
+                @Suppress("UNCHECKED_CAST")
+                val valid = c.getDeclaredField("mValidCamera").apply { isAccessible = true }.get(null) as? MutableList<String> ?: return
+                if (valid.isNotEmpty()) return
+                c.getDeclaredField("mPanoCameraHId").apply { isAccessible = true }.setInt(null, 0)
+                valid.add("pano_h")
+            } catch (_: Throwable) {
+                // Another firmware. Opening tells what is wrong.
+            }
+        }
+
         /** The numbers to try: what the firmware calls its surround view, then the ones seen on this car and its relatives. */
         private fun ids(l: ClassLoader): List<Int> {
             val named = listOf("pano_h", "pano_l", "apa", "byd_apa").mapNotNull { name ->
@@ -122,6 +142,7 @@ class AvmCamera private constructor(private val camera: Any, val id: Int) {
         /** Opens the first one that lets itself be opened. Throws with the reasons when none does. */
         fun open(): AvmCamera {
             val l = loader ?: throw IllegalStateException("this head unit has no $CLASS")
+            fillList(l)
             val why = ArrayList<String>()
             for (id in ids(l)) {
                 try {
@@ -136,7 +157,7 @@ class AvmCamera private constructor(private val camera: Any, val id: Int) {
         private fun openOne(c: Class<*>, id: Int): Any {
             val number = Int::class.javaPrimitiveType!!
             val factory = find(c, "open", number)
-            if (factory != null && Modifier.isStatic(factory.modifiers)) return invoke(factory, null, id) ?: throw IllegalStateException("not opened")
+            if (factory != null && Modifier.isStatic(factory.modifiers)) invoke(factory, null, id)?.let { return it }
             val two = try {
                 c.getDeclaredConstructor(number, number)
             } catch (_: NoSuchMethodException) {

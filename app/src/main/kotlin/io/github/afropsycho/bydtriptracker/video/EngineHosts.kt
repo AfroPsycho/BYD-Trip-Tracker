@@ -13,6 +13,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import io.github.afropsycho.bydtriptracker.BuildConfig
 import io.github.afropsycho.bydtriptracker.LocaleHelper
@@ -91,6 +92,30 @@ object SentryMain {
         }
     }
 
+    /**
+     * The system hands its settings only to apps it has started itself, and the sensors read one with every event.
+     * For programs of the shell there is another way to ask for them.
+     */
+    @SuppressLint("PrivateApi", "SoonBlockedPrivateApi", "BlockedPrivateApi")
+    private fun provideSettings() {
+        try {
+            val am = android.app.ActivityManager::class.java.getMethod("getService").invoke(null)!!
+            val ask = Class.forName("android.app.IActivityManager")
+                .getMethod("getContentProviderExternal", String::class.java, Int::class.javaPrimitiveType, android.os.IBinder::class.java, String::class.java)
+            val holder = ask.invoke(am, "settings", 0, android.os.Binder().also { token = it }, "btt_engine") ?: throw IllegalStateException("no settings")
+            val provider = holder.javaClass.getField("provider").get(holder)
+            for (k in listOf(Settings.System::class.java, Settings.Global::class.java, Settings.Secure::class.java)) {
+                val h = k.getDeclaredField("sProviderHolder").apply { isAccessible = true }.get(null)!!
+                h.javaClass.getDeclaredField("mContentProvider").apply { isAccessible = true }.set(h, provider)
+            }
+        } catch (e: Exception) {
+            System.err.println("settings: ${(e as? java.lang.reflect.InvocationTargetException)?.cause ?: e}")
+        }
+    }
+
+    /** Held for as long as the settings are. */
+    private var token: android.os.Binder? = null
+
     private const val SHELL = "com.android.shell"
 
     @SuppressLint("PrivateApi")
@@ -121,6 +146,7 @@ object SentryMain {
             val own = system.createPackageContext(BuildConfig.APPLICATION_ID, Context.CONTEXT_INCLUDE_CODE or Context.CONTEXT_IGNORE_SECURITY)
             val app = c.getMethod("currentApplication").invoke(null) as? android.content.ContextWrapper
             for (x in listOf(system, shell, own, app?.baseContext)) if (x != null) callAsShell(x)
+            provideSettings()
             hang.interrupt()
             val address = System.getenv("BTT_BOT").orEmpty()
             val token = System.getenv("BTT_BOT_TOKEN").orEmpty()
