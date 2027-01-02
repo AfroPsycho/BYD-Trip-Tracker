@@ -11,16 +11,12 @@ import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
-import android.opengl.GLES11Ext
-import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.view.Surface
 import android.view.TextureView
-import io.github.afropsycho.bydtriptracker.core.video.Lens
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import io.github.afropsycho.bydtriptracker.video.LensProgram
 
 /**
  * Shows a recording of the four cameras: all of them, or one by itself, and straightens what the fisheye
@@ -78,7 +74,7 @@ private class Painter(private val target: SurfaceTexture, private var w: Int, pr
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var out: EGLSurface = EGL14.EGL_NO_SURFACE
-    private var program = 0
+    private var program: LensProgram? = null
     private var texture: SurfaceTexture? = null
     private var input: Surface? = null
     private val matrix = FloatArray(16)
@@ -135,25 +131,9 @@ private class Painter(private val target: SurfaceTexture, private var w: Int, pr
         context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
         out = EGL14.eglCreateWindowSurface(display, config, target, intArrayOf(EGL14.EGL_NONE), 0)
         check(EGL14.eglMakeCurrent(display, out, out, context)) { "no GL" }
-        program = GLES20.glCreateProgram()
-        for ((type, source) in listOf(GLES20.GL_VERTEX_SHADER to VERTEX, GLES20.GL_FRAGMENT_SHADER to FRAGMENT)) {
-            val s = GLES20.glCreateShader(type)
-            GLES20.glShaderSource(s, source)
-            GLES20.glCompileShader(s)
-            val ok = IntArray(1)
-            GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, ok, 0)
-            check(ok[0] != 0) { GLES20.glGetShaderInfoLog(s) }
-            GLES20.glAttachShader(program, s)
-        }
-        GLES20.glLinkProgram(program)
-        val t = IntArray(1)
-        GLES20.glGenTextures(1, t, 0)
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, t[0])
-        for ((k, x) in listOf(
-            GLES20.GL_TEXTURE_MIN_FILTER to GLES20.GL_LINEAR, GLES20.GL_TEXTURE_MAG_FILTER to GLES20.GL_LINEAR,
-            GLES20.GL_TEXTURE_WRAP_S to GLES20.GL_CLAMP_TO_EDGE, GLES20.GL_TEXTURE_WRAP_T to GLES20.GL_CLAMP_TO_EDGE,
-        )) GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, k, x)
-        val st = SurfaceTexture(t[0])
+        val p = LensProgram()
+        program = p
+        val st = SurfaceTexture(p.texture)
         st.setOnFrameAvailableListener({
             if (!closed) {
                 try {
@@ -172,20 +152,8 @@ private class Painter(private val target: SurfaceTexture, private var w: Int, pr
     }
 
     private fun draw() {
-        if (closed || !any || program == 0) return
-        GLES20.glViewport(0, 0, w, h)
-        GLES20.glUseProgram(program)
-        fun at(name: String) = GLES20.glGetUniformLocation(program, name)
-        GLES20.glUniform1i(at("video"), 0)
-        GLES20.glUniformMatrix4fv(at("turn"), 1, false, matrix, 0)
-        GLES20.glUniform1f(at("one"), camera.toFloat())
-        GLES20.glUniform1f(at("flat_"), if (flat) 1f else 0f)
-        GLES20.glUniform1f(at("span"), Lens.SPAN.toFloat())
-        GLES20.glUniform4f(at("lens"), Lens.F.toFloat(), Lens.K1.toFloat(), Lens.K2.toFloat(), Lens.SQUEEZE.toFloat())
-        val a = GLES20.glGetAttribLocation(program, "at")
-        GLES20.glEnableVertexAttribArray(a)
-        GLES20.glVertexAttribPointer(a, 2, GLES20.GL_FLOAT, false, 0, CORNERS)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        if (closed || !any) return
+        program?.draw(w, h, matrix, camera, flat)
         EGL14.eglSwapBuffers(display, out)
     }
 
@@ -200,16 +168,5 @@ private class Painter(private val target: SurfaceTexture, private var w: Int, pr
             if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
         }
         EGL14.eglReleaseThread()
-    }
-
-    private companion object {
-        val CORNERS = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer()
-            .apply {
-                put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
-                position(0)
-            }
-
-        const val VERTEX = "attribute vec2 at; varying vec2 uv; void main() { uv = at * 0.5 + 0.5; gl_Position = vec4(at, 0.0, 1.0); }"
-        val FRAGMENT = "#extension GL_OES_EGL_image_external : require\nprecision highp float;\nuniform samplerExternalOES video;\n" + Lens.SHADER
     }
 }

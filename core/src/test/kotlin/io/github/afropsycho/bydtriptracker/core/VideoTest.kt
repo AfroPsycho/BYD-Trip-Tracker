@@ -7,6 +7,7 @@ import io.github.afropsycho.bydtriptracker.core.adb.AdbClient
 import io.github.afropsycho.bydtriptracker.core.adb.NotAllowed
 import io.github.afropsycho.bydtriptracker.core.video.BrakeDetector
 import io.github.afropsycho.bydtriptracker.core.video.Clip
+import io.github.afropsycho.bydtriptracker.core.video.ExportPlan
 import io.github.afropsycho.bydtriptracker.core.video.Lens
 import io.github.afropsycho.bydtriptracker.core.video.MotionDetector
 import io.github.afropsycho.bydtriptracker.core.video.PowerGuard
@@ -88,6 +89,26 @@ class VideoTest {
         assertNull(s.at(60_000.0))
         assertEquals(20_000L, s.at(t.axisMs[120].toDouble() + 400)!!.clip.startUp)
         assertEquals(7_400L, s.at(t.axisMs[120].toDouble() + 400)!!.offsetMs)
+    }
+
+    @Test
+    fun exportTakesTheRightBitsOfTheFiles() {
+        // 100 s of driving, 11 m a second, from 50 s on the uptime clock. Files with a hole from 90 to 100 s.
+        val t = Timeline(listOf(fixes(101, 1_000_000, 50_000, 3)))
+        val s = VideoSync(t, listOf(clip(40_000, 70_000), clip(70_000, 90_000), clip(100_000, 160_000)))
+        val p = ExportPlan.of(t, s, 10_000, 90_000, false)
+        assertEquals(3, p.pieces.size)
+        assertEquals(20_000L, p.pieces[0].fromMs)
+        assertEquals(10_000L, p.pieces[0].axisMs)
+        assertEquals(70_000.0, p.lengthMs.toDouble(), 700.0)
+        assertEquals(0L to 50_000L, p.pieces[2].let { it.fromMs to it.axisMs })
+        assertEquals(40_000L, p.pieces[2].toMs)
+        // Without the ends: 300 m are 28 s.
+        val hidden = ExportPlan.of(t, s, 0, 100_000, true)
+        assertEquals(28_000L to 72_000L, hidden.fromAxis to hidden.toAxis)
+        assertEquals(28_000L, hidden.pieces.first().axisMs)
+        assertTrue(ExportPlan.of(t, s, 0, 20_000, true).pieces.isEmpty())
+        assertTrue(ExportPlan.of(t, VideoSync(t, emptyList()), 0, 100_000, false).pieces.isEmpty())
     }
 
     @Test

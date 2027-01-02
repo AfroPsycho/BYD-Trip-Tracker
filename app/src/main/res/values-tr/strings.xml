@@ -497,4 +497,19 @@
     <string name="try_sound_text">Bu, yol tarifi sesinin denemesidir. Üç yüz metre sonra sağa dönün.</string>
     <string name="try_camera">Kameradan tek kare al</string>
     <string name="try_tyres">Lastik basıncını oku</string>
+    <string name="export_title">Videoyu dışa aktar</string>
+    <string name="export_running">Video hazırlanıyor: %%%1$d</string>
+    <string name="export_preparing">Harita hazırlanıyor</string>
+    <string name="export_done">Kaydedildi: Movies/%1$s/%2$s</string>
+    <string name="export_cancelled">Dışa aktarma iptal edildi.</string>
+    <string name="export_moving">Araç P’den çıktığı için dışa aktarma durdu.</string>
+    <string name="export_storage">Yeterli boş alan yok.</string>
+    <string name="export_failed">Dışa aktarılamadı: %1$s</string>
+    <string name="export_part">Seçili bölüm aktarılır.</string>
+    <string name="export_whole">Bütün yolculuk aktarılır. Bir bölüm için önce “Aralık” modunda seçin.</string>
+    <string name="export_map">Köşede küçük harita</string>
+    <string name="export_hide">Yolculuğun ilk ve son 300 metresini çıkar</string>
+    <string name="export_size">%1$s, yaklaşık %2$d MB. Ses eklenmez.</string>
+    <string name="export_nothing">Bu bölümde aktarılacak video yok.</string>
+    <string name="export_start">Başlat</string>
 </resources>

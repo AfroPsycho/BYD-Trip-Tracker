@@ -498,4 +498,19 @@
     <string name="try_sound_text">This is a test of the route voice. In three hundred metres, turn right.</string>
     <string name="try_camera">Take one camera picture</string>
     <string name="try_tyres">Read the tyre pressure</string>
+    <string name="export_title">Export the video</string>
+    <string name="export_running">Making the video: %1$d %%</string>
+    <string name="export_preparing">Preparing the map</string>
+    <string name="export_done">Saved: Movies/%1$s/%2$s</string>
+    <string name="export_cancelled">The export was cancelled.</string>
+    <string name="export_moving">The export stopped because the car left P.</string>
+    <string name="export_storage">There is not enough free storage.</string>
+    <string name="export_failed">The export failed: %1$s</string>
+    <string name="export_part">The selected part is exported.</string>
+    <string name="export_whole">The whole trip is exported. For a part of it, first select one in range mode.</string>
+    <string name="export_map">Small map in the corner</string>
+    <string name="export_hide">Leave out the first and the last 300 metres of the trip</string>
+    <string name="export_size">%1$s, about %2$d MB. Without sound.</string>
+    <string name="export_nothing">There is no video to export in this part.</string>
+    <string name="export_start">Start</string>
 </resources>

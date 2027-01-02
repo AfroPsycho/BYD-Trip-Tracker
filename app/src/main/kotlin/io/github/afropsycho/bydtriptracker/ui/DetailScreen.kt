@@ -369,6 +369,8 @@ fun DetailScreen(repo: Repository, journeyId: Long, onFullScreen: (Boolean) -> U
                                 }
                             }, Modifier.fillMaxWidth())
                         }
+                        val s = sync
+                        if (files != null && s != null) ExportPanel(tl, s, files, if (rangeMode) rangeA else 0, if (rangeMode) rangeB else axisLen, rangeMode)
                     }
                 }
 
