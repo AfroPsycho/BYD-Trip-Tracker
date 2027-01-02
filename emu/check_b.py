@@ -47,6 +47,7 @@ sh("settings put global window_animation_scale 0; settings put global transition
 h = subprocess.run("openssl x509 -subject_hash_old -noout -in ca/cert.pem", shell=True, capture_output=True, text=True).stdout.strip()
 adb("push", "ca/cert.pem", "/data/local/tmp/cert.pem")
 note(sh(f"S=/system/etc/security/cacerts; mkdir -p /data/local/tmp/cc; cp $S/* /data/local/tmp/cc/; mount -t tmpfs tmpfs $S; cp /data/local/tmp/cc/* $S/; cp /data/local/tmp/cert.pem $S/{h}.0; chown root:root $S/*; chmod 644 $S/*; chcon u:object_r:system_file:s0 $S $S/*; ls $S | wc -l"))
+sh("setenforce 0")  # files that come from outside carry the wrong label
 adb("logcat", "-c")
 apk, r = install("new"); say("Success" in r, "installs: " + os.path.basename(apk))
 sh(f"appops set {PKG} SYSTEM_ALERT_WINDOW allow")
@@ -90,11 +91,21 @@ film(f"v_9_900000_930000_{T0 + 400000}_f_motion.mp4", 30, 0)
 uid = sh(f"stat -c %u /data/data/{PKG}"); sh(f"chown -R {uid}:ext_data_rw {ROOT}; chmod -R 770 {ROOT}"); note(sh(f"ls -l {ROOT}"))
 start()
 
+def find(label, pages=14):
+    for _ in range(pages):
+        x = tree()
+        if f'text="{label}"' in x: return x
+        sh("input swipe 1100 850 1100 350 400"); time.sleep(1)
+    return None
+
+def home():
+    sh(f"am force-stop {PKG}"); start()
+
 def b3():
     sh(f"am start -n {PKG}/.MainActivity --el journey {J}"); time.sleep(10)
     x = tree(); shot("30_detail"); t = " | ".join(texts(x)); note(t[:1800])
-    say("Sürüş puanı" in t or "Mesafe" in t and "Oynat" in t, "B3 the trip opens"); say("Bu yolculuğun videosu" in t or bool(find_right("Bu yolculuğun videosu")), "B3 the trip knows its video")
     say(tap("Aralık"), "B3 range can be chosen"); time.sleep(2); t = " | ".join(texts(tree())); shot("31_range"); say("Seçili" in t, "B3 range shows before, chosen, after"); tap("İmleç"); time.sleep(1)
+    say("Sürüş puanı" in t or "Mesafe" in t and "Oynat" in t, "B3 the trip opens"); say("Bu yolculuğun videosu" in t or bool(find_right("Bu yolculuğun videosu")), "B3 the trip knows its video")
 
 def find_right(label, pages=10):
     for _ in range(pages):
@@ -121,10 +132,10 @@ def b4():
     tap("Balık gözü"); tap("Hepsi"); time.sleep(1)
     o = tap("Harita", last=True); time.sleep(3); see("37_no_map"); say(o, "B4 map can be switched off"); tap("Harita", last=True); time.sleep(2)
     o = tap("Video", last=True); time.sleep(3); see("38_no_video"); say(o, "B4 picture can be switched off"); tap("Video", last=True); time.sleep(2)
-    o = tap("4×"); tap("Oynat"); time.sleep(6); see("39_plays"); say(alive(), "B4 plays"); tap("Durdur")
+    o = tap("10×"); tap("Oynat"); time.sleep(6); see("39_plays"); say(alive(), "B4 plays"); tap("Durdur")
 
 def export():
-    sh(f"am start -n {PKG}/.MainActivity --el journey {J}"); time.sleep(4); start(); sh(f"am start -n {PKG}/.MainActivity --el journey {J}"); time.sleep(8)
+    sh(f"am start -n {PKG}/.MainActivity --el journey {J}"); time.sleep(1); home(); sh(f"am start -n {PKG}/.MainActivity --el journey {J}"); time.sleep(8)
     x = find_right("Videoyu dışa aktar"); say(bool(x), "B4 export is offered")
     if not x: shot("40_no_export"); return
     tap("Videoyu dışa aktar", x); time.sleep(4); shot("40_export"); x = tree(); t = " | ".join(texts(x)); note(t[:900])
@@ -142,11 +153,11 @@ def export():
         for s in (2, 40): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(s), "-i", "/tmp/e.mp4", "-frames:v", "1", "-vf", "scale=1280:-2", f"out/43_film_{s}.png"])
 
 def b_video_page():
-    tap("Video"); time.sleep(4); shot("44_video_list"); t = " | ".join(texts(tree())); note(t[:500]); say("Sürüşler (1)" in t and "Sentry (1)" in t, "B4 list: one drive, one sentry film")
+    home(); tap("Video"); time.sleep(4); shot("44_video_list"); t = " | ".join(texts(tree())); note(t[:500]); say("Sürüşler (1)" in t and "Sentry (1)" in t, "B4 list: one drive, one sentry film")
     tap("Sentry (1)"); time.sleep(2); shot("45_sentry_list")
 
 def b1():
-    tap("Bu Yolculuk"); time.sleep(2); gps(END, N0, 0); time.sleep(3)
+    home(); tap("Bu Yolculuk"); time.sleep(2); gps(END, N0, 0); time.sleep(3)
     say(tap("Yolculuğu şimdi başlat"), "B1 a drive begins by hand"); la = END
     for i in range(45):
         la += 14 / 111195; gps(la, N0, 50); time.sleep(0.9)
@@ -160,7 +171,7 @@ def b1():
     # The notification and the window together; the window must go by itself after a minute: seen in the code, not waited for.
 
 def b2():
-    tap("Ayarlar"); time.sleep(2); x = find("Eşleştirme kodu"); say(bool(x), "B2 the bot's settings")
+    home(); tap("Ayarlar"); time.sleep(2); x = find("Eşleştirme kodu"); say(bool(x), "B2 the bot's settings")
     if not x: return
     bot("/text", text="/arac"); code = re.search(r"kodu: (\S+)", said()[-1]).group(1)
     tap("Bot adresi", x); time.sleep(1); sh("input text 10.0.2.2:8443"); time.sleep(1); sh("input keyevent 111"); time.sleep(1)
