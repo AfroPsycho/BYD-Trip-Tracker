@@ -525,4 +525,18 @@
     <string name="park_plain">Sentry off</string>
     <string name="streets_get">Get the street names (about %1$d MB)</string>
     <string name="streets_loading">Getting the street names (about %1$d MB)</string>
+    <string name="map_app_name">Trip Map</string>
+    <string name="map_float">Floating window</string>
+    <string name="map_only">Map only</string>
+    <string name="map_menu">Menu</string>
+    <string name="map_resize">Resize</string>
+    <string name="map_no_route">No route</string>
+    <string name="widget_empty">Save a place on the map as home, work or any name, and it appears here.</string>
+    <string name="set_cluster_map">Draw our own map there (off: BYD’s card with the arrow)</string>
+    <string name="set_cluster_always">Show the map there without guidance too</string>
+    <string name="set_cluster_no_map">The cluster did not open a display for the map, so BYD’s card is used. Switch the map off and on to try again.</string>
+    <string name="set_window">Map window and shortcut</string>
+    <string name="set_window_hint">The floating window stays over the home screen and other apps: drag it to move it, resize it at its corner, tap it to open the map. Without guidance it offers search and the saved places. It hides in reverse. For a split screen choose the app “Trip Map”.</string>
+    <string name="set_window_open">Open the floating window</string>
+    <string name="set_widget_add">Add a widget to the home screen</string>
 </resources>

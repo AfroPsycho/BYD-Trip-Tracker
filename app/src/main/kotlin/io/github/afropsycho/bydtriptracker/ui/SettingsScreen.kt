@@ -160,6 +160,8 @@ fun SettingsScreen(onLanguageChanged: () -> Unit, onDiagnostics: () -> Unit) {
 
         NavSettingsPanel()
 
+        MapWindowPanel()
+
         BotSettingsPanel()
 
         Panel(Modifier.fillMaxWidth()) {
@@ -230,7 +232,7 @@ private fun overlayAllowed(): Boolean {
     return allowed
 }
 
-private fun askForOverlay(context: Context) {
+internal fun askForOverlay(context: Context) {
     val page = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
     try {
         context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

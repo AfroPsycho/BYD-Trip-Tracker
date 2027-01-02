@@ -3,10 +3,14 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.ui
 
+import android.app.Activity
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -36,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -77,14 +83,21 @@ import kotlin.math.roundToInt
 
 /** Search on the left, the map on the right; during guidance the next turn takes the place of the search. */
 @Composable
-fun NavScreen() {
+fun NavScreen(
+    /** Open the keyboard at once. */
+    focusSearch: Boolean = false,
+    /** A place to begin with. */
+    first: Place? = null,
+    /** Not null where there is also a view with nothing but the map. */
+    onMapOnly: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val nav by Navigator.state.collectAsStateWithLifecycle()
     val live by RecorderState.live.collectAsStateWithLifecycle()
     val services = remember { MapServices(context) }
     val scope = rememberCoroutineScope()
-    var picked by remember { mutableStateOf<Place?>(null) }
-    var following by remember { mutableStateOf(true) }
+    var picked by remember { mutableStateOf(first) }
+    var following by remember { mutableStateOf(first == null) }
     var addressJob by remember { mutableStateOf<Job?>(null) }
     val incoming by IncomingRoutes.waiting.collectAsStateWithLifecycle()
     // The list of stops while the person works on it; null when it is not open.
@@ -94,17 +107,10 @@ fun NavScreen() {
     var known by remember { mutableStateOf<List<Place>>(emptyList()) }
 
     val progress = nav.progress
-    val fix = nav.fix
     val lat = live.lat
     val lon = live.lon
     val guiding = nav.route != null
-    val car = when {
-        // On the route the car is drawn on its line; as soon as it does not fit, where GPS says.
-        progress != null && progress.onRoad -> CarPose(progress.lat, progress.lon, live.headingDeg ?: 0.0, live.speedKmh)
-        fix != null -> CarPose(fix.lat, fix.lon, fix.headingDeg ?: live.headingDeg ?: 0.0, live.speedKmh)
-        lat != null && lon != null -> CarPose(lat, lon, live.headingDeg ?: 0.0, live.speedKmh)
-        else -> null
-    }
+    val car = carPose(nav, live)
     val chosen = picked
     LaunchedEffect(guiding) { if (guiding) following = true }
     LaunchedEffect(nav.stops) {
@@ -113,7 +119,7 @@ fun NavScreen() {
         draft?.let { d -> draft = d.filter { it !in reached }.takeIf { it.isNotEmpty() || reached.isEmpty() } }
     }
 
-    var lookAt by remember { mutableStateOf<Place?>(null) }
+    var lookAt by remember { mutableStateOf(first) }
 
     // A search result can be far away, so the map goes there. A tapped point is on the map already.
     fun pick(p: Place?, look: Boolean = false) {
@@ -122,8 +128,8 @@ fun NavScreen() {
         following = p == null
     }
 
-    Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.width(380.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    SideBySide(
+        panel = {
             val list = draft
             when {
                 chosen != null -> PlacePanel(
@@ -170,11 +176,11 @@ fun NavScreen() {
                 else -> {
                     incoming?.let { IncomingPanel(it) }
                     nav.arrivedAt?.let { ArrivedPanel(it) }
-                    SearchPanel(services, lat, lon, onBack = null, onStops = { draft = it.take(Stops.MAX) }) { pick(it, look = true) }
+                    SearchPanel(services, lat, lon, onBack = null, onStops = { draft = it.take(Stops.MAX) }, focusNow = focusSearch) { pick(it, look = true) }
                 }
             }
-        }
-        Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))) {
+        },
+        map = {
             val onMap = stringResource(R.string.nav_point_on_map)
             NavMap(
                 car = car,
@@ -204,8 +210,37 @@ fun NavScreen() {
             if (!following) {
                 BigButton(stringResource(R.string.nav_my_position), { following = true }, Modifier.align(Alignment.BottomStart).padding(12.dp))
             }
+            Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onMapOnly != null) SmallButton(stringResource(R.string.map_only), onClick = onMapOnly)
+                SmallButton(stringResource(R.string.map_float)) { floatMap(context) }
+            }
+        },
+    )
+}
+
+/** The panel beside the map, or below it where the window is narrow, as in half of a split screen. */
+@Composable
+private fun SideBySide(panel: @Composable ColumnScope.() -> Unit, map: @Composable BoxScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
+        if (maxWidth >= WIDE) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.width(380.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp), content = panel)
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)), content = map)
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(0.7f).fillMaxWidth().clip(RoundedCornerShape(12.dp)), content = map)
+                Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), content = panel)
+            }
         }
     }
+}
+
+private val WIDE = 700.dp
+
+/** Opens the small map and leaves the app for what is below it, or asks for the permission it needs. */
+internal fun floatMap(context: Context) {
+    if (FloatingMap.open(context)) (context as? Activity)?.moveTaskToBack(true) else askForOverlay(context)
 }
 
 @Composable
@@ -217,9 +252,12 @@ private fun ColumnScope.SearchPanel(
     onBack: (() -> Unit)?,
     /** A link with several stops was entered. */
     onStops: (List<Place>) -> Unit,
+    focusNow: Boolean = false,
     onPick: (Place) -> Unit,
 ) {
     val context = LocalContext.current
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (focusNow) field.requestFocus() }
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val recents = remember { RecentPlaces(context) }
@@ -311,7 +349,7 @@ private fun ColumnScope.SearchPanel(
             focus.clearFocus()
             find(typing = false)
         }),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().focusRequester(field),
     )
     if (query.isNotBlank()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -410,7 +448,7 @@ private fun named(p: Place): Place = PlaceStore.book.value.places.firstOrNull { 
 
 /** The saved places, as they are now. */
 @Composable
-private fun rememberPlaces(): PlaceBook {
+internal fun rememberPlaces(): PlaceBook {
     val context = LocalContext.current
     remember { PlaceStore.load(context) }
     val book by PlaceStore.book.collectAsStateWithLifecycle()
@@ -728,7 +766,7 @@ fun VoiceWarning(status: VoiceStatus) {
 }
 
 /** Rounded the way a road sign is: 430 m, 1.2 km, 38 km. */
-private fun navDistance(m: Double): String = when {
+internal fun navDistance(m: Double): String = when {
     m < 995 -> "${(m / 10).roundToInt() * 10} m"
     m < 20_000 -> Fmt.num(m / 1000) + " km"
     else -> Fmt.num(m / 1000, 0) + " km"

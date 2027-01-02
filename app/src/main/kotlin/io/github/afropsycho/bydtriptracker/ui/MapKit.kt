@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -90,6 +91,18 @@ fun newMapView(context: Context, inWindow: Boolean = false): MapView {
 fun isNight(context: Context): Boolean = Prefs(context).theme != "light" &&
     context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
+/** Where a map is shown, when that is not simply a screen of the app. */
+data class MapPlace(
+    /** Null: as the system is. */
+    val dark: Boolean? = null,
+    /** In a window over other apps, which has no surface of its own. */
+    val texture: Boolean = false,
+    /** Fewer pictures a second than the screen can show, where nobody looks closely. */
+    val fps: Int? = null,
+)
+
+val LocalMapPlace = staticCompositionLocalOf { MapPlace() }
+
 /** A map inside a Compose screen, with its style once that has loaded. */
 internal class MapHolder(val view: MapView, val look: MapLook) {
     var map by mutableStateOf<MapLibreMap?>(null)
@@ -105,8 +118,9 @@ internal class MapHolder(val view: MapView, val look: MapLook) {
 @Composable
 internal fun rememberMapHolder(onMap: (MapLibreMap) -> Unit): MapHolder {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
-    val holder = remember(dark) { MapHolder(newMapView(context), MapLook.of(Prefs(context), dark)) }
+    val place = LocalMapPlace.current
+    val dark = place.dark ?: isSystemInDarkTheme()
+    val holder = remember(dark) { MapHolder(newMapView(context, place.texture), MapLook.of(Prefs(context), dark)) }
     val online = rememberOnline()
     holder.online = online
 
@@ -117,6 +131,7 @@ internal fun rememberMapHolder(onMap: (MapLibreMap) -> Unit): MapHolder {
         holder.view.getMapAsync { m ->
             if (!open) return@getMapAsync
             m.uiSettings.isCompassEnabled = false
+            place.fps?.let { holder.view.setMaximumFps(it) }
             m.cameraPosition = CameraPosition.Builder().target(LatLng(39.0, 35.0)).zoom(5.0).build()
             onMap(m)
             holder.map = m
@@ -232,14 +247,13 @@ private fun MapLibreLifecycle(view: MapView) {
                     view.onStart()
                 }
                 Lifecycle.Event.ON_RESUME -> {
+                    if (!resumed) view.onResume()
                     resumed = true
-                    view.onResume()
-                }
-                Lifecycle.Event.ON_PAUSE -> {
-                    resumed = false
-                    view.onPause()
                 }
                 Lifecycle.Event.ON_STOP -> {
+                    // Not at ON_PAUSE: in a split screen the half that was not touched last is paused, but still seen.
+                    if (resumed) view.onPause()
+                    resumed = false
                     started = false
                     view.onStop()
                 }

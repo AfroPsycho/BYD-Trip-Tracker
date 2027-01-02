@@ -57,6 +57,7 @@ object PlaceStore {
         if (new == _book.value) return
         _book.value = new
         prefs(context).edit().putString("book", write(new)).apply()
+        MapWidget.refresh(context)
     }
 
     private fun prefs(context: Context) =

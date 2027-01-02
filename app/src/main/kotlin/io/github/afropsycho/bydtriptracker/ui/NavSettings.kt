@@ -3,6 +3,8 @@
 // Vibe coded by AfroPsycho with Claude (Anthropic).
 package io.github.afropsycho.bydtriptracker.ui
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,7 @@ import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
 import io.github.afropsycho.bydtriptracker.nav.BuiltInSpeech
 import io.github.afropsycho.bydtriptracker.nav.Cluster
 import io.github.afropsycho.bydtriptracker.nav.MapServices
+import io.github.afropsycho.bydtriptracker.nav.MapWidget
 import io.github.afropsycho.bydtriptracker.nav.NavProblem
 import io.github.afropsycho.bydtriptracker.nav.NavSound
 import io.github.afropsycho.bydtriptracker.nav.Quota
@@ -43,6 +46,25 @@ import io.github.afropsycho.bydtriptracker.video.AdbState
 import io.github.afropsycho.bydtriptracker.video.EngineControl
 import kotlinx.coroutines.launch
 import java.util.Locale
+
+/** The map outside the app: the small window, and the widget where the home screen takes one. */
+@Composable
+fun MapWindowPanel() {
+    val context = LocalContext.current
+    val widgets = remember { AppWidgetManager.getInstance(context) }
+    Panel(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.set_window), fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.set_window_hint), fontSize = 13.sp, color = AppColors.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigOutlinedButton(stringResource(R.string.set_window_open), { floatMap(context) })
+            if (widgets?.isRequestPinAppWidgetSupported == true) {
+                BigOutlinedButton(stringResource(R.string.set_widget_add), {
+                    widgets.requestPinAppWidget(ComponentName(context, MapWidget::class.java), null, null)
+                })
+            }
+        }
+    }
+}
 
 /** The navigation part of the settings: the TomTom key, what it has been used for, and a voice test. */
 @Composable
@@ -123,6 +145,22 @@ fun NavSettingsPanel() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.set_cluster), Modifier.weight(1f), fontSize = 15.sp)
                 Switch(checked = onCluster, onCheckedChange = { onCluster = it; prefs.clusterCard = it })
+            }
+            if (onCluster) {
+                var ownMap by remember { mutableStateOf(prefs.clusterMap) }
+                var always by remember { mutableStateOf(prefs.clusterAlways) }
+                val noMap by Cluster.noMap.collectAsStateWithLifecycle()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.set_cluster_map), Modifier.weight(1f), fontSize = 15.sp)
+                    Switch(checked = ownMap, onCheckedChange = { ownMap = it; prefs.clusterMap = it; Cluster.tryMapAgain() })
+                }
+                if (ownMap) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.set_cluster_always), Modifier.weight(1f), fontSize = 15.sp)
+                        Switch(checked = always, onCheckedChange = { always = it; prefs.clusterAlways = it })
+                    }
+                    if (noMap) Text(stringResource(R.string.set_cluster_no_map), fontSize = 13.sp, color = AppColors.Warn)
+                }
             }
             if (onCluster && adb != AdbState.ALLOWED) Text(stringResource(R.string.set_cluster_adb), fontSize = 13.sp, color = AppColors.Warn)
         }

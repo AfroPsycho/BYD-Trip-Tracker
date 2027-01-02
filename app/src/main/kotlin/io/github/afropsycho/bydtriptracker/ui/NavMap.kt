@@ -37,6 +37,8 @@ import io.github.afropsycho.bydtriptracker.R
 import io.github.afropsycho.bydtriptracker.core.nav.NavRoute
 import io.github.afropsycho.bydtriptracker.core.nav.Place
 import io.github.afropsycho.bydtriptracker.core.nav.RouteLine
+import io.github.afropsycho.bydtriptracker.nav.NavState
+import io.github.afropsycho.bydtriptracker.recorder.LiveState
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -59,6 +61,20 @@ import org.maplibre.geojson.Point
 
 /** Where the car is drawn. */
 data class CarPose(val lat: Double, val lon: Double, val headingDeg: Double, val speedKmh: Double)
+
+/** On the route the car is drawn on its line; as soon as it does not fit, where GPS says. */
+fun carPose(nav: NavState, live: LiveState): CarPose? {
+    val p = nav.progress
+    val fix = nav.fix
+    val lat = live.lat
+    val lon = live.lon
+    return when {
+        p != null && p.onRoad -> CarPose(p.lat, p.lon, live.headingDeg ?: 0.0, live.speedKmh)
+        fix != null -> CarPose(fix.lat, fix.lon, fix.headingDeg ?: live.headingDeg ?: 0.0, live.speedKmh)
+        lat != null && lon != null -> CarPose(lat, lon, live.headingDeg ?: 0.0, live.speedKmh)
+        else -> null
+    }
+}
 
 private const val ROUTE = "nav-route"
 private const val DRIVEN = "nav-driven"

@@ -524,4 +524,18 @@
     <string name="park_plain">Sentry kapalı</string>
     <string name="streets_get">Cadde adlarını getir (yaklaşık %1$d MB)</string>
     <string name="streets_loading">Cadde adları geliyor (yaklaşık %1$d MB)</string>
+    <string name="map_app_name">Yol Haritası</string>
+    <string name="map_float">Yüzen pencere</string>
+    <string name="map_only">Yalnız harita</string>
+    <string name="map_menu">Menü</string>
+    <string name="map_resize">Boyutlandır</string>
+    <string name="map_no_route">Rota alınamadı</string>
+    <string name="widget_empty">Haritada bir yer seçip Ev, İş ya da başka bir adla kaydedin, burada görünür.</string>
+    <string name="set_cluster_map">Kadrana kendi haritamızı çiz (kapalıysa BYD’nin oklu kartı)</string>
+    <string name="set_cluster_always">Yol tarifi yokken de haritayı kadranda göster</string>
+    <string name="set_cluster_no_map">Kadranın harita ekranı açılmadı, BYD’nin kartı kullanılıyor. Yeniden denemek için haritayı kapatıp açın.</string>
+    <string name="set_window">Harita penceresi ve kısayol</string>
+    <string name="set_window_hint">Yüzen pencere ana ekranın ve diğer uygulamaların üstünde durur: sürükleyerek taşıyın, köşesinden boyutlandırın, dokununca harita açılır. Yol tarifi yokken arama ve kayıtlı yerler içindedir. Geri viteste gizlenir. Bölünmüş ekran için “Yol Haritası” uygulamasını seçin.</string>
+    <string name="set_window_open">Yüzen pencereyi aç</string>
+    <string name="set_widget_add">Ana ekrana widget ekle</string>
 </resources>

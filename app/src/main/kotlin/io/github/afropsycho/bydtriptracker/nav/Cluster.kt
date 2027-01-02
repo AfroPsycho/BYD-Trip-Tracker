@@ -12,8 +12,13 @@ import android.os.SystemClock
 import io.github.afropsycho.bydtriptracker.LocaleHelper
 import io.github.afropsycho.bydtriptracker.Prefs
 import io.github.afropsycho.bydtriptracker.core.nav.ClusterCard
+import io.github.afropsycho.bydtriptracker.recorder.RecorderState
+import io.github.afropsycho.bydtriptracker.ui.ClusterMap
 import io.github.afropsycho.bydtriptracker.video.AdbState
 import io.github.afropsycho.bydtriptracker.video.EngineControl
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.IOException
 import java.util.Base64
@@ -21,8 +26,9 @@ import java.util.TimeZone
 import java.util.concurrent.Executors
 
 /**
- * Guidance on BYD's own card on the instrument cluster. The texts go to BYD's map service as a broadcast;
- * the cluster is switched to that card and back over ADB, because an app may not do it.
+ * Guidance on the instrument cluster: our own map, or BYD's own card with the arrow. For the map the cluster
+ * is switched to projection, which makes BYD's container service open a display to draw on. For the card the
+ * texts go to BYD's map service as a broadcast. The switching is done over ADB, because an app may not do it.
  *
  * The cluster stays switched when the app ends. So a small script outside the app does the switching and
  * watches a file the app keeps writing to: two and a half seconds without a change, and it brings the normal view back.
@@ -56,6 +62,23 @@ object Cluster {
     private var sentUp = 0L
     private var tickUp = 0L
     private var beating: Context? = null
+
+    /** What the cluster was switched to last: projection for the map, or the card. */
+    private var asMap = false
+
+    /** When the map was last there, or the display for it was asked for. */
+    private var mapUp = 0L
+
+    private val _noMap = MutableStateFlow(false)
+
+    /** The display for the map did not come. The card is used instead until the setting is touched or the app starts anew. */
+    val noMap: StateFlow<Boolean> = _noMap.asStateFlow()
+
+    fun tryMapAgain() {
+        _noMap.value = false
+        failures = 0
+    }
+
     private val main = Handler(Looper.getMainLooper())
 
     /** From the main thread, and only while guidance is being looked after: a hang of either stops it. */
@@ -86,11 +109,16 @@ object Cluster {
         val up = SystemClock.elapsedRealtime()
         tickUp = up
         val s = Navigator.state.value
-        if (s.stops.isEmpty()) failures = 0
+        // The map stays until the cluster shows something else, so that no black hole is seen.
+        if (phase == Phase.SHUT) ClusterMap.hide()
+        val prefs = Prefs(c)
+        val map = prefs.clusterMap && !_noMap.value
+        if (s.stops.isEmpty() && !(map && prefs.clusterAlways)) failures = 0
         // A change of the route, when there is none for a moment, does not take the card away.
-        val guiding = s.stops.isNotEmpty() && (s.progress != null || phase != Phase.SHUT)
+        val guiding = s.stops.isNotEmpty() && (s.progress != null || phase != Phase.SHUT) ||
+            map && prefs.clusterAlways && RecorderState.live.value.lat != null
         val allowed = EngineControl.adb.value == AdbState.ALLOWED
-        if (guiding && allowed && Prefs(c).clusterCard && failures < 3 && !givenUp) {
+        if (guiding && allowed && prefs.clusterCard && failures < 3 && !givenUp && (phase == Phase.SHUT || asMap == map)) {
             if (lost) {
                 lost = false
                 losses.removeAll { up - it > 600_000 }
@@ -101,21 +129,31 @@ object Cluster {
                 nextTryUp = up + 10_000
                 return
             }
-            val turkish = LocaleHelper.resolve(Prefs(c).language).language == "tr"
-            val card = ClusterCard.of(s.progress, System.currentTimeMillis(), TimeZone.getDefault(), turkish)
-            if (card != sent && up - sentUp >= 1_000 || up - sentUp >= 3_000) {
-                show(c, card)
-                sent = card
-                sentUp = up
+            if (!map) {
+                val turkish = LocaleHelper.resolve(prefs.language).language == "tr"
+                val card = ClusterCard.of(s.progress, System.currentTimeMillis(), TimeZone.getDefault(), turkish)
+                if (card != sent && up - sentUp >= 1_000 || up - sentUp >= 3_000) {
+                    show(c, card)
+                    sent = card
+                    sentUp = up
+                }
+            } else if (phase != Phase.SHUT) {
+                if (ClusterMap.show(c)) mapUp = up
+                if (up - mapUp > DISPLAY_LATE_MS) {
+                    _noMap.value = true
+                    return
+                }
             }
             if (phase == Phase.SHUT && up >= nextTryUp) {
                 phase = Phase.OPENING
                 shutTries = 0
+                asMap = map
+                mapUp = up
                 memory(c).edit().putBoolean("open", true).apply()
                 beating = c
                 main.removeCallbacks(beats)
                 beats.run()
-                adb.execute { open(c) }
+                adb.execute { open(c, map) }
             }
             return
         }
@@ -176,14 +214,14 @@ object Cluster {
         }
     }
 
-    private fun open(c: Context) {
+    private fun open(c: Context, map: Boolean) {
         try {
             val f = beatFile(c) ?: throw IOException("no shared storage")
             val script = Base64.getEncoder().encodeToString(SCRIPT.toByteArray())
             val said = EngineControl.shell(
                 c,
                 "mkdir -p $DIR && chmod 700 $DIR; echo $script | base64 -d > $DIR/cluster.sh; $KILL; rm -f '${f.path}.shut' $DIR/cluster.pid; trap '' HUP; " +
-                    "nohup setsid sh $DIR/cluster.sh '${f.path}' >/dev/null 2>&1 </dev/null & " +
+                    "nohup setsid sh $DIR/cluster.sh '${f.path}' ${if (map) "map" else "card"} >/dev/null 2>&1 </dev/null & " +
                     "for i in 1 2 3 4 5; do sleep 1; [ -s $DIR/cluster.pid ] && break; done; kill -0 \$(cat $DIR/cluster.pid) 2>/dev/null && echo btt-runs",
             )
             if ("btt-runs" !in said) throw IOException("the script does not run")
@@ -217,10 +255,22 @@ object Cluster {
     private const val DIR = "/data/local/tmp/btt"
     private const val KILL = "n=\$(cat $DIR/cluster.pid 2>/dev/null); if [ -n \"\$n\" ] && grep -q cluster.sh /proc/\$n/cmdline 2>/dev/null; then kill \$n; fi"
 
-    /** 39 is the card, 18 the normal view. */
+    /** The display came after about two seconds in the car, and after that the script needs three more. */
+    private const val DISPLAY_LATE_MS = 20_000L
+
+    /**
+     * 39 is the card, 18 the normal view. 16 is projection, and 35 after it makes the display for it; in
+     * this order and with this pause it worked in the car.
+     */
     private val SCRIPT = """
         echo ${'$'}${'$'} > $DIR/cluster.pid
-        ${call(39)}
+        if [ "${'$'}2" = map ]; then
+          ${call(16)}
+          sleep 3
+          ${call(35)}
+        else
+          ${call(39)}
+        fi
         L=
         N=0
         while [ ${'$'}N -lt 5 ]; do

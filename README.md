@@ -8,7 +8,7 @@
 
 BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritada nereden nereye gittiğinizi, süreyi, hızı ve rakımı kaydeder; yolculukları birleştirmenizi ve bir zaman çizgisiyle baştan sona izlemenizi sağlar.
 
-> **Durum: sürüm 0.7.0 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur. Sürüşle ilgili hiçbir komut gönderilmez; tek istisna, açarsanız kadranın görünümünü değiştiren yol tarifi kartıdır. ADB, dashcam ve sentry motorunu başlatmak ve istenirse kadranda yol tarifi kartını açıp kapatmak için kullanılır; gerisi onsuz çalışır; konum GPS'ten gelir. Kamera, sentry motoru ve lastik basıncı park halinde bir Seal U DM-i'de denendi; canlı şarj gücü ve kilit bilgisi denenmedi. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
+> **Durum: sürüm 0.7.0 (erken).** Hız, vites, elektrik, benzin, güç, batarya ve menzil araçtan okunur. Sürüşle ilgili hiçbir komut gönderilmez; tek istisna, açarsanız kadranın görünümünü değiştiren yol tarifidir. ADB, dashcam ve sentry motorunu başlatmak ve istenirse kadranda haritayı ya da yol tarifi kartını açıp kapatmak için kullanılır; gerisi onsuz çalışır; konum GPS'ten gelir. Kamera, sentry motoru ve lastik basıncı park halinde bir Seal U DM-i'de denendi; canlı şarj gücü ve kilit bilgisi denenmedi. Araç değerlerinin birimleri henüz sürüş sırasında doğrulanmamıştır.
 
 ### Özellikler (0.7.0)
 
@@ -27,7 +27,8 @@ BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritad
 - **Park tüketimi:** araç dururken saatte ne kadar batarya gittiği, sentry açık ve kapalıyken ayrı ayrı.
 - Koyu ve açık (gündüz) görünüm.
 - **Yol tarifi:** yer arama ya da haritaya dokunma, ev, iş ve son yerler, dönüş okları, uygulamanın içinde gelen Türkçe ve İngilizce ses (internetsiz, aracın navigasyon kanalından), rotadan çıkınca yeniden hesaplama. Anahtarsız açık servislerle (Photon, Valhalla) çalışır; ücretsiz TomTom anahtarı Ayarlar’a girilirse trafik ve yazarken öneri eklenir.
-- **Kadran:** dönüş oku, mesafe, yol adı, kalan süre ve varış saati BYD’nin kendi kartında gösterilir. Başta kapalıdır, Ayarlar → Yol tarifi’nden açılır ve ADB izni ister. Uygulama durursa kadran yaklaşık 3 saniyede normale döner (uygulamanın kendisiyle araçta henüz denenmedi).
+- **Kadran:** uygulamanın kendi haritası çizilir; üstünde dönüş oku, mesafe, yol adı, kalan süre ve varış saati vardır. Ekran açılmazsa ya da siz seçerseniz aynı bilgiler BYD’nin kendi kartında gösterilir. Başta kapalıdır, Ayarlar → Yol tarifi’nden açılır ve ADB izni ister. Uygulama durursa kadran yaklaşık 3 saniyede normale döner (uygulamanın kendisiyle araçta henüz denenmedi).
+- **Harita penceresi ve kısayol:** ana ekranın ve diğer uygulamaların üstünde duran, taşınıp boyutlandırılabilen küçük harita; bölünmüş ekran için ayrı “Yol Haritası” uygulaması; arama ve kayıtlı yerlerle ana ekran widget’ı (BYD’nin kendi ana ekranının başka uygulamaların widget’ını alıp almadığı bilinmiyor).
 - **Duraklar:** en fazla 10 duraklı rota; sürerken durak ekleme, silme, sıralama ve atlama. Multimedya kapanıp açılırsa kalan rotaya devam etmeyi önerir.
 - **Telegram:** kendi botunuza Google Maps linki, konum ya da kayıtlı yer adı gönderin; araçta "Başlat / İptal et" penceresi açılır. Kayıtlı yerler araçta ve botta aynıdır. Bkz. [bot/](bot/README.md).
 - **İnternet kesilirse:** yol tarifi başlayınca rota ve çevresindeki dar harita şeridi cihazda saklanır, tarif internetsiz sürer. Saklananlar 24 saat sonra silinir.
@@ -75,7 +76,7 @@ GPL-3.0-or-later. Bkz. [LICENSE](LICENSE) ve [AUTHORS](AUTHORS). Bu proje **sıf
 
 A trip recorder for BYD head units (DiLink 3, Android 10). It records where you went on a map, time, speed and altitude, lets you merge trips and replay a whole journey with a timeline.
 
-> **Status: version 0.7.0 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no command that has to do with driving is ever sent; the one exception is the view of the instrument cluster, if you switch the guidance card on). ADB is used to start the dashcam and sentry engine and, if you want it, to switch the guidance card on the instrument cluster on and off; everything else works without it; the position comes from GPS. The cameras, the sentry engine and tyre pressure were tried in a parked Seal U DM-i; live charging power and the lock have not been tried yet. The units of the car's values have not been verified while driving yet.
+> **Status: version 0.7.0 (early).** Speed, gear, electricity, fuel, power, battery and range are read from the car (no command that has to do with driving is ever sent; the one exception is the view of the instrument cluster, if you switch guidance there on). ADB is used to start the dashcam and sentry engine and, if you want it, to switch the map or the guidance card on the instrument cluster on and off; everything else works without it; the position comes from GPS. The cameras, the sentry engine and tyre pressure were tried in a parked Seal U DM-i; live charging power and the lock have not been tried yet. The units of the car's values have not been verified while driving yet.
 
 ### Features (0.7.0)
 
@@ -94,7 +95,8 @@ A trip recorder for BYD head units (DiLink 3, Android 10). It records where you 
 - **Use while parked:** how much battery goes per hour while the car stands, with sentry on and off.
 - Dark and light (day) appearance.
 - **Navigation:** place search or a tap on the map, home, work and recent places, turn arrows, voice guidance (Turkish and English voices are inside the app, work offline and use the car's navigation channel), a new route when you leave the old one. Works without a key on open services (Photon, Valhalla); with your own free TomTom key in Settings it knows the traffic and suggests places while you type.
-- **Instrument cluster:** turn arrow, distance, road, time left and time of arrival on BYD's own card. Off at first; switched on in Settings → Navigation, and needs the ADB permission. Should the app stop, the normal view comes back within about 3 seconds (not yet tried in the car with the app itself).
+- **Instrument cluster:** the app's own map, with the turn arrow, distance, road, time left and time of arrival on it. If the display for it does not open, or if you prefer, the same is shown on BYD's own card. Off at first; switched on in Settings → Navigation, and needs the ADB permission. Should the app stop, the normal view comes back within about 3 seconds (not yet tried in the car with the app itself).
+- **Map window and shortcut:** a small map over the home screen and other apps that can be moved and resized; a separate app “Trip Map” for split screens; a home screen widget with search and the saved places (whether BYD's own home screen takes widgets of other apps is not known).
 - **Stops:** routes with up to 10 stops; add, remove, reorder or skip them on the way. After the head unit was off, the app offers to carry on.
 - **Telegram:** send a Google Maps link, a location or the name of a saved place to your own bot, and the car asks "Start / Cancel". Saved places are the same in the car and in the bot. See [bot/](bot/README.md).
 - **When the internet drops:** once guidance starts, the route and a narrow strip of map along it are kept on the device, and guidance goes on. What was kept is deleted after 24 hours.

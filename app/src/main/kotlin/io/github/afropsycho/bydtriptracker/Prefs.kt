@@ -115,6 +115,25 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("clusterCard", false)
         set(v) = sp.edit().putBoolean("clusterCard", v).apply()
 
+    /** Draw our own map there instead of BYD's card with the arrow. */
+    var clusterMap: Boolean
+        get() = sp.getBoolean("clusterMap", true)
+        set(v) = sp.edit().putBoolean("clusterMap", v).apply()
+
+    /** The map there also without guidance. */
+    var clusterAlways: Boolean
+        get() = sp.getBoolean("clusterAlways", false)
+        set(v) = sp.edit().putBoolean("clusterAlways", v).apply()
+
+    /** The small map over other apps is open, and where it is, as a FloatBox. */
+    var floatingMap: Boolean
+        get() = sp.getBoolean("floatingMap", false)
+        set(v) = sp.edit().putBoolean("floatingMap", v).apply()
+
+    var floatingMapBox: String?
+        get() = sp.getString("floatingMapBox", null)
+        set(v) = sp.edit().putString("floatingMapBox", v).apply()
+
     /** How videos were last watched: with the map, with the picture, and which camera (0 is all four). */
     var videoMap: Boolean
         get() = sp.getBoolean("videoMap", true)

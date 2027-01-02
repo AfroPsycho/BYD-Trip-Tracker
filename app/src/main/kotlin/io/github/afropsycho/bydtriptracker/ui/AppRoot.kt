@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +50,7 @@ private const val DIAG = "diag"
 private const val SETTINGS = "settings"
 private const val ABOUT = "about"
 private const val DETAIL = "detail/"
+private const val SMALL_DP = 760
 
 @Composable
 fun AppRoot(
@@ -76,6 +78,14 @@ fun AppRoot(
             route = NAV
             onMapOpened()
         }
+    }
+
+    // In half of a split screen the app is a map first; the menu is one tap away.
+    val small = LocalConfiguration.current.screenWidthDp < SMALL_DP
+    LaunchedEffect(small) { if (small && !route.startsWith(DETAIL)) route = NAV }
+    if (small && route == NAV) {
+        MapOnlyScreen(null, {}, onMenu = { route = LIVE })
+        return
     }
 
     val items = listOf(

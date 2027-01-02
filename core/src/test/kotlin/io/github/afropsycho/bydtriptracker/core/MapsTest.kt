@@ -7,6 +7,7 @@ import io.github.afropsycho.bydtriptracker.core.maps.Corridor
 import io.github.afropsycho.bydtriptracker.core.maps.KeepRule
 import io.github.afropsycho.bydtriptracker.core.maps.RoadNames
 import io.github.afropsycho.bydtriptracker.core.maps.RoadTile
+import io.github.afropsycho.bydtriptracker.core.nav.FloatBox
 import io.github.afropsycho.bydtriptracker.core.nav.Maneuver
 import io.github.afropsycho.bydtriptracker.core.nav.MapsLink
 import io.github.afropsycho.bydtriptracker.core.nav.NavRoute
@@ -14,6 +15,7 @@ import io.github.afropsycho.bydtriptracker.core.nav.Place
 import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
 import io.github.afropsycho.bydtriptracker.core.nav.RouteStop
 import io.github.afropsycho.bydtriptracker.core.nav.RouteText
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -244,5 +246,23 @@ class MapsTest {
         assertEquals(40.5, MapsLink.coordinates("40.50, 30.25")!!.lat!!, 1e-9)
         assertEquals(30.25, MapsLink.coordinates("40,50 30,25")!!.lon!!, 1e-9)
         assertNull(MapsLink.coordinates("Sokak 12"))
+    }
+
+    @Test
+    fun floatingMapStaysOnTheScreen() {
+        val b = FloatBox(0.5, 0.1, 0.3, 0.4)
+        assertEquals(listOf(960, 99, 576, 396), b.on(1920, 990).toList())
+        assertEquals(0.7, b.moved(5.0, 0.0).x, 1e-9)
+        assertEquals(0.6, b.moved(0.0, 5.0).y, 1e-9)
+        assertEquals(0.0, b.moved(-5.0, -5.0).x, 1e-9)
+        // Pulled at the corner: the other corner stays where it is.
+        val big = b.resized(5.0, 5.0)
+        assertArrayEquals(doubleArrayOf(0.5, 0.1, 0.5, 0.9), doubleArrayOf(big.x, big.y, big.w, big.h), 1e-9)
+        val small = b.resized(-5.0, -5.0)
+        assertArrayEquals(doubleArrayOf(0.5, 0.1, FloatBox.MIN_W, FloatBox.MIN_H), doubleArrayOf(small.x, small.y, small.w, small.h), 1e-9)
+        assertEquals(b, FloatBox.parse(b.toString()))
+        assertEquals(FloatBox(), FloatBox.parse(null))
+        assertEquals(FloatBox(), FloatBox.parse("1;2"))
+        assertEquals(FloatBox(0.0, 0.0, 1.0, 1.0), FloatBox.parse("NaN;-3;9;9"))
     }
 }
