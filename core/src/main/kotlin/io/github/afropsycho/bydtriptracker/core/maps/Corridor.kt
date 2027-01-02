@@ -4,6 +4,7 @@
 package io.github.afropsycho.bydtriptracker.core.maps
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.asinh
 import kotlin.math.cos
 import kotlin.math.floor
@@ -57,6 +58,6 @@ object Corridor {
 object KeepRule {
     const val DAY_MS = 24 * 3_600_000L
 
-    /** A clock that was set back must not keep things forever. */
-    fun over(savedMs: Long, nowMs: Long, guiding: Boolean): Boolean = !guiding && nowMs - savedMs !in 0 until DAY_MS
+    /** A clock a little behind, as after a start without internet, changes nothing; one that is far off must not keep things forever. */
+    fun over(savedMs: Long, nowMs: Long, guiding: Boolean): Boolean = !guiding && abs(nowMs - savedMs) >= DAY_MS
 }

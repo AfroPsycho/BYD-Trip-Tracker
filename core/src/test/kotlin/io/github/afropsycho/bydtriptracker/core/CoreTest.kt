@@ -1106,6 +1106,28 @@ class CoreTest {
     }
 
     @Test
+    fun aRouteThatCrossesItselfIsFollowedInOrder() {
+        // Over a bridge, three times right, and under it: the two parts cross at 300 m, a kilometre of driving apart.
+        val corners = listOf(0.0 to 0.0, 0.0 to 600.0, 200.0 to 600.0, 200.0 to 300.0, -400.0 to 300.0)
+        val r = NavRoute(
+            DoubleArray(5) { north(corners[it].second) }, DoubleArray(5) { east(corners[it].first) },
+            listOf(
+                RouteStep(0.0, 0.0, Maneuver.DEPART), RouteStep(600.0, 40.0, Maneuver.RIGHT), RouteStep(800.0, 55.0, Maneuver.RIGHT),
+                RouteStep(1100.0, 75.0, Maneuver.RIGHT), RouteStep(1700.0, 115.0, Maneuver.ARRIVE),
+            ),
+            115.0, Place("Hedef", "", north(300.0), east(-400.0)),
+        )
+        for (heading in listOf(0.0, null)) {
+            val t = RouteTracker(r)
+            for (m in 0..590 step 10) {
+                val p = t.onPosition(m * 72L, north(m.toDouble()), east(4.0), 5.0, 50.0, heading)
+                assertEquals(m.toDouble(), p.alongM, 3.0)
+                assertFalse(p.offRoute)
+            }
+        }
+    }
+
+    @Test
     fun theCarIsNotHeldAtAMissedTurn() {
         // Slowly past the corner: the route still fits, but the car must not stand still on it.
         val t = RouteTracker(route())

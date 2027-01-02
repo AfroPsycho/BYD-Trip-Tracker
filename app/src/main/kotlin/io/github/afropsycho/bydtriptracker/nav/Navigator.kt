@@ -147,7 +147,8 @@ object Navigator {
     fun interrupted(context: Context): Pair<List<Place>, Int>? {
         if (_state.value.stops.isNotEmpty()) return null
         val sp = memory(context)
-        if (System.currentTimeMillis() - sp.getLong("at", 0) !in 0..CARRY_ON_MS) return null
+        // The clock may be a little behind after a start without internet.
+        if (Math.abs(System.currentTimeMillis() - sp.getLong("at", 0)) > CARRY_ON_MS) return null
         val stops = Stops.fromJson(sp.getString("stops", null))
         return if (stops.isEmpty()) null else stops to sp.getInt("done", 0)
     }

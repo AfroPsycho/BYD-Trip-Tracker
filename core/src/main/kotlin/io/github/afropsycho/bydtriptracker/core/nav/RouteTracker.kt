@@ -93,6 +93,11 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
             onRoad = false
             return progress()
         }
+        if (located && near.first > alongM + CLOSE_M) {
+            // Where the route crosses itself further on, the part right ahead counts as long as the car fits it.
+            val close = match(lat, lon, max(floorM, alongM - BACK_M), minOf(alongM + CLOSE_M, end))
+            if (misfit(close, accuracyM, speedKmh, headingDeg, end) == Misfit.NONE) near = close
+        }
         if (leavingM >= 0) {
             val coming = match(lat, lon, max(floorM, leavingM - BACK_M), leavingM)
             val going = match(lat, lon, leavingM, minOf(leavingM + AHEAD_M, end))
@@ -273,6 +278,7 @@ class RouteTracker(val route: NavRoute, private val slackM: Double = 0.0) {
     private companion object {
         const val BACK_M = 150.0
         const val AHEAD_M = 1_500.0
+        const val CLOSE_M = 150.0
         const val OFF_ROUTE_M = 30.0
 
         /** Closer than this is on the road, whatever its width and however GPS wanders. */

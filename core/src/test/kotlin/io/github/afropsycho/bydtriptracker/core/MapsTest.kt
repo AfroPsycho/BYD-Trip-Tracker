@@ -177,7 +177,9 @@ class MapsTest {
         assertFalse(KeepRule.over(1_000, 1_000 + KeepRule.DAY_MS - 1, false))
         assertTrue(KeepRule.over(1_000, 1_000 + KeepRule.DAY_MS, false))
         assertFalse(KeepRule.over(1_000, 1_000 + 2 * KeepRule.DAY_MS, true))
-        assertTrue(KeepRule.over(5_000, 1_000, false))
+        // A clock a little behind, as after a start without internet, but not one that is far off.
+        assertFalse(KeepRule.over(5_000, 1_000, false))
+        assertTrue(KeepRule.over(1_000 + KeepRule.DAY_MS, 1_000, false))
     }
 
     @Test
