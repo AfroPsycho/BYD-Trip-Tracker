@@ -31,6 +31,7 @@ def prefs(name, **k):
     open("/tmp/p.xml", "w").write(x); adb("push", "/tmp/p.xml", f"{DATA}/{name}.xml"); sh(f"chown {OWN} {DATA}/{name}.xml; chmod 660 {DATA}/{name}.xml; restorecon {DATA}/{name}.xml")
 def crash(name):
     c = crashes()
+    if sum("FATAL EXCEPTION" in l for l in c) == sum("shell-induced crash" in l for l in c): c = []  # the test's own
     if c: say(False, f"{name}: crash"); note("\n".join(c[:40])); adb("logcat", "-b", "crash", "-c")
 def part(name, f):
     note("== " + name)
@@ -138,6 +139,7 @@ def split():
         note(sh(f"su 1000 sh -c 'CLASSPATH={CAR}/car.jar app_process /system/bin Split {t.group(1) if t else 0}'")[-900:]); time.sleep(4); shot(pic + "_choose")
         sh("am start -n com.android.chrome/com.google.android.apps.chrome.Main"); time.sleep(8); shot(pic); m = frame_of(act); note(f"{act}: {m}")
         say(bool(m) and 300 < m[2] - m[0] < 1300, f"{act} takes half of a split screen")
+        if act == "MainActivity": note(" | ".join(texts(tree()))[:300])
         sh("input keyevent 3"); time.sleep(1); sh(f"am force-stop {PKG}; am force-stop com.android.chrome"); time.sleep(2)
 
 def car():
