@@ -4,6 +4,7 @@
 package io.github.afropsycho.bydtriptracker.core
 
 import io.github.afropsycho.bydtriptracker.core.nav.BotProtocol
+import io.github.afropsycho.bydtriptracker.core.nav.ClusterCard
 import io.github.afropsycho.bydtriptracker.core.nav.Json
 import io.github.afropsycho.bydtriptracker.core.nav.Maneuver
 import io.github.afropsycho.bydtriptracker.core.nav.NavRoute
@@ -1359,5 +1360,20 @@ class CoreTest {
         assertNull(EnergyShown.of(Stats(electricWh = 100.0))!!.spent)
         assertNull(EnergyShown.of(Stats()))
         assertEquals(7.0, (Stats(evKm = 3.0) + Stats(evKm = 4.0, hevKm = 1.0)).evKm!!, 0.0)
+    }
+
+    @Test
+    fun clusterCardTellsTheTurnAndTheArrival() {
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        val turn = RouteStep(1_000.0, 60.0, Maneuver.ROUNDABOUT, "Deneme Yolu", 2)
+        val p = Progress(0.0, 5_430.0, 290.0, turn, 253.0, null, false, false, true, 0, 0.0, 0.0)
+        val k = ClusterCard.of(p, 50_000_000L, utc, true)
+        assertEquals(listOf(11, 2, "Deneme Yolu", 250, "250 m", "5,4 km"), listOf(k.icon, k.exit, k.road, k.distanceM, k.distance, k.remaining))
+        assertEquals("5 dk - 13:58", k.time)
+        assertEquals("1 h 5 min - 14:58", ClusterCard.of(p.copy(remainingS = 3_900.0), 50_000_000L, utc, false).time)
+        assertEquals(10, ClusterCard.of(p.copy(nextInM = 2.0), 0, utc, true).distanceM)
+        // No arrow of a route that no longer holds.
+        assertEquals(0 to "Yeni rota", ClusterCard.of(p.copy(offRoute = true), 0, utc, true).let { it.icon to it.road })
+        assertEquals("-", ClusterCard.of(null, 0, utc, true).time)
     }
 }

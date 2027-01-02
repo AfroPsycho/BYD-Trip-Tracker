@@ -339,6 +339,8 @@
     <string name="map_small">Smaller</string>
     <string name="nav_link_empty">No place was found in this link. You can type the name of the place or its coordinates.</string>
     <string name="set_voice_channel">Play guidance on the car\'s navigation sound channel</string>
+    <string name="set_cluster">Show guidance on the instrument cluster too</string>
+    <string name="set_cluster_adb">The cluster needs the ADB permission. It is given on the Video screen.</string>
     <string name="set_voice_pause">Pause the music while speaking instead of turning it down</string>
     <string name="offline_title">Offline map</string>
     <string name="offline_hint">With internet the app works as usual. The map, places and road data you download are used when there is no internet.</string>

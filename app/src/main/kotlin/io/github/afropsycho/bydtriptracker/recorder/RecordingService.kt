@@ -29,6 +29,7 @@ import io.github.afropsycho.bydtriptracker.core.video.Clip
 import io.github.afropsycho.bydtriptracker.data.AppDatabase
 import io.github.afropsycho.bydtriptracker.data.Repository
 import io.github.afropsycho.bydtriptracker.nav.BotLink
+import io.github.afropsycho.bydtriptracker.nav.Cluster
 import io.github.afropsycho.bydtriptracker.nav.IncomingRoutes
 import io.github.afropsycho.bydtriptracker.nav.MusicVolume
 import io.github.afropsycho.bydtriptracker.nav.Navigator
@@ -103,6 +104,7 @@ class RecordingService : Service(), LocationListener {
                 launch(Dispatchers.Main) {
                     val live = RecorderState.live.value
                     Navigator.tick(if (live.vehicleData) live.speedKmh else null, live.gear)
+                    Cluster.tick(this@RecordingService)
                     BotLink.onGear(live.gear)
                 }
                 val now = SystemClock.elapsedRealtime()

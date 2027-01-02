@@ -22,6 +22,7 @@ BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritad
 - Elektrik ayrı ayrı: harcanan, kazanılan (frenleme) ve net.
 - Molada alınan şarj ve benzin, fiyat girilirse tutarıyla. Tüm şarjlar **Şarjlar** ekranında listelenir.
 - **Yol tarifi:** yer arama ya da haritaya dokunma, ev, iş ve son yerler, dönüş okları, uygulamanın içinde gelen Türkçe ve İngilizce ses (internetsiz, aracın navigasyon kanalından), rotadan çıkınca yeniden hesaplama. Anahtarsız açık servislerle (Photon, Valhalla) çalışır; ücretsiz TomTom anahtarı Ayarlar’a girilirse trafik ve yazarken öneri eklenir.
+- **Kadran:** dönüş oku, mesafe, yol adı, kalan süre ve varış saati BYD’nin kendi kartında gösterilir. Kartı açıp kapatmak için ADB izni gerekir.
 - **Duraklar:** en fazla 10 duraklı rota; sürerken durak ekleme, silme, sıralama ve atlama. Multimedya kapanıp açılırsa kalan rotaya devam etmeyi önerir.
 - **Telegram:** kendi botunuza Google Maps linki, konum ya da kayıtlı yer adı gönderin; araçta "Başlat / İptal et" penceresi açılır. Kayıtlı yerler araçta ve botta aynıdır. Bkz. [bot/](bot/README.md).
 - **Çevrimdışı:** il, tüm Türkiye ya da ekrandaki alan indirilir; harita, arama ve yol tarifi internetsiz çalışır.
@@ -83,6 +84,7 @@ A trip recorder for BYD head units (DiLink 3, Android 10). It records where you 
 - Electricity split into used, gained (braking) and net.
 - Charge and fuel taken in during breaks, with their cost when prices are set. All charges are listed under **Charging**.
 - **Navigation:** place search or a tap on the map, home, work and recent places, turn arrows, voice guidance (Turkish and English voices are inside the app, work offline and use the car's navigation channel), a new route when you leave the old one. Works without a key on open services (Photon, Valhalla); with your own free TomTom key in Settings it knows the traffic and suggests places while you type.
+- **Instrument cluster:** turn arrow, distance, road, time left and time of arrival on BYD's own card. Switching the card on and off needs the ADB permission.
 - **Stops:** routes with up to 10 stops; add, remove, reorder or skip them on the way. After the head unit was off, the app offers to carry on.
 - **Telegram:** send a Google Maps link, a location or the name of a saved place to your own bot, and the car asks "Start / Cancel". Saved places are the same in the car and in the bot. See [bot/](bot/README.md).
 - **Offline:** download a province, all of Turkey or the area on screen; map, search and routes then work without internet.

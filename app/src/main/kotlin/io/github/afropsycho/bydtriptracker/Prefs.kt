@@ -100,6 +100,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("voiceNavChannel", true)
         set(v) = sp.edit().putBoolean("voiceNavChannel", v).apply()
 
+    /** Show guidance on the instrument cluster too. */
+    var clusterCard: Boolean
+        get() = sp.getBoolean("clusterCard", true)
+        set(v) = sp.edit().putBoolean("clusterCard", v).apply()
+
     var setupSeen: Boolean
         get() = sp.getBoolean("setupSeen", false)
         set(v) = sp.edit().putBoolean("setupSeen", v).apply()

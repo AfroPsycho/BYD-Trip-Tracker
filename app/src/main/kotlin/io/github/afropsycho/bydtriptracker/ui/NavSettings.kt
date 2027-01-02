@@ -31,6 +31,7 @@ import io.github.afropsycho.bydtriptracker.core.nav.Maneuver
 import io.github.afropsycho.bydtriptracker.core.nav.Phrases
 import io.github.afropsycho.bydtriptracker.core.nav.RouteStep
 import io.github.afropsycho.bydtriptracker.nav.BuiltInSpeech
+import io.github.afropsycho.bydtriptracker.nav.Cluster
 import io.github.afropsycho.bydtriptracker.nav.MapServices
 import io.github.afropsycho.bydtriptracker.nav.NavProblem
 import io.github.afropsycho.bydtriptracker.nav.NavSound
@@ -38,6 +39,8 @@ import io.github.afropsycho.bydtriptracker.nav.Quota
 import io.github.afropsycho.bydtriptracker.nav.RerouteLog
 import io.github.afropsycho.bydtriptracker.nav.UsageCounter
 import io.github.afropsycho.bydtriptracker.nav.Voice
+import io.github.afropsycho.bydtriptracker.video.AdbState
+import io.github.afropsycho.bydtriptracker.video.EngineControl
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -113,6 +116,15 @@ fun NavSettingsPanel() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.set_voice_pause), Modifier.weight(1f), fontSize = 15.sp)
             Switch(checked = pausing, onCheckedChange = { pausing = it; prefs.voicePausesMusic = it; again() })
+        }
+        if (Cluster.available(context)) {
+            var onCluster by remember { mutableStateOf(prefs.clusterCard) }
+            val adb by EngineControl.adb.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.set_cluster), Modifier.weight(1f), fontSize = 15.sp)
+                Switch(checked = onCluster, onCheckedChange = { onCluster = it; prefs.clusterCard = it })
+            }
+            if (onCluster && adb != AdbState.ALLOWED) Text(stringResource(R.string.set_cluster_adb), fontSize = 13.sp, color = AppColors.Warn)
         }
         when {
             checking -> Text(stringResource(R.string.nav_searching), fontSize = 14.sp, color = AppColors.Muted)

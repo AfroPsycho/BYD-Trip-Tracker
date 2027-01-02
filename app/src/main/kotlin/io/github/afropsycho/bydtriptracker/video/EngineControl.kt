@@ -107,6 +107,17 @@ object EngineControl {
 
     private fun connect(c: Context, ask: Boolean): AdbClient = AdbClient.connect("127.0.0.1", 5555, key(c), "byd-trip-tracker", ask)
 
+    /** Runs [command] in the device's shell, if that is allowed. Blocks. */
+    @Throws(IOException::class)
+    fun shell(c: Context, command: String): String {
+        if (_adb.value != AdbState.ALLOWED) throw IOException("ADB is not allowed")
+        return try {
+            connect(c, false).use { it.shell(command) }
+        } catch (e: NotAllowed) {
+            throw IOException(e)
+        }
+    }
+
     /** Shows the head unit's own question. Blocks; call it off the main thread, and only while the car stands in P. */
     fun ask(c: Context) {
         load(c)

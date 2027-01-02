@@ -338,6 +338,8 @@
     <string name="map_small">Küçült</string>
     <string name="nav_link_empty">Bu linkte konum bulunamadı. Yerin adını ya da enlem ve boylamını yazabilirsiniz.</string>
     <string name="set_voice_channel">Yol tarifini aracın navigasyon ses kanalından çal</string>
+    <string name="set_cluster">Yol tarifini kadranda da göster</string>
+    <string name="set_cluster_adb">Kadran için ADB izni gerekir. Video ekranından verilir.</string>
     <string name="set_voice_pause">Konuşurken müziği kısmak yerine duraklat</string>
     <string name="offline_title">Offline harita</string>
     <string name="offline_hint">Uygulama internet varken normal çalışır. İndirdiğiniz harita, arama ve yol verisi internet yokken kullanılır.</string>
