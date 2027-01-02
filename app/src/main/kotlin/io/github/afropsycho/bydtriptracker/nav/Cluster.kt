@@ -6,6 +6,8 @@ package io.github.afropsycho.bydtriptracker.nav
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import io.github.afropsycho.bydtriptracker.LocaleHelper
 import io.github.afropsycho.bydtriptracker.Prefs
@@ -23,7 +25,7 @@ import java.util.concurrent.Executors
  * the cluster is switched to that card and back over ADB, because an app may not do it.
  *
  * The cluster stays switched when the app ends. So a small script outside the app does the switching and
- * watches a file the app keeps writing to: eight seconds without a change, and it brings the normal view back.
+ * watches a file the app keeps writing to: two and a half seconds without a change, and it brings the normal view back.
  * All public functions run on the main thread.
  */
 object Cluster {
@@ -44,12 +46,27 @@ object Cluster {
 
     @Volatile
     private var failures = 0
-    private var losses = 0
+
+    /** When the card was lost. Three times in ten minutes, and the cluster is left alone until the app starts anew. */
+    private val losses = ArrayList<Long>()
+    private var givenUp = false
     private var shutTries = 0
     private var installed: Boolean? = null
     private var sent: ClusterCard? = null
     private var sentUp = 0L
-    private var beatUp = 0L
+    private var tickUp = 0L
+    private var beating: Context? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    /** From the main thread, and only while guidance is being looked after: a hang of either stops it. */
+    private val beats = object : Runnable {
+        override fun run() {
+            val c = beating ?: return
+            val up = SystemClock.elapsedRealtime()
+            if (up - tickUp < TICK_LATE_MS) beat(c, up.toString())
+            main.postDelayed(this, BEAT_MS)
+        }
+    }
 
     fun available(c: Context): Boolean = installed ?: try {
         c.packageManager.getPackageInfo(SERVICE, 0)
@@ -62,20 +79,24 @@ object Cluster {
 
     private fun beatFile(c: Context): File? = c.getExternalFilesDir("cluster")?.let { File(it, "beat") }
 
-    /** Called twice a second. Should the main thread hang, the calls stop, and the script takes the card away. */
+    /** Called twice a second. */
     fun tick(context: Context) {
         val c = context.applicationContext
         if (!available(c)) return
         val up = SystemClock.elapsedRealtime()
+        tickUp = up
         val s = Navigator.state.value
         if (s.stops.isEmpty()) failures = 0
         // A change of the route, when there is none for a moment, does not take the card away.
         val guiding = s.stops.isNotEmpty() && (s.progress != null || phase != Phase.SHUT)
         val allowed = EngineControl.adb.value == AdbState.ALLOWED
-        if (guiding && allowed && Prefs(c).clusterCard && failures < 3 && losses < 3) {
+        if (guiding && allowed && Prefs(c).clusterCard && failures < 3 && !givenUp) {
             if (lost) {
                 lost = false
-                losses++
+                losses.removeAll { up - it > 600_000 }
+                losses.add(up)
+                givenUp = losses.size >= 3
+                rest()
                 phase = Phase.SHUT
                 nextTryUp = up + 10_000
                 return
@@ -87,16 +108,13 @@ object Cluster {
                 sent = card
                 sentUp = up
             }
-            if (up - beatUp >= 1_000) {
-                beatUp = up
-                beat(c, up.toString())
-            }
             if (phase == Phase.SHUT && up >= nextTryUp) {
                 phase = Phase.OPENING
                 shutTries = 0
                 memory(c).edit().putBoolean("open", true).apply()
-                // The last thing in the file may still be the end of the time before.
-                beat(c, up.toString())
+                beating = c
+                main.removeCallbacks(beats)
+                beats.run()
                 adb.execute { open(c) }
             }
             return
@@ -109,10 +127,16 @@ object Cluster {
             sent = null
             sentUp = 0
             lost = false
+            rest()
             end(c)
             beat(c, OFF)
             adb.execute { shut(c) }
         }
+    }
+
+    private fun rest() {
+        beating = null
+        main.removeCallbacks(beats)
     }
 
     private fun base(type: Int) = Intent("AUTONAVI_STANDARD_BROADCAST_SEND").setPackage(SERVICE)
@@ -188,6 +212,8 @@ object Cluster {
 
     private const val SERVICE = "com.example.amapservice"
     private const val OFF = "off"
+    private const val BEAT_MS = 500L
+    private const val TICK_LATE_MS = 4_000L
     private const val DIR = "/data/local/tmp/btt"
     private const val KILL = "n=\$(cat $DIR/cluster.pid 2>/dev/null); if [ -n \"\$n\" ] && grep -q cluster.sh /proc/\$n/cmdline 2>/dev/null; then kill \$n; fi"
 
@@ -197,8 +223,8 @@ object Cluster {
         ${call(39)}
         L=
         N=0
-        while [ ${'$'}N -lt 8 ]; do
-          sleep 1
+        while [ ${'$'}N -lt 5 ]; do
+          sleep 0.5
           X=
           { read X < "${'$'}1"; } 2>/dev/null
           [ "${'$'}X" = $OFF ] && break

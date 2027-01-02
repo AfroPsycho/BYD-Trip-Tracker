@@ -100,9 +100,9 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("voiceNavChannel", true)
         set(v) = sp.edit().putBoolean("voiceNavChannel", v).apply()
 
-    /** Show guidance on the instrument cluster too. */
+    /** Show guidance on the instrument cluster too. Off until the person has tried it standing. */
     var clusterCard: Boolean
-        get() = sp.getBoolean("clusterCard", true)
+        get() = sp.getBoolean("clusterCard", false)
         set(v) = sp.edit().putBoolean("clusterCard", v).apply()
 
     var setupSeen: Boolean

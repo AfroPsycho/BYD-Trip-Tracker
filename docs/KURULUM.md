@@ -1,4 +1,4 @@
-# Kurulum rehberi (sürüm 0.6.1)
+# Kurulum rehberi (sürüm 0.7.0)
 
 Uygulamayı ilk kez kuran biri için baştan sona adımlar. 1-5 uygulamayı çalıştırır; 6-9 isteğe bağlıdır. Araçtaki adımları **park halindeyken** yapın.
 
