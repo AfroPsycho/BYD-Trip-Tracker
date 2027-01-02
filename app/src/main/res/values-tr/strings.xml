@@ -358,6 +358,7 @@
     <string name="cam_left">Sol</string>
     <string name="cam_right">Sağ</string>
     <string name="video_none_here">Kayıt yok</string>
+    <string name="video_unreadable">Video açılamadı</string>
     <string name="video_no_storage">Depolama alanına ulaşılamıyor.</string>
     <string name="video_pick">Listeden bir kayıt seçin ya da canlı görüntüyü açın.</string>
     <string name="video_live">Canlı görüntü</string>

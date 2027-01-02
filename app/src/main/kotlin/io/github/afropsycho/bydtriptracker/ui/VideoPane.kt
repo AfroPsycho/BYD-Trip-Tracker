@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -66,6 +67,9 @@ class ClipPlayer(context: Context, private val files: VideoFiles) {
     private var seeking = false
     private var askedMs = -1L
     private var broken: Clip? = null
+
+    /** Whether there is a film for the moment that cannot be played. */
+    fun cannotPlay(spot: VideoSync.Spot?) = spot != null && spot.clip == broken
 
     /** Call about ten times a second. True when there is a picture for the moment. */
     fun show(spot: VideoSync.Spot?, playing: Boolean, rate: Int): Boolean {
@@ -184,11 +188,14 @@ fun VideoPane(files: VideoFiles, playing: Boolean, rate: Int, modifier: Modifier
     val runs by rememberUpdatedState(playing)
     val speed by rememberUpdatedState(rate)
     var has by remember { mutableStateOf(true) }
+    var unreadable by remember { mutableStateOf(false) }
     val prefs = remember { Prefs(context) }
     var camera by remember { mutableIntStateOf(prefs.videoCamera) }
     LaunchedEffect(player) {
         while (true) {
-            has = player.show(now(), runs, speed)
+            val spot = now()
+            has = player.show(spot, runs, speed)
+            unreadable = player.cannotPlay(spot)
             delay(80)
         }
     }
@@ -197,14 +204,17 @@ fun VideoPane(files: VideoFiles, playing: Boolean, rate: Int, modifier: Modifier
         player.view.camera = camera
         player.view.flat = flat
     }
-    Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
-        AndroidView({ player.view }, Modifier.aspectRatio(4f / 3f).fillMaxSize())
-        if (!has) {
-            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.video_none_here), fontSize = 20.sp, color = AppColors.Muted)
+    // The buttons have a row of their own: over the picture they would hide the lower cameras.
+    Column(modifier.background(Color.Black), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            AndroidView({ player.view }, Modifier.aspectRatio(4f / 3f).fillMaxSize())
+            if (!has) {
+                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                    Text(stringResource(if (unreadable) R.string.video_unreadable else R.string.video_none_here), fontSize = 20.sp, color = AppColors.Muted)
+                }
             }
         }
-        Row(Modifier.align(Alignment.BottomCenter).horizontalScroll(rememberScrollState()).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CameraChips(camera) {
                 camera = it
                 prefs.videoCamera = it

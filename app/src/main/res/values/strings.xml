@@ -359,6 +359,7 @@
     <string name="cam_left">Left</string>
     <string name="cam_right">Right</string>
     <string name="video_none_here">No recording</string>
+    <string name="video_unreadable">The video could not be opened</string>
     <string name="video_no_storage">The storage cannot be reached.</string>
     <string name="video_pick">Pick a recording from the list, or open the live view.</string>
     <string name="video_live">Live view</string>
