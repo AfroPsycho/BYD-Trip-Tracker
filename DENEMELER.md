@@ -1,7 +1,7 @@
 # Kamera motoru denemeleri (tek araç oturumu)
 
-Dosya: `btt_test.jar` (bu dalda). SHA-256: `08607b1b8cfe3889fcbcb138a2ed518e78af60c67bf9a85d9eed786f2ed66595`
-Kod: `surum-0.5` dalı, 4edc305. Kurulum gerekmez, ayar değişmez, araca komut gitmez, Telegram'a bir şey gönderilmez.
+Dosya: `btt_test.jar` (bu dalda). SHA-256: `23bfafc4dbb46281d27b1fa5dd50654cb795c9a24d4f5b707aa3f6531eea47fa`
+Kod: `surum-0.5` dalı, 369ea6c. Kurulum gerekmez, ayar değişmez, araca komut gitmez, Telegram'a bir şey gönderilmez.
 
 Hazırlık: araç P'de, uygulamada Video > Canlı kapalı.
 
