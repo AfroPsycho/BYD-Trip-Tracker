@@ -1,0 +1,126 @@
+     abi x86_64,x86,arm64-v8a,armeabi-v7a,armeabi, Android 11
+OK   old version installs: BYD-Trip-Tracker-0.7.0-dev.40.apk 
+OK   old version runs
+     database version 6, rows [0, 0, 0]
+OK   old version has the invented drives: [6, 6, 4950]
+OK   new version installs over it: BYD-Trip-Tracker-0.7.0-dev.44.apk 
+OK   new version runs
+OK   no crash at the start
+OK   all drives are still there, database version 6: [6, 6, 4950]
+OK   page Bu Yolculuk
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | Bekleniyor: D'ye alınca kayıt başlar | 0 | km/h | Mesafe | 0 m | Süre | 0:00 | Ort. hız | 0 km/h | Maks. hız | 0 km/h | Rakım | 900 m | GPS doğruluğu | ±5 m | Yolculuğu şimdi başlat | Veri kaynağı: GPS | Araç verisi şu an okunamıyor. Hız ve konum GPS'ten alınır; elektrik, benzin, batarya ve menzil kaydedilmez. | Arka planda kayıt için | OpenFreeMap © OpenMapTiles · © OpenStreetMap
+OK   page Harita
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | Yer veya adres ara | Ev | İş | TomTom anahtarı girilmemiş: açık servisler kullanılıyor, yazarken öneri ve trafik yok. Ayarlar → Yol tarifi bölümünden ekleyebilirsiniz. | Bir yer arayın ya da haritaya dokunarak seçin. | OpenFreeMap © OpenMapTiles · © OpenStreetMap | Yüzen pencere
+OK   page Yolculuklarım
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | Yolculuklarım | Seç | Bu yolculuklar tek bir yol gibi görünüyor | 15:48–16:18 ve 16:26–16:41 yolculukları zaman ve konum olarak yakın (aradaki süre 8 dk). | Birleştir | Şimdi değil | 2 Ocak 2027 | 16:26 – 16:41 | Fatih Sultan Mehmet Bulvarı → … | Mesafe | 10,5 km | Süre | 14:58 | Ort. hız | 42 km/h | Maks. hız | 60 km/h | Puan | 39 | 15:48 – 16:18 | 15 Temmuz Milli İrade Meydanı → Fatih Sultan Mehmet Bulvarı | Mesafe | 20,5 km | Süre | 29:58 | Ort. hız | 41 km/h | Maks. hız | 60 km/h | Puan | 38 | 1 Ocak 2027 | 04:13 – 04:33 | Mesafe | 11,5 km | Süre | 19:58 | Ort. hız | 35 km/h | Maks. hız | 50 km/h | Puan | 34 | 31 Aralık 2026 | 18:48 – 19:13 | 15 Temmuz Milli İrade Meydanı → … | Mesafe | 14,2 km | Süre | 24:58 | Ort. hız | 34 km/h | Maks. hız | 50 km/h | Puan | 47
+OK   page Video
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | Canlı görüntü | Şimdiyi bayrakla | Sürüşler (0) | Sentry (0) | Henüz kayıt yok. | Dashcam ve Sentry | Dashcam ve sentry kapalı. | Dashcam | D ya da R’ye alınca dört kamerayı kaydetmeye başlar, P’ye alınca durur. | Yüksek kalite | Daha net görüntü, iki kat yer kaplar. | Sürüş videoları için en çok yer | Dolunca en eski sürüş videosu silinir. Bayraklı ve saklanan videolar silinmez, kotaya sayılmaz. | 2 GB | 5 GB | 10 GB | 20 GB | 40 GB | Bu alan yaklaşık 2 sa 17 dk kayda yeter. | ADB izni | Kamera motorunu uygulamadan ayrı başlatır. Düğmeye basınca ünite bir soru gösterir: “Bu bilgisayardan her zaman izin ver” kutusunu işaretleyip izin verin. | ADB izni iste
+OK   page İstatistik
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | İstatistik | Günlük | Haftalık | Aylık | Mesafe (km). Ayrıntı için bir çubuğa dokunun. | 20 | 21 | 22 | 23 | 24 | 47 | 25 | 26 | 27 | 28 | 29 | 30 | 14 | 31 | 11 | 1 | 31 | 2 | 2 Ocak Cumartesi | Yolculuk | 2 | Mesafe | 31,0 km | Süre | 44:56 | Ort. hız | 41 km/h | Toplam tırmanış | 120 m | Maks. hız | 60 km/h | Puan | 38 | Sert fren / hızlı kalkış | 12 / 12 | Harcanan elektrik | −4,9 kWh | Kazanılan elektrik | +0,1 kWh | Net elektrik | −4,8 kWh | Benzin | 0,00 L | Tüm zamanlar | Yolculuk | 6 | Mesafe | 127,7 km | Süre | 2:44:48 | Ort. hız | 46 km/h | Toplam tırmanış | 360 m | Maks. hız | 90 km/h | Puan | 51 | Sert fren / hızlı kalkış | 38 / 42 | Harcanan elektrik | −20,5 kWh | Kazanılan elektrik | +0,4 kWh | Net elektrik | −20,1 kWh | Benzin | 0,00 L
+OK   statistics Günlük
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | İstatistik | Günlük | Haftalık | Aylık | Mesafe (km). Ayrıntı için bir çubuğa dokunun. | 20 | 21 | 22 | 23 | 24 | 47 | 25 | 26 | 27 | 28 | 29 | 30 | 14 | 31 | 11 | 1 | 31 | 2 | 2 Ocak Cumartesi | Yolculuk | 2 | Mesafe | 31,0 km | Süre | 44:56 | Ort. hız | 41 km/h | Toplam tırmanış | 120 m | Maks. hız | 60 km/h | Puan | 38 | Sert fren / hızlı kalkış | 12 / 12 | Harcanan elektrik | −4,9 kWh | Kazanılan elektrik | +0,1 kWh | Net elektrik | −4,8 kWh | Benzin | 0,00 L | Tüm zamanlar | Yolculuk | 6 | Mesafe | 127,7 km | Süre | 2:44:48 | Ort. hız | 46 km/h | Toplam tırmanış | 360 m | Maks. hız | 90 km/h | Puan | 51 | Sert fren / hızlı kalkış | 38 / 42 | Harcanan elektrik | −20,5 kWh | Kazanılan elektrik | +0,4 kWh | Net elektrik | −20,1 kWh | Benzin | 0,00 L
+OK   statistics Haftalık
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | İstatistik | Günlük | Haftalık | Aylık | Mesafe (km). Ayrıntı için bir çubuğa dokunun. | 12.10 | 19.10 | 26.10 | 2.11 | 9.11 | 16.11 | 24 | 23.11 | 30.11 | 7.12 | 14.12 | 47 | 21.12 | 57 | 28.12 | 28 Ara – 3 Oca | Yolculuk | 4 | Mesafe | 56,7 km | Süre | 1:29:52 | Ort. hız | 38 km/h | Toplam tırmanış | 240 m | Maks. hız | 60 km/h | Puan | 39 | Sert fren / hızlı kalkış | 20 / 24 | Harcanan elektrik | −9,1 kWh | Kazanılan elektrik | +0,3 kWh | Net elektrik | −8,8 kWh | Benzin | 0,00 L | Tüm zamanlar | Yolculuk | 6 | Mesafe | 127,7 km | Süre | 2:44:48 | Ort. hız | 46 km/h | Toplam tırmanış | 360 m | Maks. hız | 90 km/h | Puan | 51 | Sert fren / hızlı kalkış | 38 / 42 | Harcanan elektrik | −20,5 kWh | Kazanılan elektrik | +0,4 kWh | Net elektrik | −20,1 kWh | Benzin | 0,00 L
+OK   statistics Aylık
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | İstatistik | Günlük | Haftalık | Aylık | Mesafe (km). Ayrıntı için bir çubuğa dokunun. | Şub | Mar | Nis | May | Haz | Tem | Ağu | Eyl | Eki | 24 | Kas | 61 | Ara | 43 | Oca | Ocak 2027 | Yolculuk | 3 | Mesafe | 42,5 km | Süre | 1:04:54 | Ort. hız | 39 km/h | Toplam tırmanış | 180 m | Maks. hız | 60 km/h | Puan | 37 | Sert fren / hızlı kalkış | 16 / 18 | Harcanan elektrik | −6,8 kWh | Kazanılan elektrik | +0,2 kWh | Net elektrik | −6,6 kWh | Benzin | 0,00 L | Tüm zamanlar | Yolculuk | 6 | Mesafe | 127,7 km | Süre | 2:44:48 | Ort. hız | 46 km/h | Toplam tırmanış | 360 m | Maks. hız | 90 km/h | Puan | 51 | Sert fren / hızlı kalkış | 38 / 42 | Harcanan elektrik | −20,5 kWh | Kazanılan elektrik | +0,4 kWh | Net elektrik | −20,1 kWh | Benzin | 0,00 L
+OK   page Şarjlar
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | Şarjlar | Şarj, bir önceki sürüşün bitişindeki batarya ile sonraki sürüşün başındaki batarya karşılaştırılarak bulunur. Bu yüzden multimedya uyurken yapılan şarj da görünür. Değer bataryaya giren enerjidir; şarj cihazının sayacı biraz fazlasını gösterir. | 1 Ocak 2027 | Mola 04:33 – 15:48 · 35 sa 15 dk | Alınan şarj: 2,28 kWh (48 % → 60 %) | Evde | İstasyonda | 25 Aralık 2026 | Mola 19:33 – 18:48 · 143 sa 15 dk | Alınan şarj: 6,66 kWh (34 % → 70 %) | Evde | İstasyonda | 23 Kasım 2026 | Mola 19:18 – 18:48 · 767 sa 30 dk | Alınan şarj: 2,80 kWh (60 % → 75 %) | Evde | İstasyonda
+OK   page Araç
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | Araç | Araç hangi bilgiyi veriyorsa burada görünür. Verilmeyenler çizgiyle gösterilir. | Araç özeti | 12 V | – | Batarya | – | Benzin | – | Toplam | – | 12 V aküsü, son 14 gün | Ölçümler birikiyor. | Park halinde tüketim | Saatte ortalama kayıp, en az 1 saatlik parklardan. Kalan batarya yüzde olarak okunduğu için kısa parklar yanıltır. | Sentry açık | – | Sentry kapalı | – | 31 Ara 2026 19:13 | 9 sa 0 dk | 59 % → 57 % | 12 V: – → – | Elektrik tüketimi | Aracın kendi hesabı ile uygulamanınki yan yana. | Son sürüş | Araç | – | Uygulama | 15,6 kWh/100 km | Son 50 km | Lastik basıncı | Araç bu bilgiyi vermiyor. | Şarj | Araç bu bilgiyi vermiyor. | Çevre | Yol eğimi | – | Dış sıcaklık | – | PM2.5 iç / dış | – / – | Kilit | – | Park sensörleri (cm) | –
+OK   page Ayarlar
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | Ayarlar | Dil | Otomatik | Türkçe | English | Görünüm | Koyu | Açık (gündüz) | Araçla aynı | Multimedya açılınca kaydı başlat | İlk ekrandaki arka plan anahtarının kapalı olması gerekir. | BYD ayarını aç | Son başlatmalar | 2 Oca 2027 18:48: uygulama elle açıldı · multimedya 1:55 süredir açıktı | 2 Oca 2027 18:48: uygulama elle açıldı · multimedya 1:36 süredir açıktı  ·  güncellemeden sonraki ilk başlatma | 2 Oca 2027 18:48: uygulama elle açıldı · multimedya 1:16 süredir açıktı | 2 Oca 2027 18:48: uygulama elle açıldı · multimedya 1:02 süredir açıktı  ·  güncellemeden sonraki ilk başlatma | Sürüş sonu penceresi | Açık: P'ye aldığınızda yolculuk özeti ekranda görünür, 60 saniye dokunulmazsa kapanır.
+OK   page Hakkında
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | BYD Trip Tracker | Sürüm | 0.7.0-dev.44 | Yayın tarihi | 2027-01-02 | Güncellemeleri denetle | İndirme sayfası için bir QR kod gösterir. Uygulamanın kendisi güncelleme aramak için asla internete bağlanmaz. | Yazarlar | AfroPsycho tarafından Claude (Anthropic) ile vibe kodlandı. | © 2026 AfroPsycho | Kaynak kod | https://github.com/AfroPsycho/BYD-Trip-Tracker | GNU GPL sürüm 3 veya üzeri altında özgür yazılım. | HİÇBİR GARANTİ YOKTUR. Lisans koşulları içinde kopyalayabilir, değiştirebilir ve paylaşabilirsiniz. Tam metin kaynak koddaki LICENSE dosyasındadır. | Kullanılanlar | AndroidX (Compose, Room, Lifecycle, Core) — Apache-2.0 | Kotlin and kotlinx.coroutines — Apache-2.0 | OkHttp — Apache-2.0 | MapLibre Native — BSD-2-Clause
+OK   day theme can be chosen
+OK   day theme on five pages
+OK   voice test button
+     Duruşta bitirme süresi yalnızca vites okunamazsa kullanılır. Arabayı söndürmeden P'den sonra yola devam ederseniz, mola bu süreyi geçmediyse iki sürüş kendiliğinden birleşir. 0 yazarsanız kapanır. | Sesi dene | Harita penceresi ve kısayol | Yüzen pencere ana ekranın ve diğer uygulamaların üstünde durur: sürükleyerek taşıyın, köşesinden boyutlandırın, dokununca harita açılır. Yol tarifi yokken arama ve kayıtlı yerler içindedir. Geri viteste gizlenir. Bölünmüş ekran için “Yol Haritası” uygulamasını seçin.
+OK   voice test without a crash
+     
+     0 failed
+     139
+OK   installs: BYD-Trip-Tracker-0.7.0-dev.44.apk
+     folders: /sdcard/Android/data/io.github.afropsycho.bydtriptracker/files/video
+     total 16516
+-rwxrwx--- 1 u0_a168 ext_data_rw 5443877 2027-01-02 18:52 v_9_500000_560000_1798912201578_d_none.mp4
+-rwxrwx--- 1 u0_a168 ext_data_rw 5827623 2027-01-02 18:52 v_9_560000_620000_1798912261578_d_none.mp4
+-rwxrwx--- 1 u0_a168 ext_data_rw 3000000 2027-01-02 18:52 v_9_620000_635000_1798912321578_d_none.mp4
+-rwxrwx--- 1 u0_a168 ext_data_rw 2617082 2027-01-02 18:52 v_9_900000_930000_1798912601578_f_motion.mp4
+     == B3
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | Geri | Şimşek Caddesi → Atatürk Bulvarı | 2 Ocak 2027  17:50 – 17:52 | Süre | 2:29 | Mesafe | 2,0 km | Ort. hız | 48 km/h | Maks. hız | 50 km/h | Elektrik: −harcanan + kazanılan = net | −0,5 + 0,1 = −0,4 kWh | Benzin | 0,07 L | OpenFreeMap © OpenMapTiles · © OpenStreetMap | 20 km/h | Şimşek Caddesi | Tam ekran | Oynat | 1× | 10× | 60× | İmleç | Aralık | Hız | 20 km/h | Rakım | 901 m | Güç | 12 kW | Batarya | 70 % | İmlecin olduğu an | Saat | 17:50 | Sürüş süresi | 0:00 | Gidilen yol | 6 m | Rakım | 901 m | Bu ana kadar | Bu andan sonra | Toplam | Mesafe | 0 m | 2,0 km | 2,0 km | Süre | 0:00 | 2:29 | 2:29 | Ort. hız | 0 km/h | 48 km/h | 48 km/h | Toplam tırmanış | 0 m | 23 m | 23 m | Toplam iniş | 0 m | 16 m | 16 m | Harcanan elektrik | 0,0 kWh | −0,5 kWh | −0,5 kWh | Kazanılan elektrik | 0,0 kWh | +0,1 kWh | +0,1 kWh | Net elektrik | 0,0 kWh | −0,4 kWh | −0,4 kWh | Benzin | 0,00 L | 0,07 L | 0,07 L | Batarya (başta) | 70 % | 70 % | 70 % | Batarya (sonda) | 70 % | 69 % | 69 %
+OK   B3 range can be chosen
+OK   B3 range shows before, chosen, after
+OK   B3 the trip opens
+OK   B3 the trip knows its video
+     == B4
+OK   B4 button to watch
+     Geri | Şimşek Caddesi → Atatürk Bulvarı | 2 Ocak 2027  17:50 – 17:52 | Süre | 2:29 | Mesafe | 2,0 km | Ort. hız | 48 km/h | Maks. hız | 50 km/h | Elektrik: −harcanan + kazanılan = net | −0,5 + 0,1 = −0,4 kWh | Benzin | 0,07 L | OpenFreeMap © OpenMapTiles · © OpenStreetMap | 50 km/h | Şimşek Caddesi | Hepsi | Ön | Arka | Sol | Sağ | Balık gözü | Küçült | Saat | 17:50 | Sürüş süresi | 0:08 | Gidilen yol | 75 m | Hız | 50 km/h | Rakım | 904 m | Batarya | 70 % | Güç | 12 kW | Net elektrik | 0,0 kWh | Benzin | 0,00 L | Oynat | 1× | 10× | 60× | Harita | Video | İmleç | Aralık
+     cursor about 29 s, the film shows ['30', '30', '30']
+OK   B4 film and cursor agree at 29 s
+     cursor about 89 s, the film shows ['89', '89', '89', '69']
+OK   B4 film and cursor agree at 89 s
+     cursor about 126 s, the film shows []
+OK   B4 says that a broken film cannot be opened
+     cursor about 143 s, the film shows []
+OK   B4 says so where there is no film
+OK   B4 camera Ön
+     654 6 ( 9 9740 Simsek Caddesi — Sire Mesafe Ort. hiz Maks. hiz Elektrik: -harcanan + kazanilan = net Benzin Atatürk Bulvarı 2:29 48 km/h 50 km/h 2 Ocak 2027 17:50 - 17:52 km -0,5t0,1--0,4kWh 0,07L 50 
+OK   B4 camera Arka
+     654 6G 9 9740 Şimşek Caddesi — Süre Mesafe Ort. hız Maks. hiz Elektrik: -harcanan + kazanılan = net Benzin Atatürk Bulvarı 2 Ocak 2027 17:50 — 17:52 2:29 km 48 km/h 50 km/h -0,5t0,1--0,4kWh 0,07L 50 k
+OK   B4 camera Sol
+     654 6G 9 9740 Şimşek Caddesi — Süre Mesafe Ort. hız Maks. hiz Elektrik: -harcanan + kazanılan = net Benzin Atatürk Bulvarı 2:29 2 Ocak 2027 17:50 — 17:52 2,0 km 48 km/h 50 km/h -0,5 + 0,1 = -0,4 kWh 0
+OK   B4 camera Sağ
+     654 6G 9 9740 Şimşek Caddesi — Süre Mesafe Ort. hız Maks. hiz Elektrik: -harcanan + kazanılan = net Benzin Atatürk Bulvarı 2 Ocak 2027 17:50 — 17:52 2:29 2,0 km 48 km/h 50 km/h -0,5 + 0,1 = -0,4 kWh 0
+OK   B4 camera Balık gözü
+     654 6G 9 9740 Şimşek Caddesi — Süre Mesafe Ort. hız Maks. hiz Elektrik: -harcanan + kazanılan = net Benzin Atatürk Bulvarı 2:29 2 Ocak 2027 17:50 — 17:52 2,0 km 48 km/h 50 km/h -0,5 + 0,1 = -0,4 kWh 0
+OK   B4 map can be switched off
+OK   B4 picture can be switched off
+OK   B4 plays
+     == B4 list
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | Canlı görüntü | Şimdiyi bayrakla | Sürüşler (1) | Sentry (1) | 2 Oca 2027 17:50 | 2:15 | Sürüş | Dashcam ve Sentry | Dashcam ve sentry kapalı. | Dashcam | D ya da R’ye alınca dört kamerayı kaydetmeye başlar, P’ye alınca durur. | Yüksek kalite | Daha net görüntü, iki kat yer kaplar. | Sürüş videoları için en çok yer | Dolunca en eski sürüş videosu silinir. Bayraklı ve saklanan videolar sili
+OK   B4 list: one drive, one sentry film
+     == B4 export
+OK   B4 export is offered
+     Videoyu dışa aktar | Bütün yolculuk aktarılır. Bir bölüm için önce “Aralık” modunda seçin. | Hepsi | Ön | Arka | Sol | Sağ | Köşede harita ve cadde adı | Yolculuğun ilk ve son 300 metresini çıkar | Nereye | Ünite | Klasör seç… | USB disk takılıysa ve burada görünmüyorsa “Klasör seç” ile diski seçin. | 1:38, yaklaşık 138 MB. Ses eklenmez. | Vazgeç | Başlat
+     Kaydedildi: Movies/BYD Trip Tracker/BYD_2027-01-02_17-50_tum.mp4&#10;1 kayıt okunamadı, videoya girmedi. 
+OK   B4 export ends well
+OK   B4 export says that a broken film was left out
+     Kaydedildi: Movies/BYD Trip Tracker/BYD_2027-01-02_17-50_tum.mp4&#10;1 kayıt okunamadı, videoya girmedi.
+     stream,h264,1920,1440,94.600000,946
+12361526
+
+     == B1
+OK   B1 a drive begins by hand
+     Bu Yolculuk | Harita | Yolculuklarım | Video | İstatistik | Şarjlar | Araç | Ayarlar | Hakkında | TR | EN | Yolculuk kaydediliyor | Uygulama son seferde kendiliğinden başlamadı | Uygulamayı sizin açmanız gerekti. BYD'nin kendiliğinden başlamayı engelleyen listesinde BYD Trip Tracker anahtarını KAPALI yapın, sonra multimedyayı yeniden başlatın. BYD bu anahtarı her güncellemeden sonra yeniden açar. | BYD ayarını aç | Şimdi değil | 50 | km/h | Mesafe | 630 m | Süre | 0:46 | Ort. hız | 49 km/h | Mak
+OK   B1 and ends by hand
+     659 6 6 60 9 9740 Bu Yolculuk Bekleniyor: D'ye alinca kayit baslar 4 Harita Uygulama son seferde kendiliğinden başlamadı Yol Yolculuk bitti 18:58 — 18:59 Süre Mesafe Ort. hız Maks. hız Net elektrik Benzin Batarya — — Vid 630 m 50 km/h 1,7 44 km/h 13, 33 Ist 1-4 » va yh 7/52 Şa Mimi | am | yal yh Ys Ff ? VA Ara YAA va MA rü 1x 24 ew 4 £ 1 xa va NN AUS v NY Ay ya Ys v4 SY YO IN xy Sends we NS 4 5 yk DA © Or, <p » NN Ha 4.4 = antl e e va wa yar” 1, “4, > » > ge PAYA “<u iv rand » = ii QP it cf + w 
+OK   B1 the window with the numbers
+OK   B1 offers to merge with the drive before
+OK   B1 asks before merging
+OK   B1 merged
+OK   B1 split again
+OK   B1 details open the trip
+     == B2
+OK   B2 the bot's settings
+OK   B2 pairs with the real bot code
+     Araç eşleştirildi. Artık konum gönderebilirsiniz.
+     Telegram'dan gelen yol tarifini başlatmak ister misiniz? Gönderen: Misafir 39.93500, 32.86000 3,4km - 8 dk İptal et Başlat ——
+OK   B2 the window comes over the home screen and names the sender
+OK   B2 the sender hears that it arrived
+     702 © @ 9 9740 # Bu Yolculuk Harita > 260 m Yolculuklarim Sağa dönün Cihan Sokağı Video pi Ardından Pp» İstatistik Kalan yol Kalan süre Varış Şarjlar 3,4 km 8 dk 19:10 39.93500, 32.86000 Araç Ayarlar Hakkında er — OpenFreeMap © OpenMapTiles - © OpenStreetMap re
+OK   B2 the sender hears that it started
+OK   B2 guidance is on the screen
+     702 © @ 9 9740 Bu Yolculuk # Gelen konum (Telegram) 39.90000, 32.85000 - 2 durak Harita Yolculuklarım Video pi İstatistik Telegram'dan gelen yol tarifini başlatmak ister misiniz? 1.39.91000, 32.84000 Şarjlar Sağa dönü 2. 39.90000, 32.85000 Cihan So Araç Şu an 39.93500, 32.86000 hedefine yol tarifi sürüyor. Başlatırsanız onun yerine geçer. Ardından 5,6km - 22 dk Ayarlar Kalan yol iptal et Baslat Ha
+OK   B2 a second one says what it replaces, with its stops
+     Araçta iptal edildi.
+OK   B2 a no reaches the sender
+OK   B2 the first route goes on
+     ['Aracın konumu soruluyor.', '']
+OK   B2 the car tells where it is
+     Araç şu an bağlı.
+Veri zamanı: 2 Ocak 22:03
+     Son sürüş: 2 Ocak 21:58 – 2 Ocak 21:59
+Mesafe: 0,6 km, süre: 52 sn
+Ortalama 44 km/sa, en yüksek 50 km/sa
+OK   B2 a place saved in Telegram is in the car
+     0 failed

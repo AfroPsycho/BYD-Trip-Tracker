@@ -1,0 +1,518 @@
+01-02 18:52:15.858   520   566 I ActivityManager: Force stopping io.github.afropsycho.bydtriptracker appid=10167 user=-1: deletePackageX
+01-02 18:52:15.859   520   566 I ActivityManager: Killing 6931:io.github.afropsycho.bydtriptracker/u0a167 (adj 0): stop io.github.afropsycho.bydtriptracker due to deletePackageX
+01-02 18:52:15.860   520   566 W ActivityTaskManager: Force removing ActivityRecord{a46698a u0 io.github.afropsycho.bydtriptracker/.MainActivity t11 f}}: app died, no saved state
+01-02 18:52:15.864   520   566 W ActivityManager: java.lang.SecurityException: Caller io.github.afropsycho.bydtriptracker:10167 cannot post for pkg io.github.afropsycho.bydtriptracker in user 0
+01-02 18:52:15.874   520   582 I PackageManager: Removing permission io.github.afropsycho.bydtriptracker.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION that used to be declared by io.github.afropsycho.bydtriptracker
+01-02 18:52:15.874   520   582 W PackageManager: Removing dangling permission: io.github.afropsycho.bydtriptracker.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION from package io.github.afropsycho.bydtriptracker
+01-02 18:52:15.893   520   582 E PermissionMonitor: unknown permission type: -1for uid: 10167
+01-02 18:52:15.995   520   582 I ActivityManager: Force stopping io.github.afropsycho.bydtriptracker appid=10167 user=0: pkg removed
+01-02 18:52:16.007   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
+01-02 18:52:16.007   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.apps.maps/com.google.android.libraries.social.peoplekit.thirdparty.viewcontrollers.ThirdPartyReceiver
+01-02 18:52:16.007   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.apps.photos/com.google.android.libraries.social.peoplekit.thirdparty.viewcontrollers.ThirdPartyReceiver
+01-02 18:52:16.007   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+01-02 18:52:16.007   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+01-02 18:52:16.007   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+01-02 18:52:16.008   520   626 V StorageManagerService: Package io.github.afropsycho.bydtriptracker does not have legacy storage
+01-02 18:52:16.008  1732  1732 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) }
+01-02 18:52:16.009  1683  1683 I MediaProvider: Invalidating LocalCallingIdentity cache for package io.github.afropsycho.bydtriptracker. Reason: package android.intent.action.PACKAGE_REMOVED
+01-02 18:52:16.015  1224  1224 I GeofencerStateMachine: removeGeofences: removeRequest=RemoveGeofencingRequest[REMOVE_ALL packageName=io.github.afropsycho.bydtriptracker]
+01-02 18:52:16.021   520   520 W WifiService: Couldn't get PackageInfo for package:io.github.afropsycho.bydtriptracker
+01-02 18:52:16.021   520   520 D WifiService: Remove settings for package:io.github.afropsycho.bydtriptracker
+01-02 18:52:16.021   520   683 D WifiConfigManager: Remove all networks for app ApplicationInfo{628098e io.github.afropsycho.bydtriptracker}
+01-02 18:52:16.040   520   520 I ConditionProviders: Disallowing condition provider io.github.afropsycho.bydtriptracker
+01-02 18:52:16.057   520   610 I RollbackManager: broadcast=ACTION_PACKAGE_FULLY_REMOVED pkg=io.github.afropsycho.bydtriptracker
+01-02 18:52:16.062   520   683 I PasspointManager: No app ops listener found for io.github.afropsycho.bydtriptracker
+01-02 18:52:16.064   520   520 W WifiService: Couldn't get PackageInfo for package:io.github.afropsycho.bydtriptracker
+01-02 18:52:16.064   520   520 D WifiService: Remove settings for package:io.github.afropsycho.bydtriptracker
+01-02 18:52:16.065   520   683 D WifiConfigManager: Remove all networks for app ApplicationInfo{a96b79b io.github.afropsycho.bydtriptracker}
+01-02 18:52:16.086   520   683 I PasspointManager: No app ops listener found for io.github.afropsycho.bydtriptracker
+01-02 18:52:16.112  2296  2296 E CarrierServices: [2] ecr.a: Invalid signature found for com.android.contacts: E39B7BFBE0A67D78292F6CC62E06CA27A2EBF255
+01-02 18:52:16.138  1995  2305 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/sharedminusonemodule/shared/SharedMinusOneData.pb.tmp
+01-02 18:52:16.141  2296  2296 E CarrierServices: [2] ecr.a: Invalid signature found for com.android.contacts: E39B7BFBE0A67D78292F6CC62E06CA27A2EBF255
+01-02 18:52:16.186  1445  3323 I Icing   : doRemovePackageData io.github.afropsycho.bydtriptracker [CONTEXT service_id=21 ]
+01-02 18:52:16.197   967   967 D Launcher.Model: package removed received io.github.afropsycho.bydtriptracker
+01-02 18:52:16.197   967  1010 D PackageUpdatedTask: Removing app iconio.github.afropsycho.bydtriptracker
+01-02 18:52:16.210  1445  8436 W SQLiteLog: (28) double-quoted string literal: "io.github.afropsycho.bydtriptracker"
+01-02 18:52:16.510   520   676 E system_server: Invalid class loader spec: =UnsupportedClassLoaderContext=
+01-02 18:52:16.510   520   676 E PackageDexUsage: Unsupported context?
+01-02 18:52:16.688   520   571 E libprocessgroup: AddTidToCgroup failed to write '8606'; fd=67: Invalid argument
+01-02 18:52:16.688   520   571 E libprocessgroup: Failed to add task into cgroup
+01-02 18:52:16.691  1683  3234 I MediaProvider: Begin Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:io.github.afropsycho.bydtriptracker flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
+01-02 18:52:16.692  1683  3234 I MediaProvider: End Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:io.github.afropsycho.bydtriptracker flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
+01-02 18:52:17.085     0     0 E audit   : rate limit exceeded
+01-02 18:52:17.009   520   582 I PackageDexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/base.apk pkg=io.github.afropsycho.bydtriptracker isa=x86_64 dexoptFlags=boot_complete,profile_guided,public,enable_hidden_api_checks targetFilter=speed-profile oatDir=/data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/oat classLoaderContext=PCL[]{PCL[/system/framework/android.test.base.jar]}
+01-02 18:52:17.010   448   448 V installd: DexInv: --- BEGIN '/data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/base.apk' ---
+01-02 18:52:17.017  8659  8659 I dex2oat32: /apex/com.android.art/bin/dex2oat32 --input-vdex-fd=-1 --output-vdex-fd=9 --updatable-bcp-packages-file=/system/etc/updatable-bcp-packages.txt --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=speed-profile --classpath-dir=/data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg== --class-loader-context=PCL[]{PCL[/system/framework/android.test.base.jar]} --generate-mini-debug-info --compact-dex-level=none --compilation-reason=install
+01-02 18:52:17.304   448   448 V installd: DexInv: --- END '/data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/base.apk' (success) ---
+01-02 18:52:17.314   448   448 E installd: Couldn't opendir /data/app/vmdl1137702685.tmp: No such file or directory
+01-02 18:52:17.314   448   448 E installd: Failed to delete /data/app/vmdl1137702685.tmp: No such file or directory
+01-02 18:52:17.316  1683  1683 I MediaProvider: Invalidating LocalCallingIdentity cache for package io.github.afropsycho.bydtriptracker. Reason: package android.intent.action.PACKAGE_ADDED
+01-02 18:52:17.316   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+01-02 18:52:17.316  1732  1732 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) }
+01-02 18:52:17.316   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+01-02 18:52:17.316   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+01-02 18:52:17.316   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+01-02 18:52:17.317   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+01-02 18:52:17.317   520   566 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+01-02 18:52:17.318   732   732 D AvrcpMediaPlayerList: Name of package changed: io.github.afropsycho.bydtriptracker
+01-02 18:52:17.329  1224  8391 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+01-02 18:52:17.331  1445  8430 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+01-02 18:52:17.335  1224  8393 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.afropsycho.bydtriptracker flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+01-02 18:52:17.335  1445  2009 E GmsClient: unable to connect to service: com.google.android.gms.auth.key.retrieval.service.START on com.google.android.gms
+01-02 18:52:17.350  1445  8430 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://X5QGkB7pbzusns6_eabFsZlK9raYhJxsNsrw5TwhuUer-GqQnS5d54-5bGOplMRtJ7ppmjEvoV-ILzEFTefh6g==@io.github.afropsycho.bydtriptracker/ was not found. Marking affiliation data as stale...
+01-02 18:52:17.450   520  2608 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity} from uid 0
+01-02 18:52:17.484   520   567 I ActivityManager: Start proc 8704:io.github.afropsycho.bydtriptracker/u0a168 for pre-top-activity {io.github.afropsycho.bydtriptracker/io.github.afropsycho.bydtriptracker.MainActivity}
+01-02 18:52:17.518  8704  8704 W .bydtriptracke: Unexpected CPU variant for X86 using defaults: x86_64
+01-02 18:52:18.202  8704  8704 I TetheringManager: registerTetheringEventCallback:io.github.afropsycho.bydtriptracker
+01-02 18:52:18.226   520  2192 D ConnectivityService: requestNetwork for uid/pid:10168/8704 NetworkRequest [ TRACK_DEFAULT id=49, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 18:52:18.227   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=49, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:18.227   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=49, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:18.227  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=49, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:18.947   520   565 W system_server: Failed to determine oat file name for dex location /data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/base.apk: Dalvik cache directory does not exist
+01-02 18:52:18.947   520   565 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.afropsycho.bydtriptracker/44/io.github.afropsycho.bydtriptracker.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+01-02 18:52:18.953   520   565 I ActivityTaskManager: Displayed io.github.afropsycho.bydtriptracker/.MainActivity: +1s496ms
+01-02 18:52:18.993   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 18:52:18.993   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 18:52:19.002   751   751 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 18:52:19.002   751   751 D InterruptionStateProvider: No heads up: unimportant notification: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 18:52:22.465   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 18:52:22.967  8704  8807 D ProfileInstaller: Installing profile for io.github.afropsycho.bydtriptracker
+01-02 18:52:23.330  8704  8719 I .bydtriptracke: Background concurrent copying GC freed 111923(11MB) AllocSpace objects, 59(12MB) LOS objects, 49% free, 4260KB/8521KB, paused 19us total 331.658ms
+01-02 18:52:25.055  8704  8719 I .bydtriptracke: ThreadFlipBegin blocked for 6.304ms
+01-02 18:52:25.055  8704  8795 I .bydtriptracke: IncrementDisableThreadFlip blocked for 5.121ms
+01-02 18:52:25.055  8704  8796 I .bydtriptracke: IncrementDisableThreadFlip blocked for 5.722ms
+01-02 18:52:25.057  8704  8790 I .bydtriptracke: IncrementDisableThreadFlip blocked for 5.642ms
+01-02 18:52:25.336  8704  8719 I .bydtriptracke: Background concurrent copying GC freed 18197(2157KB) AllocSpace objects, 25(2360KB) LOS objects, 49% free, 7164KB/13MB, paused 1.962ms total 187.621ms
+01-02 18:52:28.085  8818  8818 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:52:28.603  8704  8748 E EGL_emulation: tid 8748: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 18:52:28.603  8704  8748 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 18:52:28.706  8704  8748 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-02 18:52:28.718   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=49, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 18:52:28.749   520   554 D ConnectivityService: requestNetwork for uid/pid:10168/8704 NetworkRequest [ TRACK_DEFAULT id=50, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 18:52:28.749   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=50, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:28.749   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=50, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:28.749  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=50, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:31.031   520   554 I ActivityManager: Force stopping io.github.afropsycho.bydtriptracker appid=10168 user=0: from pid 8861
+01-02 18:52:31.032   520   554 I ActivityManager: Killing 8704:io.github.afropsycho.bydtriptracker/u0a168 (adj 0): stop io.github.afropsycho.bydtriptracker due to from pid 8861
+01-02 18:52:31.034   520   554 W ActivityTaskManager: Force removing ActivityRecord{df45e6f u0 io.github.afropsycho.bydtriptracker/.MainActivity t12 f}}: app died, no saved state
+01-02 18:52:31.063   520   555 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(NetworkRequest [ TRACK_DEFAULT id=50, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ], android.os.BinderProxy@8e812fb)
+01-02 18:52:31.063   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=50, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 18:52:31.182  1995  2305 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/sharedminusonemodule/shared/SharedMinusOneData.pb.tmp
+01-02 18:52:31.894  1224  5509 E WakeLock: GCM_HB_ALARM release without a matched acquire!
+01-02 18:52:45.106   520  2195 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity} from uid 0
+01-02 18:52:45.124   520   567 I ActivityManager: Start proc 8921:io.github.afropsycho.bydtriptracker/u0a168 for pre-top-activity {io.github.afropsycho.bydtriptracker/io.github.afropsycho.bydtriptracker.MainActivity}
+01-02 18:52:45.141  8921  8921 W .bydtriptracke: Unexpected CPU variant for X86 using defaults: x86_64
+01-02 18:52:45.776  8921  8921 I TetheringManager: registerTetheringEventCallback:io.github.afropsycho.bydtriptracker
+01-02 18:52:45.785   520  1809 D ConnectivityService: requestNetwork for uid/pid:10168/8921 NetworkRequest [ TRACK_DEFAULT id=51, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 18:52:45.785   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=51, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:45.785   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=51, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:45.785  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=51, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:46.440   520   565 W system_server: Failed to determine oat file name for dex location /data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/base.apk: Dalvik cache directory does not exist
+01-02 18:52:46.440   520   565 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.afropsycho.bydtriptracker/44/io.github.afropsycho.bydtriptracker.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+01-02 18:52:46.441   520   565 I ActivityTaskManager: Displayed io.github.afropsycho.bydtriptracker/.MainActivity: +1s332ms
+01-02 18:52:46.467   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 18:52:46.467   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 18:52:46.485   751   751 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 18:52:46.485   751   751 D InterruptionStateProvider: No heads up: unimportant notification: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 18:52:47.399  8921  8936 I .bydtriptracke: Background young concurrent copying GC freed 98221(6150KB) AllocSpace objects, 59(6672KB) LOS objects, 84% free, 4393KB/28MB, paused 989us total 257.814ms
+01-02 18:52:50.111   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 18:52:50.112   449  8917 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/io.github.afropsycho.bydtriptracker/44/io.github.afropsycho.bydtriptracker.MainActivity/raw_traces/1798915970112700901.perfetto_trace.pb
+01-02 18:52:50.993  8921  9007 D ProfileInstaller: Skipping profile installation for io.github.afropsycho.bydtriptracker
+01-02 18:52:55.547  9008  9008 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:52:58.482   520  1810 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity (has extras)} from uid 0
+01-02 18:52:58.528  8921  8965 E EGL_emulation: tid 8965: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 18:52:58.528  8921  8965 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 18:52:58.567  8921  8965 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-02 18:52:58.579   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=51, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 18:52:58.712  1995  8418 E ApplicationPropertiesBu: Date 2021-12-06T00:00:00Z is out of expected range.
+01-02 18:52:58.712  1995  8418 E ApplicationPropertiesBu: Date 2022-02-15T00:00:00Z is out of expected range.
+01-02 18:52:58.712  1995  8418 E ApplicationPropertiesBu: Date 2022-02-22T00:00:00Z is out of expected range.
+01-02 18:52:58.740   520  1807 D ConnectivityService: requestNetwork for uid/pid:10168/8921 NetworkRequest [ TRACK_DEFAULT id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 18:52:58.740  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:58.740   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:58.740   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:52:59.706  1486  9076 E PhenotypeModule: PhenotypeModule.handlePhenotypeConfigurationUpdates():246 Get empty configurations.
+01-02 18:52:59.956  1445  2009 E GmsClient: unable to connect to service: com.google.android.gms.auth.key.retrieval.service.START on com.google.android.gms
+01-02 18:53:02.717  1486  9076 E PhenotypeModule: PhenotypeModule.handlePhenotypeConfigurationUpdates():246 Get empty configurations.
+01-02 18:53:02.784  1445  2009 E GmsClient: unable to connect to service: com.google.android.gms.auth.key.retrieval.service.START on com.google.android.gms
+01-02 18:53:03.484   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 18:53:09.587  9130  9130 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:11.336  9153  9153 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:15.382  9187  9187 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:17.139  9211  9211 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:20.186  9248  9248 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:23.672  9282  9282 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:27.203  9317  9317 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:28.742  9339  9339 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:29.314  8921  9053 E EGL_emulation: tid 9053: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 18:53:29.314  8921  9053 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 18:53:29.466  8921  9375 E EGL_emulation: eglQueryContext 32c0  EGL_BAD_ATTRIBUTE
+01-02 18:53:29.467  8921  9375 E EGL_emulation: tid 9375: eglQueryContext(2019): error 0x3004 (EGL_BAD_ATTRIBUTE)
+01-02 18:53:29.521   375   627 E BufferQueueProducer: [SurfaceView - io.github.afropsycho.bydtriptracker/io.github.afropsycho.bydtriptracker.MainActivity#0](id:17700000028,api:1,p:8921,c:375) queueBuffer: slot 0 is not owned by the producer (state = FREE)
+01-02 18:53:29.521  8921  9053 E Surface : queueBuffer: error queuing buffer to SurfaceTexture, -22
+01-02 18:53:29.526  8921  9053 E EGL_emulation: tid 9053: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 18:53:29.526  8921  9053 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 18:53:29.620  8921  8921 I .bydtriptracker: type=1400 audit(0.0:56): avc: denied { read } for name="v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:53:29.620  8921  8921 I .bydtriptracker: type=1400 audit(0.0:57): avc: denied { open } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:53:29.620  8921  8921 I .bydtriptracker: type=1400 audit(0.0:58): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:53:29.620  8921  8921 I .bydtriptracker: type=1400 audit(0.0:59): avc: denied { read } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:53:29.688   375   627 E BufferQueueProducer: [SurfaceView - io.github.afropsycho.bydtriptracker/io.github.afropsycho.bydtriptracker.MainActivity#0](id:17700000028,api:1,p:8921,c:375) queueBuffer: slot 0 is not owned by the producer (state = FREE)
+01-02 18:53:29.688  8921  9053 E Surface : queueBuffer: error queuing buffer to SurfaceTexture, -22
+01-02 18:53:29.620   455   455 I Binder:455_6: type=1400 audit(0.0:60): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:53:29.664   455   455 I generic : type=1400 audit(0.0:61): avc: denied { read } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:drmserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:53:29.664   455   455 I generic : type=1400 audit(0.0:62): avc: denied { read } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaextractor:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:53:29.664   452   452 I Binder:452_2: type=1400 audit(0.0:63): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaextractor:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:53:29.778   455  9383 E ACodec  : [OMX.android.goldfish.h264.decoder] setPortMode on output to DynamicANWBuffer failed w/ err -1010
+01-02 18:53:29.778   460   491 E OMXNodeInstance: getParameter(0xf4640be0:android.goldfish.h264.decoder, ??(0x6f600011)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:53:29.779   460   491 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigPriority(0x6f800002)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:53:29.782   460   491 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigOperatingRate(0x6f800003)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:53:29.782   460   491 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:53:29.784   460   491 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:53:29.833   460   831 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigOperatingRate(0x6f800003)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:53:29.836   452   452 I Binder:452_1: type=1400 audit(0.0:64): avc: denied { read } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaextractor:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:53:29.912   460   813 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:53:36.975  9386  9386 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:41.554  9421  9421 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:44.228  9444  9444 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:53:51.488  8921  8921 I .bydtriptracker: type=1400 audit(0.0:65): avc: denied { read } for name="v_9_560000_620000_1798912261578_d_none.mp4" dev="dm-5" ino=270401 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:53:51.488  8921  8921 I .bydtriptracker: type=1400 audit(0.0:66): avc: denied { open } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_560000_620000_1798912261578_d_none.mp4" dev="dm-5" ino=270401 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:53:51.738     0     0 E audit   : rate limit exceeded
+01-02 18:53:51.488  8921  8921 I .bydtriptracker: type=1400 audit(0.0:67): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_560000_620000_1798912261578_d_none.mp4" dev="dm-5" ino=270401 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:53:51.492  8921  8921 I .bydtriptracker: type=1400 audit(0.0:68): avc: denied { read } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_560000_620000_1798912261578_d_none.mp4" dev="dm-5" ino=270401 scontext=u:r:mediaserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:53:51.492   455   455 I Binder:455_5: type=1400 audit(0.0:69): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_560000_620000_1798912261578_d_none.mp4" dev="dm-5" ino=270401 scontext=u:r:mediaserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:53:51.593   455  9506 E ACodec  : [OMX.android.goldfish.h264.decoder] setPortMode on output to DynamicANWBuffer failed w/ err -1010
+01-02 18:53:51.593   460  9420 E OMXNodeInstance: getParameter(0xf4640be0:android.goldfish.h264.decoder, ??(0x6f600011)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:53:51.594   460  9420 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigPriority(0x6f800002)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:53:51.594   460  9420 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigOperatingRate(0x6f800003)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:53:51.594   460  9420 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:53:51.594   460  9420 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:53:51.623   460   813 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigOperatingRate(0x6f800003)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:53:51.674   460   813 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:53:58.072   455  9531 E GenericSource: initFromDataSource, cannot create extractor!
+01-02 18:53:58.072   455  9531 E GenericSource: Failed to init from data source!
+01-02 18:53:58.072  8921  8942 E MediaPlayerNative: error (1, -2147483648)
+01-02 18:53:58.072  8921  8921 E MediaPlayer: Error (1,-2147483648)
+01-02 18:54:11.192  8921  8921 I .bydtriptracker: type=1400 audit(0.0:72): avc: denied { read } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:54:11.192   455   455 I Binder:455_7: type=1400 audit(0.0:73): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:54:11.200   455   455 I generic : type=1400 audit(0.0:74): avc: denied { read } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:drmserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:54:11.212   455   455 I generic : type=1400 audit(0.0:75): avc: denied { read } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaextractor:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:54:11.212   452   452 I Binder:452_6: type=1400 audit(0.0:76): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaextractor:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:54:11.371   455  9610 E ACodec  : [OMX.android.goldfish.h264.decoder] setPortMode on output to DynamicANWBuffer failed w/ err -1010
+01-02 18:54:11.371   460   813 E OMXNodeInstance: getParameter(0xf4640be0:android.goldfish.h264.decoder, ??(0x6f600011)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:54:11.374   460   813 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigPriority(0x6f800002)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:54:11.374   460   813 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigOperatingRate(0x6f800003)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:54:11.374   460   813 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:54:11.374   460   813 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:54:11.387   460  9420 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigOperatingRate(0x6f800003)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:54:11.441   460  9420 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:54:16.680  9613  9613 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:54:22.713  9651  9651 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:54:28.811  9689  9689 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:54:34.920  9727  9727 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:54:41.039  9765  9765 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:54:47.137  9803  9803 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:54:49.163  9837  9837 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:54:52.200  9871  9871 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:54:52.739  8921  9053 E EGL_emulation: tid 9053: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 18:54:52.739  8921  9053 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 18:54:52.753  8921  9053 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-02 18:54:52.760   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 18:54:58.161  9912  9912 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:54:58.709   520  2049 D ConnectivityService: requestNetwork for uid/pid:10168/8921 NetworkRequest [ TRACK_DEFAULT id=53, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 18:54:58.710   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=53, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:54:58.710   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=53, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:54:58.710  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=53, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:55:02.231  9952  9952 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:55:02.792  8921  9946 E EGL_emulation: tid 9946: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 18:55:02.792  8921  9946 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 18:55:02.839  8921  9946 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-02 18:55:08.426  9991  9991 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:55:08.963  8921  9946 E EGL_emulation: tid 9946: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 18:55:08.963  8921  9946 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 18:55:08.965  8921  9946 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-02 18:55:09.031  8921 10025 E EGL_emulation: eglQueryContext 32c0  EGL_BAD_ATTRIBUTE
+01-02 18:55:09.031  8921 10025 E EGL_emulation: tid 10025: eglQueryContext(2019): error 0x3004 (EGL_BAD_ATTRIBUTE)
+01-02 18:55:09.064  8921  8921 I .bydtriptracker: type=1400 audit(0.0:77): avc: denied { read } for name="v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:55:09.325     0     0 E audit   : rate limit exceeded
+01-02 18:55:09.064  8921  8921 I .bydtriptracker: type=1400 audit(0.0:78): avc: denied { open } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:55:09.064  8921  8921 I .bydtriptracker: type=1400 audit(0.0:79): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:55:09.064  8921  8921 I .bydtriptracker: type=1400 audit(0.0:80): avc: denied { read } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:55:09.064   455   455 I Binder:455_7: type=1400 audit(0.0:81): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:55:09.182   455 10033 E ACodec  : [OMX.android.goldfish.h264.decoder] setPortMode on output to DynamicANWBuffer failed w/ err -1010
+01-02 18:55:09.182   460   813 E OMXNodeInstance: getParameter(0xf4640be0:android.goldfish.h264.decoder, ??(0x6f600011)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:09.182   460   813 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigPriority(0x6f800002)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:09.182   460   813 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigOperatingRate(0x6f800003)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:09.182   460   813 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:09.182   460   813 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:55:09.200   460   813 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigOperatingRate(0x6f800003)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:09.246   460   813 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:55:12.456 10036 10036 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:55:14.479 10070 10070 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:55:15.571  8921  8936 I .bydtriptracke: NativeAlloc concurrent copying GC freed 112634(3817KB) AllocSpace objects, 15(716KB) LOS objects, 49% free, 5399KB/10MB, paused 51us total 333.505ms
+01-02 18:55:18.263   455 10115 E ACodec  : [OMX.android.goldfish.h264.decoder] setPortMode on output to DynamicANWBuffer failed w/ err -1010
+01-02 18:55:18.263   460   831 E OMXNodeInstance: getParameter(0xf4640be0:android.goldfish.h264.decoder, ??(0x6f600011)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:18.263   460   831 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigPriority(0x6f800002)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:18.263   460   831 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigOperatingRate(0x6f800003)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:18.263   460   831 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:18.263   460   831 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:55:18.299   460   831 E OMXNodeInstance: setConfig(0xf4640be0:android.goldfish.h264.decoder, ConfigOperatingRate(0x6f800003)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:18.355   460   813 E OMXNodeInstance: getConfig(0xf4640be0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:55:23.991  8921  8936 I .bydtriptracke: Background young concurrent copying GC freed 174604(5174KB) AllocSpace objects, 0(0B) LOS objects, 47% free, 5696KB/10MB, paused 3.785ms total 295.566ms
+01-02 18:55:24.219   455 10125 E GenericSource: initFromDataSource, cannot create extractor!
+01-02 18:55:24.219   455 10125 E GenericSource: Failed to init from data source!
+01-02 18:55:24.237  8921  8941 E MediaPlayerNative: error (1, -2147483648)
+01-02 18:55:24.257  8921  8921 E MediaPlayer: Error (1,-2147483648)
+01-02 18:55:30.120 10128 10128 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:55:30.580   520  1153 I ActivityManager: Force stopping io.github.afropsycho.bydtriptracker appid=10168 user=0: from pid 10152
+01-02 18:55:30.580   520  1153 I ActivityManager: Killing 8921:io.github.afropsycho.bydtriptracker/u0a168 (adj 0): stop io.github.afropsycho.bydtriptracker due to from pid 10152
+01-02 18:55:30.581   520  1153 W ActivityTaskManager: Force removing ActivityRecord{b3fb9f u0 io.github.afropsycho.bydtriptracker/.MainActivity t13 f}}: app died, no saved state
+01-02 18:55:30.610   520  2609 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(NetworkRequest [ TRACK_DEFAULT id=53, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ], android.os.BinderProxy@19f6009)
+01-02 18:55:30.610   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=53, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 18:55:30.637   520  2609 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity} from uid 0
+01-02 18:55:30.648   520   567 I ActivityManager: Start proc 10165:io.github.afropsycho.bydtriptracker/u0a168 for pre-top-activity {io.github.afropsycho.bydtriptracker/io.github.afropsycho.bydtriptracker.MainActivity}
+01-02 18:55:30.692 10165 10165 W .bydtriptracke: Unexpected CPU variant for X86 using defaults: x86_64
+01-02 18:55:30.708  1995  2343 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/sharedminusonemodule/shared/SharedMinusOneData.pb.tmp
+01-02 18:55:31.311 10165 10165 I TetheringManager: registerTetheringEventCallback:io.github.afropsycho.bydtriptracker
+01-02 18:55:31.320   520  2195 D ConnectivityService: requestNetwork for uid/pid:10168/10165 NetworkRequest [ TRACK_DEFAULT id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 18:55:31.320   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:55:31.320   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:55:31.320  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:55:31.984   520   565 W system_server: Failed to determine oat file name for dex location /data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/base.apk: Dalvik cache directory does not exist
+01-02 18:55:31.984   520   565 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.afropsycho.bydtriptracker/44/io.github.afropsycho.bydtriptracker.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+01-02 18:55:31.990   520   565 I ActivityTaskManager: Displayed io.github.afropsycho.bydtriptracker/.MainActivity: +1s346ms
+01-02 18:55:32.094   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 18:55:32.095   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 18:55:32.101   751   751 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 18:55:32.101   751   751 D InterruptionStateProvider: No heads up: unimportant notification: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 18:55:35.642   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 18:55:35.643   449 10161 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/io.github.afropsycho.bydtriptracker/44/io.github.afropsycho.bydtriptracker.MainActivity/raw_traces/1798916135643450923.perfetto_trace.pb
+01-02 18:55:36.667 10165 10245 D ProfileInstaller: Skipping profile installation for io.github.afropsycho.bydtriptracker
+01-02 18:55:41.084 10246 10246 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:55:45.097 10280 10280 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:55:45.629 10165 10215 E EGL_emulation: tid 10215: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 18:55:45.629 10165 10215 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 18:55:45.658 10165 10215 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-02 18:55:45.670   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 18:55:45.747 10165 10234 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/io.github.afropsycho.bydtriptracker/cache/covers/9_500000_1798912201578.jpg: open failed: ENOENT (No such file or directory)
+01-02 18:55:45.747 10165 10234 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/io.github.afropsycho.bydtriptracker/cache/covers/9_500000_1798912201578.jpg: open failed: ENOENT (No such file or directory)
+01-02 18:55:45.744 10165 10165 I DefaultDispatch: type=1400 audit(0.0:83): avc: denied { read } for name="v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:55:46.000     0     0 E audit   : rate limit exceeded
+01-02 18:55:45.744 10165 10165 I DefaultDispatch: type=1400 audit(0.0:84): avc: denied { open } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:55:45.744 10165 10165 I DefaultDispatch: type=1400 audit(0.0:85): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:55:45.817   460   831 E OMXNodeInstance: getConfig(0xf4640be0:google.h264.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:45.744 10165 10165 I DefaultDispatch: type=1400 audit(0.0:86): avc: denied { read } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:55:45.744   455   455 I Binder:455_6: type=1400 audit(0.0:87): avc: denied { getattr } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:mediaserver:s0 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1
+01-02 18:55:53.387 10165 10234 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/io.github.afropsycho.bydtriptracker/cache/covers/9_900000_1798912601578.jpg: open failed: ENOENT (No such file or directory)
+01-02 18:55:53.387 10165 10234 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/io.github.afropsycho.bydtriptracker/cache/covers/9_900000_1798912601578.jpg: open failed: ENOENT (No such file or directory)
+01-02 18:55:53.445   460   831 E OMXNodeInstance: getConfig(0xf4640be0:google.h264.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:55:55.968   520   830 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity (has extras)} from uid 0
+01-02 18:55:56.148   520   830 D ConnectivityService: requestNetwork for uid/pid:10168/10165 NetworkRequest [ TRACK_DEFAULT id=55, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 18:55:56.148   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=55, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:55:56.148   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=55, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:55:56.149  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=55, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:55:56.920 10165 10186 I .bydtriptracke: Background concurrent copying GC freed 835910(15MB) AllocSpace objects, 31(5808KB) LOS objects, 49% free, 6508KB/12MB, paused 16us total 209.289ms
+01-02 18:55:57.003   520   830 I ActivityManager: Force stopping io.github.afropsycho.bydtriptracker appid=10168 user=0: from pid 10443
+01-02 18:55:57.003   520   830 I ActivityManager: Killing 10165:io.github.afropsycho.bydtriptracker/u0a168 (adj 0): stop io.github.afropsycho.bydtriptracker due to from pid 10443
+01-02 18:55:57.003   520   830 W ActivityTaskManager: Force removing ActivityRecord{dd59972 u0 io.github.afropsycho.bydtriptracker/.MainActivity t14 f}}: app died, no saved state
+01-02 18:55:57.025   520   998 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(NetworkRequest [ TRACK_DEFAULT id=55, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ], android.os.BinderProxy@390026b)
+01-02 18:55:57.026   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=55, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 18:55:57.071   520  2192 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity} from uid 0
+01-02 18:55:57.083  1995  2326 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/sharedminusonemodule/shared/SharedMinusOneData.pb.tmp
+01-02 18:55:57.126   520   567 I ActivityManager: Start proc 10456:io.github.afropsycho.bydtriptracker/u0a168 for pre-top-activity {io.github.afropsycho.bydtriptracker/io.github.afropsycho.bydtriptracker.MainActivity}
+01-02 18:55:57.133 10456 10456 W .bydtriptracke: Unexpected CPU variant for X86 using defaults: x86_64
+01-02 18:55:57.761 10456 10456 I TetheringManager: registerTetheringEventCallback:io.github.afropsycho.bydtriptracker
+01-02 18:55:57.773   520  2609 D ConnectivityService: requestNetwork for uid/pid:10168/10456 NetworkRequest [ TRACK_DEFAULT id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 18:55:57.773   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:55:57.773   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:55:57.773  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:55:58.386   520   565 W system_server: Failed to determine oat file name for dex location /data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/base.apk: Dalvik cache directory does not exist
+01-02 18:55:58.386   520   565 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.afropsycho.bydtriptracker/44/io.github.afropsycho.bydtriptracker.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+01-02 18:55:58.387   520   565 I ActivityTaskManager: Displayed io.github.afropsycho.bydtriptracker/.MainActivity: +1s315ms
+01-02 18:55:58.476   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 18:55:58.476   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 18:55:58.485   751   751 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 18:55:58.485   751   751 D InterruptionStateProvider: No heads up: unimportant notification: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 18:56:00.976   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 18:56:02.077   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 18:56:02.080   449 10452 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/io.github.afropsycho.bydtriptracker/44/io.github.afropsycho.bydtriptracker.MainActivity/raw_traces/1798916162080537022.perfetto_trace.pb
+01-02 18:56:03.255 10456 10532 D ProfileInstaller: Skipping profile installation for io.github.afropsycho.bydtriptracker
+01-02 18:56:07.483 10533 10533 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:56:10.419   520  2609 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity (has extras)} from uid 0
+01-02 18:56:10.463 10456 10501 E EGL_emulation: tid 10501: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 18:56:10.463 10456 10501 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 18:56:10.504 10456 10501 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-02 18:56:10.517   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=56, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 18:56:10.661   520  2047 D ConnectivityService: requestNetwork for uid/pid:10168/10456 NetworkRequest [ TRACK_DEFAULT id=57, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 18:56:10.662   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=57, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:56:10.662   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=57, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:56:10.662  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=57, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:56:15.421   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 18:56:19.517 10586 10586 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:56:22.997 10620 10620 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:56:26.507 10654 10654 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:56:33.308 10456 10456 I DefaultDispatch: type=1400 audit(0.0:89): avc: denied { read } for name="v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:56:33.308 10456 10456 I DefaultDispatch: type=1400 audit(0.0:90): avc: denied { open } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_500000_560000_1798912201578_d_none.mp4" dev="dm-5" ino=270400 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:56:33.316 10456 10456 I DefaultDispatch: type=1400 audit(0.0:91): avc: denied { read } for name="v_9_560000_620000_1798912261578_d_none.mp4" dev="dm-5" ino=270401 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:56:33.316 10456 10456 I DefaultDispatch: type=1400 audit(0.0:92): avc: denied { open } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_560000_620000_1798912261578_d_none.mp4" dev="dm-5" ino=270401 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:56:34.869   460  9420 E OMXNodeInstance: getConfig(0xf4640e80:google.h264.encoder, ConfigLatency(0x6f800005)) ERROR: Undefined(0x80001001)
+01-02 18:56:34.869   460  9420 E OMXNodeInstance: getConfig(0xf4640e80:google.h264.encoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+01-02 18:56:34.925 10456 10751 E EGL_emulation: eglQueryContext 32c0  EGL_BAD_ATTRIBUTE
+01-02 18:56:34.925 10456 10751 E EGL_emulation: tid 10751: eglQueryContext(2019): error 0x3004 (EGL_BAD_ATTRIBUTE)
+01-02 18:56:34.942 10456 10759 E ACodec  : [OMX.android.goldfish.h264.decoder] setPortMode on output to DynamicANWBuffer failed w/ err -1010
+01-02 18:56:34.942   460  9420 E OMXNodeInstance: getParameter(0xf4640fd0:android.goldfish.h264.decoder, ??(0x6f600011)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:56:34.943   460  9420 E OMXNodeInstance: getConfig(0xf4640fd0:android.goldfish.h264.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:56:34.943   460  9420 E OMXNodeInstance: getConfig(0xf4640fd0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:56:35.005   460  9420 E OMXNodeInstance: getConfig(0xf4640fd0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:56:40.948 10867 10867 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:56:44.879   520   571 E libprocessgroup: AddTidToCgroup failed to write '11009'; fd=67: Invalid argument
+01-02 18:56:44.879   520   571 E libprocessgroup: Failed to add task into cgroup
+01-02 18:56:48.824 11078 11078 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:56:56.713 11292 11292 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:57:05.243 11525 11525 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:57:13.103 11735 11735 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:57:14.884  1224  8896 E WakeLock: GCM_HB_ALARM release without a matched acquire!
+01-02 18:57:18.176 10456 10456 I export  : type=1400 audit(0.0:93): avc: denied { read } for name="v_9_560000_620000_1798912261578_d_none.mp4" dev="dm-5" ino=270401 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:57:18.195 10456 11923 E ACodec  : [OMX.android.goldfish.h264.decoder] setPortMode on output to DynamicANWBuffer failed w/ err -1010
+01-02 18:57:18.195   460   831 E OMXNodeInstance: getParameter(0xf4640fd0:android.goldfish.h264.decoder, ??(0x6f600011)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:57:18.196   460   831 E OMXNodeInstance: getConfig(0xf4640fd0:android.goldfish.h264.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: UnsupportedIndex(0x8000101a)
+01-02 18:57:18.196   460   831 E OMXNodeInstance: getConfig(0xf4640fd0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:57:18.176 10456 10456 I export  : type=1400 audit(0.0:94): avc: denied { open } for path="/storage/emulated/0/Android/data/io.github.afropsycho.bydtriptracker/files/video/v_9_560000_620000_1798912261578_d_none.mp4" dev="dm-5" ino=270401 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:storage_file:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 18:57:18.301   460  9420 E OMXNodeInstance: getConfig(0xf4640fd0:android.goldfish.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+01-02 18:57:21.010 11959 11959 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:57:28.741 12174 12174 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:57:36.602 12385 12385 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:57:44.534 12598 12598 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:57:52.462 12813 12813 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:58:00.394 13027 13027 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:58:08.372 13240 13240 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:58:16.134 13454 13454 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:58:24.041 13662 13662 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:58:31.649 10456 10751 E MPEG4Writer: Stop() called but track is not started or stopped
+01-02 18:58:31.901 13879 13879 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:58:33.246   520  2193 I ActivityManager: Force stopping io.github.afropsycho.bydtriptracker appid=10168 user=0: from pid 13941
+01-02 18:58:33.246   520  2193 I ActivityManager: Killing 10456:io.github.afropsycho.bydtriptracker/u0a168 (adj 0): stop io.github.afropsycho.bydtriptracker due to from pid 13941
+01-02 18:58:33.247   520  2193 W ActivityTaskManager: Force removing ActivityRecord{b5a5c5b u0 io.github.afropsycho.bydtriptracker/.MainActivity t15 f}}: app died, no saved state
+01-02 18:58:33.296   520  2043 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(NetworkRequest [ TRACK_DEFAULT id=57, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ], android.os.BinderProxy@e2edc1f)
+01-02 18:58:33.297   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=57, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 18:58:33.312   520   554 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity} from uid 0
+01-02 18:58:33.323   520   567 I ActivityManager: Start proc 13975:io.github.afropsycho.bydtriptracker/u0a168 for pre-top-activity {io.github.afropsycho.bydtriptracker/io.github.afropsycho.bydtriptracker.MainActivity}
+01-02 18:58:33.345 13975 13975 W .bydtriptracke: Unexpected CPU variant for X86 using defaults: x86_64
+01-02 18:58:33.511 13944 13944 E OverlaySController: Calling with an invalid UID, the interface will not work
+01-02 18:58:33.658  1732  1732 E HwDetectorWithState: a: 3
+01-02 18:58:34.036 13944 14039 E GeofenceHelper: Failed: remove geofences by PendingIntent
+01-02 18:58:34.056 13944 14007 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/sharedminusonemodule/shared/SharedMinusOneData.pb.tmp
+01-02 18:58:34.327 13975 13975 I TetheringManager: registerTetheringEventCallback:io.github.afropsycho.bydtriptracker
+01-02 18:58:34.336   520   830 D ConnectivityService: requestNetwork for uid/pid:10168/13975 NetworkRequest [ TRACK_DEFAULT id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 18:58:34.336  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:58:34.337   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:58:34.337   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 18:58:34.977   520   565 W system_server: Failed to determine oat file name for dex location /data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/base.apk: Dalvik cache directory does not exist
+01-02 18:58:34.977   520   565 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.afropsycho.bydtriptracker/44/io.github.afropsycho.bydtriptracker.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+01-02 18:58:34.978   520   565 I ActivityTaskManager: Displayed io.github.afropsycho.bydtriptracker/.MainActivity: +1s665ms
+01-02 18:58:35.068   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 18:58:35.068   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 18:58:35.075   751   751 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 18:58:35.075   751   751 D InterruptionStateProvider: No heads up: unimportant notification: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 18:58:35.483 13975 13997 I .bydtriptracke: Background young concurrent copying GC freed 53195(3569KB) AllocSpace objects, 9(248KB) LOS objects, 87% free, 3602KB/27MB, paused 27us total 130.272ms
+01-02 18:58:38.322   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 18:58:39.462 13975 14105 D ProfileInstaller: Skipping profile installation for io.github.afropsycho.bydtriptracker
+01-02 18:58:44.071 14150 14150 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:58:48.098 14184 14184 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:58:55.119 14218 14218 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:59:38.329 14270 14270 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:59:42.865 14289 14289 E AccessibilityInteractionClient: Duplicate node.
+01-02 18:59:43.594   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|2|null|10168: granting content://settings/system/notification_sound
+01-02 18:59:43.594   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|2|null|10168: granting content://settings/system/notification_sound
+01-02 18:59:43.594   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|3|null|10168: granting content://settings/system/notification_sound
+01-02 18:59:43.594   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|3|null|10168: granting content://settings/system/notification_sound
+01-02 18:59:43.606   751   751 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|io.github.afropsycho.bydtriptracker|2|null|10168
+01-02 18:59:43.609   751   751 W NotifBindPipeline: Row is not set so pipeline will not run. notif = 0|io.github.afropsycho.bydtriptracker|2|null|10168
+01-02 18:59:43.614   751   751 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|io.github.afropsycho.bydtriptracker|3|null|10168
+01-02 18:59:43.616   751   751 W NotifBindPipeline: Row is not set so pipeline will not run. notif = 0|io.github.afropsycho.bydtriptracker|3|null|10168
+01-02 18:59:44.046   751   751 D InterruptionStateProvider: No alerting: filtered notification: 0|android|0|com.android.server.wm.AlertWindowNotification - io.github.afropsycho.bydtriptracker|1000
+01-02 18:59:44.050   751   751 D InterruptionStateProvider: No alerting: filtered notification: 0|android|0|com.android.server.wm.AlertWindowNotification - io.github.afropsycho.bydtriptracker|1000
+01-02 18:59:55.394   315   315 E FMQ     : grantorIdx must be less than 3
+01-02 18:59:55.394   315   315 E FMQ     : grantorIdx must be less than 3
+01-02 18:59:55.397   400   481 E FMQ     : grantorIdx must be less than 3
+01-02 18:59:55.397   400   481 E FMQ     : grantorIdx must be less than 3
+01-02 19:00:24.407 13975 14323 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-02 19:00:24.407   520  2191 I ActivityTaskManager: START u0 {flg=0x34000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity (has extras)} from uid 10168
+01-02 19:00:24.448 13975 14072 E EGL_emulation: tid 14072: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 19:00:24.448 13975 14072 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 19:00:24.476 13975 14072 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-02 19:00:24.486   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=60, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 19:00:24.640   520  2193 D ConnectivityService: requestNetwork for uid/pid:10168/13975 NetworkRequest [ TRACK_DEFAULT id=61, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 19:00:24.641   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=61, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 19:00:24.641   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=61, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 19:00:24.641  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=61, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 19:00:29.414   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 19:00:32.953   520  1806 I ActivityManager: Force stopping io.github.afropsycho.bydtriptracker appid=10168 user=0: from pid 14475
+01-02 19:00:32.953   520  1806 I ActivityManager: Killing 13975:io.github.afropsycho.bydtriptracker/u0a168 (adj 0): stop io.github.afropsycho.bydtriptracker due to from pid 14475
+01-02 19:00:32.954   520  1806 W ActivityTaskManager: Force removing ActivityRecord{de7ac04 u0 io.github.afropsycho.bydtriptracker/.MainActivity t16 f}}: app died, no saved state
+01-02 19:00:32.992   520  1806 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(NetworkRequest [ TRACK_DEFAULT id=61, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ], android.os.BinderProxy@a5edc76)
+01-02 19:00:32.993   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=61, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 19:00:33.041   520  1809 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity} from uid 0
+01-02 19:00:33.069   520   567 I ActivityManager: Start proc 14488:io.github.afropsycho.bydtriptracker/u0a168 for pre-top-activity {io.github.afropsycho.bydtriptracker/io.github.afropsycho.bydtriptracker.MainActivity}
+01-02 19:00:33.094 13944 14005 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/sharedminusonemodule/shared/SharedMinusOneData.pb.tmp
+01-02 19:00:33.140 14488 14488 W .bydtriptracke: Unexpected CPU variant for X86 using defaults: x86_64
+01-02 19:00:33.741 14488 14488 I TetheringManager: registerTetheringEventCallback:io.github.afropsycho.bydtriptracker
+01-02 19:00:33.750   520  2195 D ConnectivityService: requestNetwork for uid/pid:10168/14488 NetworkRequest [ TRACK_DEFAULT id=62, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 19:00:33.750   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=62, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 19:00:33.750   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=62, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 19:00:33.750  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=62, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 19:00:34.378   520   565 W system_server: Failed to determine oat file name for dex location /data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/base.apk: Dalvik cache directory does not exist
+01-02 19:00:34.378   520   565 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.afropsycho.bydtriptracker/44/io.github.afropsycho.bydtriptracker.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+01-02 19:00:34.378   520   565 I ActivityTaskManager: Displayed io.github.afropsycho.bydtriptracker/.MainActivity: +1s336ms
+01-02 19:00:34.527   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 19:00:34.528   520   520 D NotificationService: 0|io.github.afropsycho.bydtriptracker|1|null|10168: granting content://settings/system/notification_sound
+01-02 19:00:34.541   751   751 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 19:00:34.541   751   751 D InterruptionStateProvider: No heads up: unimportant notification: 0|io.github.afropsycho.bydtriptracker|1|null|10168
+01-02 19:00:38.075   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 19:00:39.345 14488 14566 D ProfileInstaller: Skipping profile installation for io.github.afropsycho.bydtriptracker
+01-02 19:00:43.473 14567 14567 E AccessibilityInteractionClient: Duplicate node.
+01-02 19:00:47.522 14601 14601 E AccessibilityInteractionClient: Duplicate node.
+01-02 19:00:48.144 14488 14536 E EGL_emulation: tid 14536: eglMakeCurrent(1779): error 0x3009 (EGL_BAD_MATCH)
+01-02 19:00:48.144 14488 14536 E libEGL  : eglMakeCurrentImpl:1100 error 3009 (EGL_BAD_MATCH)
+01-02 19:00:48.178 14488 14536 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-02 19:00:48.193   520   687 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=62, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] (release request)
+01-02 19:01:06.157  1486  1486 I AndroidIME: AbstractIme.onActivate():84 LatinIme.onActivate() : EditorInfo = Package = io.github.afropsycho.bydtriptracker : Type = URI : Learning = Enable : Suggestion = Show : AutoCorrection = Enable : Microphone = Show : NoPersonalizedLearning = Disable : AutoStartVoiceInput = Disable, IncognitoMode = false
+01-02 19:01:06.336  1486  2873 E native  : android-decoder-jni.cc:521 Failed to load dynamic LM from /data/user/0/com.google.android.inputmethod.latin/files/personal/blacklist.en_us.list
+01-02 19:01:06.336  1486  2873 E native  : dynamic-lm.cc:754 Cannot load dynamic lm from /data/user/0/com.google.android.inputmethod.latin/files/personal/userhistory/UserHistory.en_US.dict, openBuffer failed.
+01-02 19:01:08.103  1486  2873 E InputContextLock: InputContextLock.maybeTrackAcquireLockTime():29 Acquire InputContextLock takes 39 ms, mainThreadForSure=false.
+01-02 19:01:12.999  1486  1486 I AndroidIME: AbstractIme.onActivate():84 LatinIme.onActivate() : EditorInfo = Package = io.github.afropsycho.bydtriptracker : Type = Text : Learning = Enable : Suggestion = Show : AutoCorrection = Enable : Microphone = Show : NoPersonalizedLearning = Disable : AutoStartVoiceInput = Disable, IncognitoMode = false
+01-02 19:01:13.038  1486  1486 I ConversationToQueryExtension: ConversationToQueryExtension.isEnabledForHostApp():252 Conv2Query not enabled due to current app [io.github.afropsycho.bydtriptracker] not in whitelist
+01-02 19:01:13.216  1486  1486 E InputContextLock: InputContextLock.maybeTrackAcquireLockTime():29 Acquire InputContextLock takes 3 ms, mainThreadForSure=true.
+01-02 19:01:30.321   520   565 E SystemCaptionsManagerPerUserService: Bad service name: com.google.android.as/com.google.android.apps.miphone.aiai.captions.SystemCaptionsManagerService
+01-02 19:01:30.321   520   565 E ContentCapturePerUserService: Bad service name: com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiContentCaptureService
+01-02 19:01:30.321   520   565 E ContentCapturePerUserService: Bad service name: com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiContentCaptureService
+01-02 19:01:30.321   520   565 E ContentCapturePerUserService: Bad service name: com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiContentCaptureService
+01-02 19:01:30.325   520   565 E RemoteAugmentedAutofillService: Bad service name for flags 1048704: com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiAugmentedAutofillService
+01-02 19:01:30.326   520   565 E ContentSuggestionsPerUserService: Bad service name: com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiContentSuggestionsService
+01-02 19:01:30.326   520   565 E AppPredictionPerUserService: Bad service name: com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiPredictionService
+01-02 19:01:30.419  1101  1101 E PhoneInterfaceManager: [PhoneIntfMgr] setPreferredNetworkType: CommandException: com.android.internal.telephony.CommandException: MODE_NOT_SUPPORTED
+01-02 19:01:30.541   967   967 E libprocessgroup: set_timerslack_ns write failed: Operation not permitted
+01-02 19:01:30.774 13944 14007 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/sharedminusonemodule/shared/SharedMinusOneData.pb.tmp
+01-02 19:01:35.156   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 19:01:35.775   751   751 D InterruptionStateProvider: No alerting: filtered notification: 0|android|0|com.android.server.wm.AlertWindowNotification - io.github.afropsycho.bydtriptracker|1000
+01-02 19:01:35.776   751   751 D InterruptionStateProvider: No alerting: filtered notification: 0|android|0|com.android.server.wm.AlertWindowNotification - io.github.afropsycho.bydtriptracker|1000
+01-02 19:01:52.409   520  2047 I ActivityTaskManager: START u0 {flg=0x34000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity (has extras)} from uid 10168
+01-02 19:01:52.532 14488 14488 I pool-7-thread-1: type=1400 audit(0.0:97): avc: denied { open } for path="/dev/__properties__/u:object_r:vendor_default_prop:s0" dev="tmpfs" ino=8741 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:vendor_default_prop:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 19:01:52.532 14488 14488 I pool-7-thread-1: type=1400 audit(0.0:98): avc: denied { getattr } for path="/dev/__properties__/u:object_r:vendor_default_prop:s0" dev="tmpfs" ino=8741 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:vendor_default_prop:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 19:01:52.532 14488 14488 I pool-7-thread-1: type=1400 audit(0.0:99): avc: denied { map } for path="/dev/__properties__/u:object_r:vendor_default_prop:s0" dev="tmpfs" ino=8741 scontext=u:r:untrusted_app_29:s0:c168,c256,c512,c768 tcontext=u:object_r:vendor_default_prop:s0 tclass=file permissive=1 app=io.github.afropsycho.bydtriptracker
+01-02 19:01:52.606   520   565 W system_server: Failed to determine oat file name for dex location /data/app/~~IU3zZ0f8kPSNzj5_ogva0w==/io.github.afropsycho.bydtriptracker-Ig6EWQuw0JmhewEU1_obMg==/base.apk: Dalvik cache directory does not exist
+01-02 19:01:52.607   520   565 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.afropsycho.bydtriptracker/44/io.github.afropsycho.bydtriptracker.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+01-02 19:01:52.724   520   554 D ConnectivityService: requestNetwork for uid/pid:10168/14488 NetworkRequest [ TRACK_DEFAULT id=63, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ]
+01-02 19:01:52.727   520   683 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=63, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 19:01:52.727   520   683 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=63, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 19:01:52.727  1101  1101 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=63, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10168 AdministratorUids: [] RequestorUid: 10168 RequestorPackageName: io.github.afropsycho.bydtriptracker] ] with score 60 and providerId 3
+01-02 19:01:53.197 14488 14507 I .bydtriptracke: Background concurrent copying GC freed 36873(1416KB) AllocSpace objects, 38(5024KB) LOS objects, 49% free, 6103KB/11MB, paused 15us total 142.007ms
+01-02 19:01:57.677  1224 11991 E WakeLock: GCM_HB_ALARM release without a matched acquire!
+01-02 19:01:57.678  1224 11991 E WakeLock: GCM_CONN_ALARM release without a matched acquire!
+01-02 19:01:59.793  1224 15158 E WakeLock: GCM_CONN_ALARM release without a matched acquire!
+01-02 19:02:18.886   520  2193 I MediaFocusControl: requestAudioFocus() from uid/pid 10168/14488 clientId=android.media.AudioManager@66adb6c callingPack=io.github.afropsycho.bydtriptracker req=3 flags=0x0 sdk=29
+01-02 19:02:24.626   751   751 D InterruptionStateProvider: No alerting: filtered notification: 0|android|0|com.android.server.wm.AlertWindowNotification - io.github.afropsycho.bydtriptracker|1000
+01-02 19:02:24.626   751   751 D InterruptionStateProvider: No alerting: filtered notification: 0|android|0|com.android.server.wm.AlertWindowNotification - io.github.afropsycho.bydtriptracker|1000
+01-02 19:03:28.858   520  2608 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.afropsycho.bydtriptracker/.MainActivity (has extras)} from uid 0
+01-02 19:03:32.952 15202 15202 E AccessibilityInteractionClient: Duplicate node.
+01-02 19:03:33.875   441   441 E libc    : The property "ro.build.fingerprint" has a value with length 92 that is too large for __system_property_get()/__system_property_read(); use __system_property_read_callback() instead.
+01-02 19:03:39.013 15237 15237 E AccessibilityInteractionClient: Duplicate node.
