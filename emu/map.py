@@ -95,16 +95,25 @@ def widget():
     if "Market" not in t: return
     tap("Yer veya adres ara", x) or tap([k for k in t if "ara" in k.lower()][0], x); time.sleep(5); shot("23_widget_search"); say("MapActivity" in sh("dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp'; dumpsys activity activities | grep mResumedActivity"), "its search opens the map")
 
+def compact():
+    sh(f"am start -W -n {PKG}/.MapActivity"); time.sleep(4); sh("input keyevent 111")
+    for _ in range(3):
+        if "Yalnız harita" not in texts(tree()): break
+        tap("Yalnız harita"); time.sleep(2)
+
+def toggle(): note(sh(f"su 1000 sh -c 'CLASSPATH={CAR}/car.jar app_process /system/bin Split'")[-400:]); time.sleep(4)
+
 def split():
-    sh("input keyevent 3"); sh(f"am start -n {PKG}/.MapActivity --windowingMode 3"); time.sleep(3); sh("am start -n com.android.settings/.Settings --windowingMode 4"); time.sleep(6); shot("30_split")
-    w = sh("dumpsys activity activities"); i = w.find("MapActivity"); note("\n".join(l for l in w.splitlines() if "split-screen" in l)[:600]); x = sh("dumpsys window windows"); k = x.find("MapActivity"); m = re.search(r"frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]", x[k:]); note(f"map's half {m.groups() if m else None}")
-    say("split-screen-primary" in w and bool(m) and int(m.group(3)) - int(m.group(1)) < 1300, "the map takes half of a split screen")
-    sh("input keyevent 3"); time.sleep(1); sh(f"am start -n {PKG}/.MainActivity --windowingMode 3"); time.sleep(3); sh("am start -n com.android.settings/.Settings --windowingMode 4"); time.sleep(6); shot("31_split_main")
-    sh("am start -n com.android.settings/.Settings --windowingMode 1"); sh("input keyevent 3"); time.sleep(2)
+    for act, pic in (("MapActivity", "30_split"), ("MainActivity", "31_split_main")):
+        sh("am force-stop com.android.settings"); sh("input keyevent 3"); time.sleep(1); sh(f"am start -W -n {PKG}/.{act}"); time.sleep(4); toggle()
+        sh("am start -n com.android.settings/.Settings"); time.sleep(8); shot(pic)
+        x = sh("dumpsys window windows"); k = x.find(f"{PKG}/{PKG}.{act}"); m = re.search(r"frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]", x[k:]) if k >= 0 else None; note(f"{act}: {m.groups() if m else None}")
+        say(bool(m) and 300 < int(m.group(3)) - int(m.group(1)) < 1300, f"{act} takes half of a split screen")
+        toggle(); sh("input keyevent 3"); time.sleep(2)
 
 def car():
     # Guidance was started in the floating window; here it is started again if that failed.
-    sh(f"am start -W -n {PKG}/.MapActivity"); time.sleep(4); t = texts(tree())
+    compact(); t = texts(tree())
     if "Bitir" not in t: tap("Ev"); time.sleep(12); t = texts(tree())
     shot("40_guiding"); note(" | ".join(t)); say("Bitir" in t, "guidance runs")
     got = until(lambda: any(l.startswith("display") for l in modes()), 30); note(" ; ".join(modes())); say(nums()[:2] == [16, 35] and bool(got), "the cluster is asked for its display: 16, then 35")
@@ -113,13 +122,13 @@ def car():
     for i in range(10): pos[0] += 12 / 111195; pos[2] = 43; time.sleep(1)
     cluster("42_cluster_moving"); pos[2] = 0
     k = len(nums()); sh(f"am crash {PKG}"); time.sleep(7); note(" ; ".join(modes()[-4:])); say(18 in nums()[k:], "the app ends, and the cluster gets its normal view back"); adb("logcat", "-b", "crash", "-c")
-    sh(f"am start -n {PKG}/.MapActivity"); time.sleep(8); t = texts(tree()); note(" | ".join(t)); k = len(nums())
+    compact(); t = texts(tree()); note(" | ".join(t)); k = len(nums())
     if "Bitir" not in t: tap("Ev"); time.sleep(12)
     until(lambda: 35 in nums()[k:], 40); time.sleep(6); cluster("43_cluster_again"); k = len(nums()); tap("Bitir"); time.sleep(6); note(" ; ".join(modes()[-5:])); say(18 in nums()[k:], "guidance ends, and so does the map there"); shot("44_after_end")
 
 def fallback():
     sh(f"touch {CAR}/nodisplay; chmod 666 {CAR}/nodisplay; pkill -f FakeCar"); time.sleep(2); sh(f"am force-stop {PKG}"); sh(f"su 1000 sh {CAR}/go.sh"); time.sleep(4); k = len(nums())
-    sh(f"am start -n {PKG}/.MapActivity"); time.sleep(8)
+    compact(); time.sleep(4)
     if "Bitir" not in texts(tree()): tap("Ev")
     until(lambda: 39 in nums()[k:], 70); note(" ; ".join(modes()[-8:])); say(35 in nums()[k:] and 39 in nums()[k:], "no display: BYD's own card takes over")
     tap("Bitir"); time.sleep(5)

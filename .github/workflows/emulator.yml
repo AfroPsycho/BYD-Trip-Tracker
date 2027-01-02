@@ -42,7 +42,7 @@ jobs:
         run: |
           python3 -c "import PIL" 2>/dev/null || sudo apt-get install -y python3-pil >/dev/null 2>&1
           B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); P=$(ls -d "$ANDROID_HOME"/platforms/android-3[4-6] | sort -V | head -1)/android.jar
-          mkdir -p cls; javac --release 11 -cp "$P" -d cls emu/FakeCar.java; "$B/d8" --min-api 29 --lib "$P" --output car.jar $(find cls -name '*.class')
+          mkdir -p cls; javac --release 11 -cp "$P" -d cls emu/FakeCar.java emu/Split.java; "$B/d8" --min-api 29 --lib "$P" --output car.jar $(find cls -name '*.class')
           "$B/aapt2" link -I "$P" --manifest emu/stub/AndroidManifest.xml -o stub0.apk
           keytool -genkeypair -keystore t.jks -storepass stubstub -alias a -keyalg RSA -dname CN=stub >/dev/null 2>&1
           "$B/apksigner" sign --ks t.jks --ks-pass pass:stubstub --out stub.apk stub0.apk
