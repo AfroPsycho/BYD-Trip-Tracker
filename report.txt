@@ -1,0 +1,94 @@
+OK   installs: BYD-Trip-Tracker-0.7.0-dev.44.apk
+     Serving...
+Performing Incremental Install
+Success
+Install command complete in 166 ms
+All files should be loaded. Notifying the device.
+OK   the stand-in for the car runs
+     
+     0	AutoContainer: [android.os.IAutoContainer]
+     ADB inside the device: []
+     reverse: 5555
+     now: ['   1: 00000000000000000000000000000000:15B3 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 95729 1 0000000000000000 100 0 0 10 0']
+     == app
+OK   the map is an app of its own in the list of apps
+     OpenFreeMap © OpenMapTiles · © OpenStreetMap | Ara | Ev | İş | Spor | Market
+OK   only the map, with search and the saved places
+OK   search opens with the keyboard
+     Yer veya adres ara | Ev | İş | TomTom anahtarı girilmemiş: açık servisler kullanılıyor, yazarken öneri ve trafik yok. Ayarlar → Yol tarifi bölümünden ekleyebilirsiniz. | Kayıtlı yerler | Spor | 2,3 km | Market | 1,3 km | OpenFreeMap © OpenMapTiles · © OpenStreetMap | Yalnız harita | Yüzen pencere
+OK   and goes back to the map
+     == floating
+OK   button for the floating window
+     window [1190, 100, 1842, 640]
+OK   the floating map is over the home screen
+     dragged [310, 296, 962, 836]
+OK   it can be dragged
+     resized [310, 296, 1283, 1010]
+OK   and resized at its corner
+OK   it stays over another app
+OK   it makes way for the app itself
+OK   and comes back where it was
+OK   also after the app was ended
+     
+     == widget
+OK   the settings offer the widget
+     Add to Home screen | Touch &amp; hold to place manually | Trip Map | 3 × 2 | Cancel | Add automatically
+     Yer veya adres ara | Yüzen pencere | Ev | İş | Spor | Market | Messages | Chrome
+OK   the widget shows search and the saved places
+     [12] provider ProviderId{user:0, app:10167, cmp:ComponentInfo{io.github.afropsycho.bydtriptracker/io.github.afropsycho.bydtriptracker.nav.MapWidget}}
+    min=(64001x28161)   minResize=(46081x20481) updatePeriodMillis=0 resizeMode=3 widgetCategory=1 autoAdvanceViewId=-1 initialLayout=#7f0a0003 initialKeyguardLayout=#0 zombie=false
+ 
+Widgets:
+--
+    provider=ProviderId{user:0, app:10167, cmp:ComponentInfo{io.github.afropsycho.bydtriptracker/io.github.afropsycho.bydtriptracker.nav.MapWidget}}
+    h
+OK   its search opens the map
+     == split
+     public void android.app.IActivityTaskManager$Stub$Proxy.setSplitScreenResizing(boolean) throws android.os.RemoteException
+public boolean android.app.IActivityTaskManager$Stub$Proxy.setTaskWindowingModeSplitScreenPrimary(int,boolean) throws android.os.RemoteException
+-> true
+     MapActivity: [0, 0, 953, 1080]
+OK   MapActivity takes half of a split screen
+     public void android.app.IActivityTaskManager$Stub$Proxy.setSplitScreenResizing(boolean) throws android.os.RemoteException
+public boolean android.app.IActivityTaskManager$Stub$Proxy.setTaskWindowingModeSplitScreenPrimary(int,boolean) throws android.os.RemoteException
+-> true
+     MainActivity: [0, 0, 953, 1080]
+OK   MainActivity takes half of a split screen
+     Welcome to Chrome | By using Chrome, you agree to the Google Terms of Service, and the Google Chrome and Chrome OS Additional Terms of Service. | Help make Chrome better by sending usage statistics and crash reports to Google. | Accept &amp; continue
+     == cluster
+     OpenFreeMap © OpenMapTiles · © OpenStreetMap | 790 m | Strazburg Caddesi | 9 dk · 4,1 km · 18:47 | Bitir
+OK   guidance runs
+     ready ; mode 16 type 1000 uid 2000 ; mode 35 type 1000 uid 2000 ; display 1 ; mode 18 type 1000 uid 2000 ; mode 18 type 1000 uid 2000 ; mode 18 type 1000 uid 2000 ; mode 16 type 1000 uid 2000 ; mode 35 type 1000 uid 2000 ; mode 18 type 1000 uid 2000 ; mode 18 type 1000 uid 2000
+OK   the cluster is asked for its display: 16, then 35
+     <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+<boolean name="allowed" value="true" />
+<string name="private">MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQC2bwZhDe/zXYNsPG2
+<string name="public">MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtm8GYQ3v812DbDxtuzpAOkBb
+</map>
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="open" value="true" />
+</map>
+total 16
+-rw-rw-rw- 1 shell shell   5 2027-01-02 18:38 cluster.pid
+-rw-rw-rw- 1 shell shell 856 2027-01-02 18:38 cluster.sh
+0
+Result: Parcel(00000000 00000000   '........')
+     ['   2: 00000000000000000000000000000000:15B3 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 95729 1 0000000000000000 100 0 0 10 0']
+     --------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
+--------- beginning of crash
+01-02 18:36:22.243  6961  6961 I btt-cluster: map on display 1, flags 8, window type its own
+01-02 18:38:13.571  8232  8232 I btt-cluster: map on display 1, flags 8, window type its own
+OK   our map is on the cluster (2781 colours)
+     mode 18 type 1000 uid 2000 ; mode 18 type 1000 uid 2000 ; mode 0 type 1000 uid 0 ; mode 18 type 1000 uid 2000
+OK   the app ends, and the cluster gets its normal view back
+     OpenFreeMap © OpenMapTiles · © OpenStreetMap | Ara | Ev | İş | Spor | Market
+     mode 16 type 1000 uid 2000 ; mode 35 type 1000 uid 2000 ; mode 18 type 1000 uid 2000 ; mode 18 type 1000 uid 2000 ; mode 18 type 1000 uid 2000
+OK   guidance ends, and so does the map there
+     == fallback
+     mode 18 type 1000 uid 2000 ; ready ; mode 16 type 1000 uid 2000 ; mode 35 type 1000 uid 2000 ; mode 18 type 1000 uid 2000 ; mode 18 type 1000 uid 2000 ; mode 18 type 1000 uid 2000 ; mode 39 type 1000 uid 2000
+OK   no display: BYD's own card takes over
+     0 failed
