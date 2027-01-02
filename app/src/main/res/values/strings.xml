@@ -473,6 +473,7 @@
     <string name="export_running">Making the video: %1$d %%</string>
     <string name="export_preparing">Preparing the map</string>
     <string name="export_done">Saved: %1$s</string>
+    <string name="export_skipped">Recordings that could not be read and were left out: %1$d</string>
     <string name="export_cancelled">The export was cancelled.</string>
     <string name="export_moving">The export stopped because the car left P.</string>
     <string name="export_storage">There is not enough free storage.</string>

@@ -38,7 +38,8 @@ import kotlin.concurrent.thread
 sealed class ExportState {
     object Idle : ExportState()
     data class Running(val percent: Int) : ExportState()
-    data class Done(val place: String) : ExportState()
+    /** [skipped] is how many recordings could not be read and are missing in the result. */
+    data class Done(val place: String, val skipped: Int = 0) : ExportState()
     data class Failed(val why: Why, val detail: String = "") : ExportState()
 
     enum class Why { CANCELLED, MOVING, STORAGE, OTHER }
@@ -79,24 +80,25 @@ object VideoExport {
     private fun side(of: Int, camera: Int) = of / (if (camera == 0) 1 else 2) / 16 * 16
 
     /** How wide the finished video will be. */
-    fun width(files: VideoFiles, plan: ExportPlan, camera: Int): Int = plan.pieces.firstOrNull()?.let { side(sizeOf(files.file(it.clip)).first, camera) } ?: throw IOException("no video")
+    fun width(files: VideoFiles, plan: ExportPlan, camera: Int): Int = side(readable(files, plan).second.first, camera)
 
     /** [camera] 0 is all four; [sticker] is null for the bare picture. */
     fun start(context: Context, files: VideoFiles, plan: ExportPlan, camera: Int, target: ExportTarget, name: String, sticker: TripSticker?) = run(context) { c ->
-        save(c, target, name, size(plan, camera)) { work(files, plan, camera, sticker, it) }
-        target.placeOf(name)
+        val (good, size) = readable(files, plan)
+        save(c, target, name, size(good, camera)) { work(files, good, size, camera, sticker, it) }
+        ExportState.Done(target.placeOf(name), plan.pieces.size - good.pieces.size)
     }
 
-    /** One at a time. [job] gives the place where the result lies. */
+    /** One at a time. */
     @Synchronized
-    private fun run(context: Context, job: (Context) -> String) {
+    private fun run(context: Context, job: (Context) -> ExportState.Done) {
         if (_state.value is ExportState.Running) return
         cancelled = false
         _state.value = ExportState.Running(0)
         val c = context.applicationContext
         thread(name = "export") {
             _state.value = try {
-                ExportState.Done(job(c))
+                job(c)
             } catch (e: Stop) {
                 ExportState.Failed(e.why)
             } catch (e: Throwable) {
@@ -144,7 +146,7 @@ object VideoExport {
                 }
             }
         }
-        target.placeOf(if (all.size == 1) last else "") + if (all.size == 1) "" else "(${all.size})"
+        ExportState.Done(target.placeOf(if (all.size == 1) last else "") + if (all.size == 1) "" else "(${all.size})")
     }
 
     private fun check() {
@@ -152,11 +154,9 @@ object VideoExport {
         if (!parked()) throw Stop(ExportState.Why.MOVING)
     }
 
-    private fun work(files: VideoFiles, plan: ExportPlan, camera: Int, sticker: TripSticker?, muxer: MediaMuxer) {
-        val first = plan.pieces.firstOrNull() ?: throw IOException("no video")
-        val (fw, fh) = sizeOf(files.file(first.clip))
-        val w = side(fw, camera)
-        val h = side(fh, camera)
+    private fun work(files: VideoFiles, plan: ExportPlan, size: Pair<Int, Int>, camera: Int, sticker: TripSticker?, muxer: MediaMuxer) {
+        val w = side(size.first, camera)
+        val h = side(size.second, camera)
         Packer(w, h, rate(camera), muxer).use { out ->
             Stage(out.surface, w, h, camera, sticker).use { stage ->
                 var doneMs = 0L
@@ -172,6 +172,26 @@ object VideoExport {
                 out.drain(true)
             }
         }
+    }
+
+    /** [plan] without the recordings that cannot be opened, and the size of the first picture. Fails when none can. */
+    private fun readable(files: VideoFiles, plan: ExportPlan): Pair<ExportPlan, Pair<Int, Int>> {
+        var size: Pair<Int, Int>? = null
+        var why: Exception? = null
+        val good = plan.pieces.filter { p ->
+            try {
+                val s = sizeOf(files.file(p.clip))
+                if (size == null) size = s
+                true
+            } catch (e: IOException) {
+                why = e
+                false
+            } catch (e: RuntimeException) {
+                why = e
+                false
+            }
+        }
+        return ExportPlan(good, plan.fromAxis, plan.toAxis) to (size ?: throw why ?: IOException("no video"))
     }
 
     private fun track(x: MediaExtractor): Int =

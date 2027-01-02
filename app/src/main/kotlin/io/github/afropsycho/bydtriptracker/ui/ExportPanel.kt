@@ -128,7 +128,10 @@ private fun ExportButton(title: Int, preparing: Boolean, modifier: Modifier, onC
                 Text(stringResource(R.string.export_running, s.percent), color = AppColors.Accent)
                 BigOutlinedButton(stringResource(R.string.btn_cancel), { VideoExport.cancel() }, modifier)
             }
-            is ExportState.Done -> Text(stringResource(R.string.export_done, s.place), fontSize = 14.sp, color = AppColors.Accent)
+            is ExportState.Done -> Text(
+                stringResource(R.string.export_done, s.place) + if (s.skipped > 0) "\n" + stringResource(R.string.export_skipped, s.skipped) else "",
+                fontSize = 14.sp, color = AppColors.Accent,
+            )
             is ExportState.Failed -> Text(
                 when (s.why) {
                     ExportState.Why.CANCELLED -> stringResource(R.string.export_cancelled)

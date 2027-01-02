@@ -472,6 +472,7 @@
     <string name="export_running">Video hazırlanıyor: %%%1$d</string>
     <string name="export_preparing">Harita hazırlanıyor</string>
     <string name="export_done">Kaydedildi: %1$s</string>
+    <string name="export_skipped">%1$d kayıt okunamadı, videoya girmedi.</string>
     <string name="export_cancelled">Dışa aktarma iptal edildi.</string>
     <string name="export_moving">Araç P’den çıktığı için dışa aktarma durdu.</string>
     <string name="export_storage">Yeterli boş alan yok.</string>
