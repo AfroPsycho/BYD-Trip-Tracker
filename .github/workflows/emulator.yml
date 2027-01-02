@@ -45,7 +45,7 @@ jobs:
           git clone -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" src; echo '{"type":"module"}' > package.json
           mkdir -p ca; openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=emulator-bot -addext "subjectAltName=IP:10.0.2.2" -keyout ca/key.pem -out ca/cert.pem 2>/dev/null
           node emu/bot.mjs "$PWD/src/bot/src/index.js" > bot.log 2>&1 & sleep 3; cat bot.log
-          /usr/bin/python3 emu/check_b.py
+          R=0; /usr/bin/python3 emu/check.py || R=1; /usr/bin/python3 emu/check_b.py || R=1; exit $R
       - name: Keep the results
         if: always()
         run: |

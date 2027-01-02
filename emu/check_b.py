@@ -1,7 +1,7 @@
 """B: the windows, a trip with video, and a place from the bot, all with invented data."""
 import json, urllib.request
 from PIL import Image, ImageOps
-exec(open("emu/helpers.py").read())
+exec(open("emu/helpers.py").read().replace('"out/report.txt", "w"', '"out/report.txt", "a"'))
 W, H = 1920, 1080
 
 from PIL import Image,ImageOps
@@ -60,6 +60,7 @@ adb("push", "ca/cert.pem", "/data/local/tmp/cert.pem")
 note(sh(f"S=/system/etc/security/cacerts; mkdir -p /data/local/tmp/cc; cp $S/* /data/local/tmp/cc/; mount -t tmpfs tmpfs $S; cp /data/local/tmp/cc/* $S/; cp /data/local/tmp/cert.pem $S/{h}.0; chown root:root $S/*; chmod 644 $S/*; chcon u:object_r:system_file:s0 $S $S/*; ls $S | wc -l"))
 sh("setenforce 0")  # files that come from outside carry the wrong label
 adb("logcat", "-c")
+adb("uninstall", PKG)
 apk, r = install("new"); say("Success" in r, "installs: " + os.path.basename(apk))
 sh(f"appops set {PKG} SYSTEM_ALERT_WINDOW allow")
 L0, N0 = 39.9208, 32.8541
@@ -98,6 +99,7 @@ def film(name, secs, first):
     adb("push", "/tmp/f.mp4", f"{ROOT}/{name}")
 film(f"v_9_500000_560000_{T0}_d_none.mp4", 60, 0)
 film(f"v_9_560000_620000_{T0 + 60000}_d_none.mp4", 60, 60)
+open("/tmp/bad.mp4", "wb").write(os.urandom(3_000_000)); adb("push", "/tmp/bad.mp4", f"{ROOT}/v_9_620000_635000_{T0 + 120000}_d_none.mp4")
 film(f"v_9_900000_930000_{T0 + 400000}_f_motion.mp4", 30, 0)
 uid = sh(f"stat -c %u /data/data/{PKG}"); sh(f"chown -R {uid}:ext_data_rw {ROOT}; chmod -R 770 {ROOT}"); note(sh(f"ls -l {ROOT}"))
 start()
@@ -132,9 +134,10 @@ def b4():
     m = re.search(r'class="android.widget.SeekBar"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tree())
     if m:
         a, b, c, e = map(int, m.groups())
-        for part, name in ((0.2, "33_at20"), (0.6, "34_at60"), (0.93, "35_at93")):
+        for part, name in ((0.2, "33_at20"), (0.6, "34_at60"), (0.85, "35_broken"), (0.96, "35_none")):
             sh(f"input tap {int(a + 24 + (c - a - 48) * part)} {(b + e) // 2}"); time.sleep(5); w = see(name); want = int(149 * part); s = re.findall(r"(\d+) ?sn", w); note(f"cursor about {want} s, the film shows {s}")
-            if part < 0.9: say(any(abs(int(k) - want) <= 3 for k in s), f"B4 film and cursor agree at {want} s")
+            if part == 0.85: say(has(w, "açılamadı"), "B4 says that a broken film cannot be opened")
+            elif part < 0.9: say(any(abs(int(k) - want) <= 3 for k in s), f"B4 film and cursor agree at {want} s")
             else: say("Kayıt yok" in w or not s, "B4 says so where there is no film")
         sh(f"input tap {int(a + 24 + (c - a - 48) * 0.2)} {(b + e) // 2}"); time.sleep(4)
     else: say(False, "B4 slider not found")
@@ -195,13 +198,17 @@ def b2():
     bot("/text", **{"from": 21, "text": "39.9350, 32.8600"}); time.sleep(18); w = see("62_incoming"); note(w[:400])
     say(has(w, "Telegram", "Misafir"), "B2 the window comes over the home screen and names the sender"); say(any("onay bekleniyor" in s for s in said()), "B2 the sender hears that it arrived")
     press("Başlat"); time.sleep(20); w = see("63_guides"); note(w[:400]); say(any("Yol tarifi başladı" in s for s in said()), "B2 the sender hears that it started"); say((has(w, "Kalan") or has(w, "Varış")), "B2 guidance is on the screen")
-    bot("/text", text="39.9100, 32.8400\n39.9000, 32.8500"); time.sleep(18); w = see("64_second"); note(w[:400]); say(has(w, "yerine"), "B2 a second one says what it replaces, with its stops")
-    press("İptal et"); time.sleep(8); say(any("iptal edildi" in s for s in said()), "B2 a no reaches the sender"); w = see("65_after_no"); say((has(w, "Kalan") or has(w, "Varış")), "B2 the first route goes on")
+    bot("/text", text="39.9100, 32.8400\n39.9000, 32.8500"); 
+    for _ in range(30):
+        time.sleep(1)
+        if any("onay bekleniyor" in t for t in said()[-1:]): break
+    time.sleep(4); shot("64_second"); sh("input tap 1160 680"); time.sleep(12)
+    w = " ".join(x[1] for x in ocr("out/64_second.png")); note(w[:400]); say(has(w, "yerine"), "B2 a second one says what it replaces, with its stops"); note(said()[-1]); say(any("iptal edildi" in s for s in said()), "B2 a no reaches the sender"); w = see("65_after_no"); say((has(w, "Kalan") or has(w, "Varış")), "B2 the first route goes on")
     bot("/text", text="/konum"); time.sleep(14); note(str(said()[-2:])); say(any(m.get("method") == "sendLocation" for m in bot("/sent")), "B2 the car tells where it is")
     bot("/text", text="/durum"); note(said()[-1]); bot("/text", text="/yolculuk"); note(said()[-1])
-    bot("/text", text="Yeni konum kaydet:\nKonum adı: Spor\nKonum linki: 39.9300, 32.8500"); time.sleep(14); sh(f"am start -n {PKG}/.MainActivity --ez map true"); time.sleep(3); press("Bitir"); time.sleep(4); w = see("66_places"); say(has(w, "Spor"), "B2 a place saved in Telegram is in the car")
+    bot("/text", text="Yeni konum kaydet:\nKonum adı: Spor\nKonum linki: 39.9300, 32.8500"); time.sleep(14); sh(f"am start -n {PKG}/.MainActivity --ez map true"); time.sleep(3); tap("Bitir"); time.sleep(4); w = " ".join(texts(tree())); shot("66_places"); say(has(w, "Spor"), "B2 a place saved in Telegram is in the car")
 
-for name, f in (("B1", b1), ("B2", b2)):
+for name, f in (("B3", b3), ("B4", b4), ("B4 list", b_video_page), ("B4 export", export), ("B1", b1), ("B2", b2)):
     note("== " + name); safe(name, f)
 open("out/logcat.txt", "w").write("\n".join(l for l in adb("logcat", "-d").splitlines() if "bydtrip" in l.lower() or " E " in l)[-400000:])
 if os.path.exists("out/tmp.png"): os.remove("out/tmp.png")
