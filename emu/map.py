@@ -60,6 +60,11 @@ adb("push", "car.jar", f"{CAR}/car.jar")
 # Started from a file and cut loose, so that it stays when this shell ends.
 open("/tmp/go.sh", "w").write(f"cd {CAR}; CLASSPATH={CAR}/car.jar nohup setsid app_process /system/bin FakeCar >{CAR}/out.txt 2>&1 </dev/null &\n"); adb("push", "/tmp/go.sh", f"{CAR}/go.sh")
 sh(f"su 1000 sh {CAR}/go.sh"); until(lambda: "ready" in modes(), 15); say("ready" in modes(), "the stand-in for the car runs"); note(sh(f"cat {CAR}/out.txt")[-600:]); note(sh("service list | grep -i autocontainer"))
+def listens(): return [l for l in sh("cat /proc/net/tcp /proc/net/tcp6").splitlines() if ":15B3 " in l and " 0A " in l]
+note(f"ADB inside the device: {listens()}")
+if not listens():
+    sh("setprop service.adb.tcp.port 5555; (sleep 1; stop adbd; start adbd) >/dev/null 2>&1 &"); time.sleep(6); adb("reconnect", "offline"); adb("wait-for-device"); adb("root"); time.sleep(3); adb("wait-for-device"); note(f"now: {listens()}")
+if not listens(): note("reverse: " + adb("reverse", "tcp:5555", "tcp:5555")); note(f"now: {listens()}")
 threading.Thread(target=feed, daemon=True).start()
 sh("input keyevent 82; input keyevent 3"); start(); shot("01_start"); crash("start")
 
@@ -78,9 +83,9 @@ def floating():
     cx, cy = (a[0] + a[2]) // 2, (a[1] + a[3]) // 2
     sh(f"input swipe {cx} {cy} {cx - 900} {cy + 200} 600"); time.sleep(2); c = frame(); note(f"dragged {c}"); say(bool(c) and c[0] < a[0] - 600 and c[1] > a[1] + 100 and abs((c[2] - c[0]) - (a[2] - a[0])) <= 2, "it can be dragged"); shot("11_dragged")
     sh(f"input swipe {c[2] - 30} {c[3] - 30} {c[2] + 300} {c[3] + 150} 900"); time.sleep(3); d = frame(); note(f"resized {d}"); say(bool(d) and d[2] - d[0] > c[2] - c[0] + 150 and abs(d[0] - c[0]) <= 2, "and resized at its corner"); shot("12_resized")
-    sh(f"am start -W -n com.android.settings/.Settings"); time.sleep(3); say(frame() == d, "it stays over another app"); shot("13_over_other_app")
+    sh("am start -n com.android.chrome/com.google.android.apps.chrome.Main"); time.sleep(8); say(frame() == d, "it stays over another app"); shot("13_over_other_app")
     sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3); say(frame() is None, "it makes way for the app itself"); sh("input keyevent 3"); time.sleep(4); say(frame() == d, "and comes back where it was")
-    sh(f"am crash {PKG}"); time.sleep(2); adb("logcat", "-b", "crash", "-c"); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(8); sh("input keyevent 3"); time.sleep(5); say(frame() == d, "also after the app was ended")
+    sh(f"am crash {PKG}"); time.sleep(4); adb("logcat", "-b", "crash", "-c"); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(8); sh("input keyevent 3"); time.sleep(5); say(frame() == d, "also after the app was ended")
     # The row of places at the bottom: the second button is home.
     sh(f"input tap {d[0] + 160} {d[3] - 50}"); time.sleep(15); shot("14_guides"); note(sh("dumpsys window windows | grep mCurrentFocus"))
 
@@ -101,22 +106,27 @@ def compact():
         if "Yalnız harita" not in texts(tree()): break
         tap("Yalnız harita"); time.sleep(2)
 
-def toggle(): note(sh(f"su 1000 sh -c 'CLASSPATH={CAR}/car.jar app_process /system/bin Split'")[-400:]); time.sleep(4)
+def frame_of(act):
+    x = sh("dumpsys window windows"); k = x.find(f"{PKG}/{PKG}.{act}"); m = re.search(r"[ (]m?[fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", x[k:]) if k >= 0 else None
+    return [int(v) for v in m.groups()] if m else None
 
 def split():
     for act, pic in (("MapActivity", "30_split"), ("MainActivity", "31_split_main")):
-        sh("am force-stop com.android.settings"); sh("input keyevent 3"); time.sleep(1); sh(f"am start -W -n {PKG}/.{act}"); time.sleep(4); toggle()
-        sh("am start -n com.android.settings/.Settings"); time.sleep(8); shot(pic)
-        x = sh("dumpsys window windows"); k = x.find(f"{PKG}/{PKG}.{act}"); m = re.search(r"frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]", x[k:]) if k >= 0 else None; note(f"{act}: {m.groups() if m else None}")
-        say(bool(m) and 300 < int(m.group(3)) - int(m.group(1)) < 1300, f"{act} takes half of a split screen")
-        toggle(); sh("input keyevent 3"); time.sleep(2)
+        sh("input keyevent 3"); time.sleep(1); sh(f"am start -W -n {PKG}/.{act}"); time.sleep(4)
+        x = sh("dumpsys activity activities"); t = re.search(r"ActivityRecord\{\S+ \S+ " + re.escape(f"{PKG}/.{act}") + r" t(\d+)", x)
+        note(sh(f"su 1000 sh -c 'CLASSPATH={CAR}/car.jar app_process /system/bin Split {t.group(1) if t else 0}'")[-900:]); time.sleep(4); shot(pic + "_choose")
+        sh("am start -n com.android.chrome/com.google.android.apps.chrome.Main"); time.sleep(8); shot(pic); m = frame_of(act); note(f"{act}: {m}")
+        say(bool(m) and 300 < m[2] - m[0] < 1300, f"{act} takes half of a split screen")
+        sh("input keyevent 3"); time.sleep(1); sh(f"am force-stop {PKG}; am force-stop com.android.chrome"); time.sleep(2)
 
 def car():
+    sh("setenforce 0")
     # Guidance was started in the floating window; here it is started again if that failed.
     compact(); t = texts(tree())
     if "Bitir" not in t: tap("Ev"); time.sleep(12); t = texts(tree())
     shot("40_guiding"); note(" | ".join(t)); say("Bitir" in t, "guidance runs")
     got = until(lambda: any(l.startswith("display") for l in modes()), 30); note(" ; ".join(modes())); say(nums()[:2] == [16, 35] and bool(got), "the cluster is asked for its display: 16, then 35")
+    note(sh(f"cat {DATA}/adb.xml | cut -c1-90; cat {DATA}/cluster.xml; ls -l /data/local/tmp/btt; cat /data/misc/adb/adb_keys | wc -l; service call AutoContainer 2 i32 1000 i32 0 s16 test")); note(f"{listens()}")
     until(lambda: "btt-cluster" in sh("logcat -d -s btt-cluster"), 15); note(sh("logcat -d -s btt-cluster")[-600:]); time.sleep(12)
     n = cluster("41_cluster"); say(n > 300, f"our map is on the cluster ({n} colours)")
     for i in range(10): pos[0] += 12 / 111195; pos[2] = 43; time.sleep(1)
