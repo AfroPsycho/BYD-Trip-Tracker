@@ -102,6 +102,7 @@ class Engine(
 
     private val jolts = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
+            lastJoltUp = SystemClock.elapsedRealtime()
             val j = shock.jolt(e.values[0], e.values[1], e.values[2])
             jolt = maxOf(j, jolt * 0.98)
             if (mode == EngineMode.SENTRY || mode == EngineMode.TEST) notePeak(j)
@@ -109,6 +110,31 @@ class Engine(
         }
 
         override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
+    }
+
+    @Volatile
+    private var lastJoltUp = 0L
+    private var nextJoltTryUp = 0L
+    private var joltsSilent = false
+    private var joltHandler: Handler? = null
+
+    /** The sensor can fall silent when the car is switched off. Asking for it anew may wake it. */
+    private fun watchJolts(up: Long) {
+        val h = joltHandler ?: return
+        val silent = up - lastJoltUp > 5_000
+        if (silent != joltsSilent) {
+            joltsSilent = silent
+            log(if (silent) "the acceleration sensor is silent" else "the acceleration sensor is back")
+        }
+        if (!silent || up < nextJoltTryUp) return
+        nextJoltTryUp = up + 30_000
+        try {
+            val sm = systemContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            sm.unregisterListener(jolts)
+            sm.accelerometer()?.let { sm.registerListener(jolts, it, 20_000, h) }
+        } catch (e: Exception) {
+            log("sensor: $e")
+        }
     }
 
     private var peak = 0.0
@@ -164,6 +190,8 @@ class Engine(
                 val h = Handler(sensorThread.looper)
                 h.post { guardJolts(sm) }
                 sm.registerListener(jolts, s, 20_000, h)
+                lastJoltUp = SystemClock.elapsedRealtime()
+                joltHandler = h
                 log("acceleration sensor ${s.name}")
             } else {
                 log("no acceleration sensor")
@@ -205,6 +233,7 @@ class Engine(
                 serveWeb(c)
                 volts.add(car.now()?.volts)
                 watchLock(up, c)
+                watchJolts(up)
                 if (round % 15 == 0) measure(c)
                 if (round % 2 == 0) files.writeStatus(status())
                 round++
@@ -383,7 +412,7 @@ class Engine(
                 error = it
                 log(it)
             }
-            val e = AvEncoder(c.fine, c.audio && next == EngineMode.DRIVE, f::add)
+            val e = AvEncoder(c.fine, c.audio && next == EngineMode.DRIVE, if (next == EngineMode.SENTRY) SENTRY_SHARE else 1.0, f::add)
             encoder = e
             footage = f
             if (e.error.isNotEmpty()) log(e.error)
@@ -510,6 +539,7 @@ class Engine(
         const val LITTLE_FREE = 1_500_000_000L
         /** Above the noise of the sensor. */
         private const val NOTE_JOLT = 0.08
+        private const val SENTRY_SHARE = 0.6
         private const val OFF_MS = 30_000L
         private const val AFTER_P_MS = 60_000L
         private const val AFTER_STILL_MS = 300_000L

@@ -96,7 +96,13 @@ class PacketRing(private val keepUs: Long) {
 }
 
 /** Packs pictures, and sound when wanted. Everything comes out at [onPacket], one at a time. */
-class AvEncoder(fine: Boolean, sound: Boolean, private val onPacket: (Packet) -> Unit) {
+class AvEncoder(
+    fine: Boolean,
+    sound: Boolean,
+    /** Of the usual number of bits. A parked car's picture hardly changes, and its clips go out by phone. */
+    private val share: Double = 1.0,
+    private val onPacket: (Packet) -> Unit,
+) {
     val width: Int
     val height: Int
     private val video: MediaCodec
@@ -131,7 +137,7 @@ class AvEncoder(fine: Boolean, sound: Boolean, private val onPacket: (Packet) ->
         height = h
         val f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, rate)
+            setInteger(MediaFormat.KEY_BIT_RATE, (rate * share).toInt())
             setInteger(MediaFormat.KEY_FRAME_RATE, Grabber.FPS)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }

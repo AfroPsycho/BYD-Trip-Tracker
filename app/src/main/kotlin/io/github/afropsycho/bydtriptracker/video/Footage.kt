@@ -25,6 +25,7 @@ class Footage(
     private var clip: Mp4Writer? = null
     private var clipReason = Clip.Reason.NONE
     private var clipUntilUs = 0L
+    private var clipBytes = 0L
     private var closed = false
     private var count = 0
 
@@ -46,12 +47,13 @@ class Footage(
                 slice?.write(p)
             }
             clip?.write(p)
+            clipBytes += p.data.size
         } catch (x: Exception) {
             // Most likely the storage is full.
             onError("write: ${x.message}")
             drop()
         }
-        if (clip != null && p.ptsUs >= clipUntilUs) closeClip()
+        if (clip != null && (p.ptsUs >= clipUntilUs || clipBytes >= LARGEST)) closeClip()
     }
 
     /** Something happens now. The clip goes on for as long as this is called again and again. */
@@ -70,7 +72,9 @@ class Footage(
             clip = n
             clipReason = reason
             clipUntilUs = nowUs + AFTER_US
-            ring.packets().forEach(n::write)
+            val earlier = ring.packets()
+            earlier.forEach(n::write)
+            clipBytes = earlier.sumOf { it.data.size.toLong() }
         } catch (x: Exception) {
             onError("write: ${x.message}")
             drop()
@@ -126,5 +130,8 @@ class Footage(
 
         /** Something that goes on for longer gets another clip. */
         private const val LONGEST_US = 300_000_000L
+
+        /** The bot takes up to 40 MiB. */
+        private const val LARGEST = 38_000_000L
     }
 }
