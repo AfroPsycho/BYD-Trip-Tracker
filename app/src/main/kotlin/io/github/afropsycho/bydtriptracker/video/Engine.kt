@@ -24,6 +24,7 @@ import io.github.afropsycho.bydtriptracker.core.video.VideoQuota
 import io.github.afropsycho.bydtriptracker.vehicle.CarExtras
 import io.github.afropsycho.bydtriptracker.vehicle.CarWatch
 import io.github.afropsycho.bydtriptracker.vehicle.VoltLog
+import io.github.afropsycho.bydtriptracker.vehicle.accelerometer
 import java.io.File
 import java.io.IOException
 
@@ -103,10 +104,29 @@ class Engine(
         override fun onSensorChanged(e: SensorEvent) {
             val j = shock.jolt(e.values[0], e.values[1], e.values[2])
             jolt = maxOf(j, jolt * 0.98)
+            if (mode == EngineMode.SENTRY || mode == EngineMode.TEST) notePeak(j)
             if ((mode == EngineMode.SENTRY || mode == EngineMode.TEST) && j >= ShockDetector.parkedLimit(config.shock)) noticed(Clip.Reason.SHOCK, "%.1f".format(java.util.Locale.ROOT, j))
         }
 
         override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
+    }
+
+    private var peak = 0.0
+    private var peakFromUp = 0L
+    private var peakLastUp = 0L
+
+    /** Every knock with its strongest moment, so that the limits can be set by what the car really feels. */
+    private fun notePeak(j: Double) {
+        val up = SystemClock.elapsedRealtime()
+        if (j >= NOTE_JOLT) {
+            if (peak == 0.0) peakFromUp = up
+            peak = maxOf(peak, j)
+            peakLastUp = up
+        }
+        if (peak > 0 && (up - peakLastUp > 500 || up - peakFromUp > 5_000)) {
+            log("knock %.2f m/s2, %d ms".format(java.util.Locale.ROOT, peak, peakLastUp - peakFromUp))
+            peak = 0.0
+        }
     }
 
     fun start() = thread.start()
@@ -139,11 +159,12 @@ class Engine(
         val lock = wakeLock()
         try {
             val sm = systemContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-            val s = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            val s = sm?.accelerometer()
             if (s != null) {
                 val h = Handler(sensorThread.looper)
                 h.post { guardJolts(sm) }
                 sm.registerListener(jolts, s, 20_000, h)
+                log("acceleration sensor ${s.name}")
             } else {
                 log("no acceleration sensor")
             }
@@ -487,6 +508,8 @@ class Engine(
 
         /** Below this the person is warned. */
         const val LITTLE_FREE = 1_500_000_000L
+        /** Above the noise of the sensor. */
+        private const val NOTE_JOLT = 0.08
         private const val OFF_MS = 30_000L
         private const val AFTER_P_MS = 60_000L
         private const val AFTER_STILL_MS = 300_000L

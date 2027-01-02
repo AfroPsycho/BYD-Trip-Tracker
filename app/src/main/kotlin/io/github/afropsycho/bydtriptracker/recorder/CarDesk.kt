@@ -23,6 +23,7 @@ import io.github.afropsycho.bydtriptracker.core.video.BrakeDetector
 import io.github.afropsycho.bydtriptracker.core.video.Clip
 import io.github.afropsycho.bydtriptracker.core.video.ShockDetector
 import io.github.afropsycho.bydtriptracker.data.Repository
+import io.github.afropsycho.bydtriptracker.vehicle.accelerometer
 import io.github.afropsycho.bydtriptracker.vehicle.CarExtras
 import io.github.afropsycho.bydtriptracker.vehicle.CarInfoState
 import io.github.afropsycho.bydtriptracker.vehicle.VoltLog
@@ -45,7 +46,7 @@ class EventWatch(context: Context, private val onEvent: (Clip.Reason, Double) ->
     var driving = false
 
     init {
-        sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(this, it, 20_000, Handler(thread.looper)) }
+        sm?.accelerometer()?.let { sm.registerListener(this, it, 20_000, Handler(thread.looper)) }
     }
 
     /** Called about twice a second. */
