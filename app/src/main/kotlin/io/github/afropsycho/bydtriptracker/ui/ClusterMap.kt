@@ -90,7 +90,7 @@ object ClusterMap {
             content = v
             owner.open(w.decorView)
             v.setContent {
-                CompositionLocalProvider(LocalMapPlace provides MapPlace(dark = true, fps = 20)) { ClusterContent() }
+                CompositionLocalProvider(LocalMapPlace provides MapPlace(dark = true, fps = 20, clearRoads = true)) { ClusterContent() }
             }
             setContentView(v)
             w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)

@@ -4,6 +4,7 @@
 package io.github.afropsycho.bydtriptracker
 
 import android.app.Application
+import android.content.res.Configuration
 import io.github.afropsycho.bydtriptracker.maps.RouteKeeper
 import io.github.afropsycho.bydtriptracker.ui.FloatingMap
 import java.io.File
@@ -24,5 +25,11 @@ class App : Application() {
             File(noBackupFilesDir, "valhalla.json").delete()
             deleteSharedPreferences("packs")
         }.start()
+    }
+
+    /** Android puts the system's own language back then, and numbers and times would follow it. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        LocaleHelper.wrap(this)
     }
 }

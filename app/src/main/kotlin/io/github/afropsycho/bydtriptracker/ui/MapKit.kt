@@ -46,6 +46,8 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory
 
 /** What a map is drawn from, and who must be named for it. Every map of the app uses the same one. */
 class MapLook(val uri: String?, val json: String?, val credit: String) {
@@ -99,6 +101,8 @@ data class MapPlace(
     val texture: Boolean = false,
     /** Fewer pictures a second than the screen can show, where nobody looks closely. */
     val fps: Int? = null,
+    /** Roads that stand out more on the dark map, for a short look from further away. */
+    val clearRoads: Boolean = false,
 )
 
 val LocalMapPlace = staticCompositionLocalOf { MapPlace() }
@@ -146,6 +150,7 @@ internal fun rememberMapHolder(onMap: (MapLibreMap) -> Unit): MapHolder {
         fun load(builder: Style.Builder, real: Boolean) {
             holder.style = null
             m.setStyle(builder) { style ->
+                if (place.clearRoads) lightenRoads(style)
                 holder.style = style
                 holder.shown = real
             }
@@ -162,6 +167,14 @@ internal fun rememberMapHolder(onMap: (MapLibreMap) -> Unit): MapHolder {
         }
     }
     return holder
+}
+
+private fun lightenRoads(style: Style) {
+    for (l in style.layers) {
+        if (l !is LineLayer || l.sourceLayer != "transportation" || "casing" in l.id) continue
+        val big = "motorway" in l.id || "major" in l.id
+        l.setProperties(PropertyFactory.lineColor(if (big) "#6B7A87" else "#3E4952"))
+    }
 }
 
 /** The map with the names of its makers, and a note when it cannot be loaded. */
