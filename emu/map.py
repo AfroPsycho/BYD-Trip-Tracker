@@ -62,9 +62,30 @@ open("/tmp/go.sh", "w").write(f"cd {CAR}; CLASSPATH={CAR}/car.jar nohup setsid a
 sh(f"su 1000 sh {CAR}/go.sh"); until(lambda: "ready" in modes(), 15); say("ready" in modes(), "the stand-in for the car runs"); note(sh(f"cat {CAR}/out.txt")[-600:]); note(sh("service list | grep -i autocontainer"))
 def listens(): return [l for l in sh("cat /proc/net/tcp /proc/net/tcp6").splitlines() if ":15B3 " in l and " 0A " in l]
 note(f"ADB inside the device: {listens()}")
-if not listens():
-    sh("setprop service.adb.tcp.port 5555; (sleep 1; stop adbd; start adbd) >/dev/null 2>&1 &"); time.sleep(6); adb("reconnect", "offline"); adb("wait-for-device"); adb("root"); time.sleep(3); adb("wait-for-device"); note(f"now: {listens()}")
-if not listens(): note("reverse: " + adb("reverse", "tcp:5555", "tcp:5555")); note(f"now: {listens()}")
+# This emulator's ADB is not on a port inside it as it is in the car, so a stand-in answers there and runs the same commands as the same user.
+def adbd():
+    import socket, struct
+    def one(c):
+        def get(n):
+            d = b""
+            while len(d) < n:
+                p = c.recv(n - len(d))
+                if not p: raise EOFError
+                d += p
+            return d
+        def put(k, x, y, d=b""): k = struct.unpack("<I", k)[0]; c.sendall(struct.pack("<6I", k, x, y, len(d), sum(d), k ^ 0xFFFFFFFF) + d)
+        try:
+            while True:
+                k, x, y, n, _, _ = struct.unpack("<6I", get(24)); d = get(n); k = struct.pack("<I", k)
+                if k == b"CNXN": put(b"CNXN", 0x01000000, 4096, b"device::\0")
+                elif k == b"OPEN":
+                    put(b"OKAY", 1, x); r = subprocess.run(["adb", "shell", "su shell sh"], input=d.rstrip(b"\0")[6:] + b"\n", capture_output=True, timeout=60).stdout
+                    for i in range(0, len(r), 4000): put(b"WRTE", 1, x, r[i:i + 4000])
+                    put(b"CLSE", 1, x)
+        except Exception: c.close()
+    l = socket.socket(); l.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); l.bind(("127.0.0.1", 5599)); l.listen(8)
+    while True: threading.Thread(target=one, args=(l.accept()[0],), daemon=True).start()
+if not listens(): threading.Thread(target=adbd, daemon=True).start(); note("reverse: " + adb("reverse", "tcp:5555", "tcp:5599")); note(f"now: {listens()}")
 threading.Thread(target=feed, daemon=True).start()
 sh("input keyevent 82; input keyevent 3"); start(); shot("01_start"); crash("start")
 
