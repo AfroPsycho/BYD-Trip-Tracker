@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -66,6 +67,7 @@ import io.github.afropsycho.bydtriptracker.nav.BotLink
 import io.github.afropsycho.bydtriptracker.recorder.RecorderState
 import io.github.afropsycho.bydtriptracker.recorder.RecordingService
 import io.github.afropsycho.bydtriptracker.video.AdbState
+import io.github.afropsycho.bydtriptracker.video.Covers
 import io.github.afropsycho.bydtriptracker.video.Engine
 import io.github.afropsycho.bydtriptracker.video.EngineConfig
 import io.github.afropsycho.bydtriptracker.video.EngineControl
@@ -106,12 +108,15 @@ fun VideoScreen() {
     val groups by produceState<List<VideoGroup>?>(null, reload, status?.flagged, status?.usedBytes) { value = withContext(Dispatchers.IO) { VideoGroup.of(files.clips()) } }
     var open by remember { mutableStateOf<VideoGroup?>(null) }
     var live by remember { mutableStateOf(false) }
+    var sentry by remember { mutableStateOf(false) }
+    val covers = remember(files) { Covers(context, files) }
+    LaunchedEffect(groups) { groups?.let { g -> covers.tidy(g.flatMap { it.clips }) } }
     val scope = rememberCoroutineScope()
 
     Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1.5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val shown = open
-            Box(Modifier.weight(1.4f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+            if (live || shown != null) Box(Modifier.weight(1.4f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
                 when {
                     live -> LivePicture(files)
                     shown != null -> GroupPlayer(files, shown)
@@ -134,21 +139,33 @@ fun VideoScreen() {
                     })
                 }
             }
-            val list = groups
-            if (list != null && list.isEmpty()) Text(stringResource(R.string.video_empty), color = AppColors.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (t in listOf(false, true)) {
+                    val n = groups?.count { it.clips.first().sentry == t } ?: 0
+                    FilterChip(
+                        selected = sentry == t, onClick = { sentry = t },
+                        label = { Text(stringResource(if (t) R.string.video_tab_sentry else R.string.video_tab_drives) + " ($n)", fontSize = 17.sp) },
+                    )
+                }
+            }
+            val list = groups?.filter { it.clips.first().sentry == sentry }
+            if (list != null && list.isEmpty()) Text(stringResource(if (sentry) R.string.video_empty_sentry else R.string.video_empty), color = AppColors.Muted)
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(list ?: emptyList()) { g ->
+                items(list ?: emptyList(), key = { it.clips.first().name }) { g ->
                     val c = g.clips.first()
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (g.clips == shown?.clips) AppColors.PanelHigh else AppColors.Panel)
                             .clickable {
                                 live = false
                                 open = g
-                            }.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            }.padding(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(Fmt.dateTime(g.startMs), Modifier.weight(1f))
-                        Text(Fmt.duration(g.durationMs), color = AppColors.Muted)
+                        Cover(covers, c)
+                        Column(Modifier.weight(1f)) {
+                            Text(Fmt.dateTime(g.startMs), fontSize = 17.sp)
+                            Text(Fmt.duration(g.durationMs), color = AppColors.Muted)
+                        }
                         when (c.kind) {
                             Clip.Kind.FLAGGED -> Text("⚑ " + stringResource(reasonText(c.reason)), color = AppColors.Warn)
                             Clip.Kind.KEPT -> Text(stringResource(R.string.video_kept), color = AppColors.Accent)
@@ -159,6 +176,14 @@ fun VideoScreen() {
             }
         }
         VideoSettings(files, status, Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
+@Composable
+private fun Cover(covers: Covers, c: Clip) {
+    val picture by produceState<ImageBitmap?>(null, c) { value = covers.of(c)?.asImageBitmap() }
+    Box(Modifier.size(144.dp, 108.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black)) {
+        picture?.let { Image(it, null, Modifier.fillMaxSize()) }
     }
 }
 

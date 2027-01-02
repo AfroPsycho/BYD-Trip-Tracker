@@ -33,9 +33,21 @@ data class Clip(
     enum class Reason { NONE, BUTTON, BRAKE, SHOCK, MOTION }
 
     val durationMs: Long get() = endUp - startUp
+
+    /** Seen while the car stood switched off, and not during a drive. */
+    val sentry: Boolean get() = kind == Kind.FLAGGED && reason == Reason.MOTION
+
+    /** The moment that stands for the whole: of a flagged clip when it was flagged, which is 15 s after its start unless the engine had only just begun. */
+    val coverMs: Long
+        get() = if (kind == Kind.FLAGGED) minOf(BEFORE_MS, durationMs - AFTER_MS).coerceAtLeast(0) else minOf(3_000, durationMs / 2)
+
     val name: String get() = "v_${boot}_${startUp}_${endUp}_${startMs}_${kind.letter}_${reason.name.lowercase()}.mp4"
 
     companion object {
+        /** A flagged clip begins this long before what happened, and ends this long after it at the earliest. */
+        const val BEFORE_MS = 15_000L
+        const val AFTER_MS = 15_000L
+
         private val form = Regex("v_(\\d{1,9})_(\\d{1,15})_(\\d{1,15})_(\\d{1,15})_([dkf])_([a-z]{1,10})\\.mp4")
 
         fun parse(name: String): Clip? {

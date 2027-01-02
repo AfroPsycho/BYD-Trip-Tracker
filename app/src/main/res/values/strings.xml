@@ -394,6 +394,10 @@
     <string name="video_live_wait">Waiting for the cameras…</string>
     <string name="video_flag_now">Flag this moment</string>
     <string name="video_empty">Nothing recorded yet.</string>
+    <string name="video_empty_sentry">Sentry has not recorded anything yet.</string>
+    <string name="video_tab_drives">Drives</string>
+    <string name="video_tab_sentry">Sentry</string>
+    <string name="video_fisheye">Fisheye</string>
     <string name="video_kept">Kept</string>
     <string name="video_drive">Drive</string>
     <string name="mark_brake">Hard braking</string>

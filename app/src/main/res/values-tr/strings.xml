@@ -393,6 +393,10 @@
     <string name="video_live_wait">Kameradan görüntü bekleniyor…</string>
     <string name="video_flag_now">Şimdiyi bayrakla</string>
     <string name="video_empty">Henüz kayıt yok.</string>
+    <string name="video_empty_sentry">Sentry henüz bir şey kaydetmedi.</string>
+    <string name="video_tab_drives">Sürüşler</string>
+    <string name="video_tab_sentry">Sentry</string>
+    <string name="video_fisheye">Balık gözü</string>
     <string name="video_kept">Saklanıyor</string>
     <string name="video_drive">Sürüş</string>
     <string name="mark_brake">Sert fren</string>

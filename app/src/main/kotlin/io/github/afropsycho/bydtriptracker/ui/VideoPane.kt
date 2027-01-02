@@ -4,11 +4,8 @@
 package io.github.afropsycho.bydtriptracker.ui
 
 import android.content.Context
-import android.graphics.Matrix
-import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
 import android.view.Surface
-import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,8 +44,11 @@ import kotlin.math.abs
  * Shows the picture of a given moment out of many short files. The moment is always decided by someone
  * else, the cursor of the trip or the slider of the video; this only runs after it. Main thread only.
  */
-class ClipPlayer(context: Context, private val files: VideoFiles) : TextureView.SurfaceTextureListener {
-    val view = TextureView(context).also { it.surfaceTextureListener = this }
+class ClipPlayer(context: Context, private val files: VideoFiles) {
+    val view = LensView(context) {
+        if (it == null) close()
+        surface = it
+    }
     private var surface: Surface? = null
     private var player: MediaPlayer? = null
     private var clip: Clip? = null
@@ -56,13 +56,6 @@ class ClipPlayer(context: Context, private val files: VideoFiles) : TextureView.
     private var seeking = false
     private var askedMs = -1L
     private var broken: Clip? = null
-
-    /** 0 all four, 1..4 front, rear, left, right. */
-    var camera = 0
-        set(v) {
-            field = v
-            crop()
-        }
 
     /** Call about ten times a second. True when there is a picture for the moment. */
     fun show(spot: VideoSync.Spot?, playing: Boolean, rate: Int): Boolean {
@@ -137,31 +130,6 @@ class ClipPlayer(context: Context, private val files: VideoFiles) : TextureView.
         seeking = false
         askedMs = -1
     }
-
-    private fun crop() {
-        val w = view.width.toFloat()
-        val h = view.height.toFloat()
-        val m = Matrix()
-        if (camera > 0) m.setScale(2f, 2f, if (camera % 2 == 1) 0f else w, if (camera < 3) 0f else h)
-        view.setTransform(m)
-        view.invalidate()
-    }
-
-    override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) {
-        surface = Surface(t)
-        crop()
-    }
-
-    override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) = crop()
-
-    override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean {
-        close()
-        surface?.release()
-        surface = null
-        return true
-    }
-
-    override fun onSurfaceTextureUpdated(t: SurfaceTexture) = Unit
 }
 
 private val CAMERAS = listOf(R.string.cam_all, R.string.cam_front, R.string.cam_rear, R.string.cam_left, R.string.cam_right)
@@ -190,7 +158,11 @@ fun VideoPane(files: VideoFiles, playing: Boolean, rate: Int, modifier: Modifier
             delay(80)
         }
     }
-    LaunchedEffect(player, camera) { player.camera = camera }
+    var flat by remember { mutableStateOf(true) }
+    LaunchedEffect(player, camera, flat) {
+        player.view.camera = camera
+        player.view.flat = flat
+    }
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         AndroidView({ player.view }, Modifier.aspectRatio(4f / 3f).fillMaxSize())
         if (!has) {
@@ -198,6 +170,9 @@ fun VideoPane(files: VideoFiles, playing: Boolean, rate: Int, modifier: Modifier
                 Text(stringResource(R.string.video_none_here), fontSize = 20.sp, color = AppColors.Muted)
             }
         }
-        CameraChips(camera, Modifier.align(Alignment.BottomCenter).padding(6.dp)) { camera = it }
+        Row(Modifier.align(Alignment.BottomCenter).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CameraChips(camera) { camera = it }
+            FilterChip(selected = !flat, onClick = { flat = !flat }, label = { Text(stringResource(R.string.video_fisheye)) })
+        }
     }
 }

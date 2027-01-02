@@ -125,8 +125,8 @@ class Footage(
     companion object {
         const val PART = ".part"
         private const val SLICE_US = 60_000_000L
-        private const val BEFORE_US = 15_000_000L
-        private const val AFTER_US = 15_000_000L
+        private const val BEFORE_US = Clip.BEFORE_MS * 1000
+        private const val AFTER_US = Clip.AFTER_MS * 1000
 
         /** Something that goes on for longer gets another clip. */
         private const val LONGEST_US = 300_000_000L
