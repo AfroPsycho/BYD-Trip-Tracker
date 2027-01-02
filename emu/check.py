@@ -54,6 +54,7 @@ def install(d):
 
 def start():
     sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(8)
+    tap("TR"); time.sleep(2)
 
 def drive(db, j, t0, minutes, lat, lon, brg, kmh, pct, wh_km, same=None):
     c = db.cursor()
