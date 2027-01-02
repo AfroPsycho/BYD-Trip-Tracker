@@ -92,8 +92,8 @@ class Prefs(context: Context) {
 
     /** Stop the music while a sentence is spoken, instead of only turning it down. */
     var voicePausesMusic: Boolean
-        get() = sp.getBoolean("voicePausesMusic", false)
-        set(v) = sp.edit().putBoolean("voicePausesMusic", v).apply()
+        get() = sp.getBoolean("voicePausesInstead", false)
+        set(v) = sp.edit().putBoolean("voicePausesInstead", v).apply()
 
     /** Use the car's own channel for navigation sound. */
     var voiceNavChannel: Boolean

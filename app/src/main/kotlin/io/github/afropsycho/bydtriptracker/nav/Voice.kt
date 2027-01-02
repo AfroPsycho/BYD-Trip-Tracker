@@ -77,7 +77,11 @@ class Voice(private val context: Context, private val locale: Locale) {
 
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val attributes = NavSound.attributes(context)
-    private val focus = if (Prefs(context).voicePausesMusic) {
+    private val pauses = Prefs(context).voicePausesMusic
+
+    /** Only where the voice does not itself come out of the media channel. */
+    private val lowers = !pauses && NavSound.channel != null && Prefs(context).voiceNavChannel
+    private val focus = if (pauses) {
         // Asked for as a media sound: the car hands focus out per channel, and the music is on that one.
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(
@@ -132,6 +136,7 @@ class Voice(private val context: Context, private val locale: Locale) {
             return
         }
         audio.requestAudioFocus(focus)
+        if (lowers) MusicVolume.down(context)
         own?.say(s) ?: system?.say(s.text)
     }
 
@@ -151,6 +156,7 @@ class Voice(private val context: Context, private val locale: Locale) {
 
     private fun release() {
         audio.abandonAudioFocusRequest(focus)
+        if (lowers) MusicVolume.up()
     }
 
     fun close() {

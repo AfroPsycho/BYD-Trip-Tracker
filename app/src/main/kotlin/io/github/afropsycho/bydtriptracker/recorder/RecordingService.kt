@@ -30,6 +30,7 @@ import io.github.afropsycho.bydtriptracker.data.AppDatabase
 import io.github.afropsycho.bydtriptracker.data.Repository
 import io.github.afropsycho.bydtriptracker.nav.BotLink
 import io.github.afropsycho.bydtriptracker.nav.IncomingRoutes
+import io.github.afropsycho.bydtriptracker.nav.MusicVolume
 import io.github.afropsycho.bydtriptracker.nav.Navigator
 import io.github.afropsycho.bydtriptracker.vehicle.CarProvider
 import io.github.afropsycho.bydtriptracker.vehicle.VehicleProvider
@@ -75,6 +76,7 @@ class RecordingService : Service(), LocationListener {
         }
         RecorderState.update { it.copy(status = RecStatus.WAITING, source = vehicle.name, vehicleData = vehicle.providesVehicleData) }
 
+        MusicVolume.recover(this)
         desk = CarDesk(this, Repository(this), Prefs(this))
         events = EventWatch(this) { reason, strength -> flag(reason, strength) }
         BotLink.start(this, desk::report, desk::reported)
