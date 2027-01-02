@@ -11,6 +11,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import io.github.afropsycho.bydtriptracker.BuildConfig
@@ -139,7 +140,13 @@ class Engine(
         try {
             val sm = systemContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
             val s = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-            if (s != null) sm.registerListener(jolts, s, 20_000, Handler(sensorThread.looper)) else log("no acceleration sensor")
+            if (s != null) {
+                val h = Handler(sensorThread.looper)
+                h.post { guardJolts(sm) }
+                sm.registerListener(jolts, s, 20_000, h)
+            } else {
+                log("no acceleration sensor")
+            }
         } catch (e: Exception) {
             log("sensor: $e")
         }
@@ -202,6 +209,19 @@ class Engine(
         files.writeStatus(EngineStatus(version = BuildConfig.VERSION_CODE))
         log("stop")
         onEnd()
+    }
+
+    /** The firmware's own sensor code can throw. Then only the jolts are lost, not the whole engine. */
+    private fun guardJolts(sm: SensorManager) {
+        while (true) {
+            try {
+                Looper.loop()
+                return
+            } catch (e: Throwable) {
+                log("jolts: $e")
+                sm.unregisterListener(jolts)
+            }
+        }
     }
 
     private fun wakeLock(): PowerManager.WakeLock? = try {

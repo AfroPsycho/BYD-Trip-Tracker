@@ -428,6 +428,7 @@
     <string name="video_lock_hint">Araç kapandıktan 3 dakika sonra hâlâ kilitli değilse Telegram’dan haber verir.</string>
     <string name="video_all_off">Dashcam ve sentry kapalı.</string>
     <string name="video_starting">Başlatılıyor…</string>
+    <string name="video_starting_adb">ADB ile başlatılıyor. Olmazsa bir dakika içinde uygulamanın kendi motoru devreye girer.</string>
     <string name="video_mode_idle">Hazır, şu an kayıt yok</string>
     <string name="video_mode_drive">Sürüş kaydediliyor</string>
     <string name="video_mode_sentry">Sentry izliyor</string>

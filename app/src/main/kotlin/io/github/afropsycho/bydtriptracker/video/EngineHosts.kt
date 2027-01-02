@@ -77,6 +77,22 @@ class VideoService : Service() {
  * [EngineControl] writes, with the shared folder as the only argument and the bot's key in the environment.
  */
 object SentryMain {
+    /**
+     * All contexts made from the system's own call themselves "android", which the system refuses from the
+     * shell's user, for example when the sensors read a setting. The resolver keeps a copy of the name.
+     */
+    @SuppressLint("DiscouragedPrivateApi", "SoonBlockedPrivateApi")
+    private fun callAsShell(x: Context) {
+        try {
+            x.javaClass.getDeclaredField("mOpPackageName").apply { isAccessible = true }.set(x, SHELL)
+            android.content.ContentResolver::class.java.getDeclaredField("mPackageName").apply { isAccessible = true }.set(x.contentResolver, SHELL)
+        } catch (e: Exception) {
+            System.err.println("package name: $e")
+        }
+    }
+
+    private const val SHELL = "com.android.shell"
+
     @SuppressLint("PrivateApi")
     @JvmStatic
     fun main(args: Array<String>) {
@@ -97,11 +113,14 @@ object SentryMain {
             val c = Class.forName("android.app.ActivityThread")
             val system = c.getMethod("getSystemContext").invoke(c.getMethod("systemMain").invoke(null)) as Context
             val shell = try {
-                system.createPackageContext("com.android.shell", 0)
-            } catch (_: Exception) {
+                system.createPackageContext(SHELL, 0)
+            } catch (e: Exception) {
+                System.err.println("no shell context: $e")
                 system
             }
             val own = system.createPackageContext(BuildConfig.APPLICATION_ID, Context.CONTEXT_INCLUDE_CODE or Context.CONTEXT_IGNORE_SECURITY)
+            val app = c.getMethod("currentApplication").invoke(null) as? android.content.ContextWrapper
+            for (x in listOf(system, shell, own, app?.baseContext)) if (x != null) callAsShell(x)
             hang.interrupt()
             val address = System.getenv("BTT_BOT").orEmpty()
             val token = System.getenv("BTT_BOT_TOKEN").orEmpty()

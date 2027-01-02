@@ -48,6 +48,8 @@ object EngineControl {
     private var nextTryUp = 0L
     private var tries = 0
     private var adbFailures = 0
+    private var adbAgainUp = 0L
+    private var adbAgain = 0
     private val starts = ArrayList<Long>()
     private var loaded = false
 
@@ -71,7 +73,14 @@ object EngineControl {
     fun change(c: Context, edit: (EngineConfig) -> EngineConfig) {
         val f = files(c) ?: return
         f.prepare()
-        f.writeConfig(edit(f.readConfig()))
+        val before = f.readConfig()
+        val after = edit(before)
+        f.writeConfig(after)
+        // Sentry needs the engine over ADB, so it gets another chance.
+        if (after.sentry && !before.sentry) {
+            adbFailures = 0
+            adbAgain = 0
+        }
         nextTryUp = 0
         tries = 0
         starts.clear()
@@ -127,6 +136,13 @@ object EngineControl {
         // Somebody may just want to look at the live picture.
         if (!cfg.wanted && !f.looking()) return
         val up = SystemClock.elapsedRealtime()
+        // Right after a start the head unit can be too busy. Sentry has only the engine over ADB, so it is tried again later.
+        if (adbFailures >= 3 && cfg.sentry && adbAgain < 3 && up > adbAgainUp) {
+            adbAgain++
+            adbFailures = 0
+            tries = 0
+            nextTryUp = 0
+        }
         val host = if (_adb.value == AdbState.ALLOWED && adbFailures < 3) Engine.ADB else Engine.APP
         val lang = if (Prefs(c).language == "en" || Prefs(c).language == "auto" && java.util.Locale.getDefault().language != "tr") "en" else "tr"
         val should = cfg.copy(boot = boot(c), host = host, lang = lang)
@@ -139,6 +155,7 @@ object EngineControl {
             tries = 0
             if (host == Engine.ADB) {
                 adbFailures = 0
+                adbAgain = 0
                 _trouble.value = ""
             }
             return
@@ -146,22 +163,24 @@ object EngineControl {
         // The other engine ends itself as soon as it reads the settings. Two at once would fight over the cameras.
         if (alive && s!!.host != host) return
         if (up < nextTryUp) return
-        if (host == Engine.ADB && tries >= 3) {
+        if (host == Engine.ADB && tries >= 2) {
             // It was started and never said a word. The engine inside the app takes over.
             adbFailures = 3
+            adbAgainUp = up + 600_000
             tries = 0
-            _trouble.value = "ADB: the engine does not start"
+            nextTryUp = 0
+            if (_trouble.value.isEmpty()) _trouble.value = "ADB: the engine does not start"
             return
         }
         starts.removeAll { up - it > 1_800_000 }
-        if (starts.size >= 6) {
+        if (starts.size >= 10) {
             // It ends again and again, for example because the cameras bring it down. A change of the settings tries anew.
             _trouble.value = "the engine keeps stopping"
             return
         }
         starts.add(up)
         tries++
-        nextTryUp = up + minOf(30_000L shl minOf(tries - 1, 5), 600_000L)
+        nextTryUp = up + if (host == Engine.ADB) ADB_ANSWER_MS else minOf(30_000L shl minOf(tries - 1, 5), 600_000L)
         if (host == Engine.ADB) {
             try {
                 if (alive) {
@@ -195,9 +214,15 @@ object EngineControl {
             // Ends an engine of an older version of the app.
             a.shell("for p in script engine; do n=\$(cat $DIR/\$p.pid 2>/dev/null); if [ -n \"\$n\" ] && grep -q -e btt -e run.sh /proc/\$n/cmdline 2>/dev/null; then kill \$n; fi; done; sleep 3")
             val env = if (safe) "BTT_BOT=$address BTT_BOT_TOKEN=$token " else ""
-            a.shell("${env}nohup setsid sh $DIR/run.sh '${f.root.path}' >/dev/null 2>&1 </dev/null &")
+            // The shell's end takes along whatever has not yet cut itself loose: it waits until the script says it runs.
+            val start = "rm -f $DIR/script.pid; trap '' HUP; ${env}nohup setsid sh $DIR/run.sh '${f.root.path}' >/dev/null 2>&1 </dev/null & " +
+                "for i in 1 2 3 4 5; do sleep 1; [ -s $DIR/script.pid ] && break; done; sleep 1; kill -0 \$(cat $DIR/script.pid) 2>/dev/null && echo btt-runs"
+            if ("btt-runs" !in a.shell(start) && "btt-runs" !in a.shell(start)) throw IOException("the start script does not run")
         }
     }
+
+    /** Time for the engine to say its first word. It gives up on the system after 15 s by itself. */
+    private const val ADB_ANSWER_MS = 25_000L
 
     private const val DIR = "/data/local/tmp/btt"
 

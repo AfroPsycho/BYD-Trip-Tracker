@@ -429,6 +429,7 @@
     <string name="video_lock_hint">Tells you on Telegram when the car is still unlocked three minutes after it was switched off.</string>
     <string name="video_all_off">Dashcam and sentry are off.</string>
     <string name="video_starting">Starting…</string>
+    <string name="video_starting_adb">Starting over ADB. If that fails, the app\'s own engine takes over within a minute.</string>
     <string name="video_mode_idle">Ready, not recording now</string>
     <string name="video_mode_drive">Recording the drive</string>
     <string name="video_mode_sentry">Sentry is watching</string>

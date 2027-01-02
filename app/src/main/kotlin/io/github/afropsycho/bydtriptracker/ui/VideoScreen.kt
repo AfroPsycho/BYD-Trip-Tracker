@@ -319,11 +319,12 @@ private fun seenText(seen: String): String {
 @Composable
 private fun StatusPanel(c: EngineConfig, s: EngineStatus?) {
     val trouble by EngineControl.trouble.collectAsStateWithLifecycle()
+    val adb by EngineControl.adb.collectAsStateWithLifecycle()
     Panel(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.video_title), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         when {
             !c.wanted -> Text(stringResource(R.string.video_all_off), color = AppColors.Muted)
-            s == null -> Text(stringResource(R.string.video_starting), color = AppColors.Warn)
+            s == null -> Text(stringResource(if (adb == AdbState.ALLOWED && trouble.isEmpty()) R.string.video_starting_adb else R.string.video_starting), color = AppColors.Warn)
             else -> {
                 Text(
                     stringResource(
