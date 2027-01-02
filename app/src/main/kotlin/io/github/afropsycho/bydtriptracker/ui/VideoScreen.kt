@@ -169,7 +169,8 @@ fun VideoScreen() {
                         when (c.kind) {
                             Clip.Kind.FLAGGED -> Text("⚑ " + stringResource(reasonText(c.reason)), color = AppColors.Warn)
                             Clip.Kind.KEPT -> Text(stringResource(R.string.video_kept), color = AppColors.Accent)
-                            Clip.Kind.DRIVE -> Text(stringResource(R.string.video_drive), color = AppColors.Muted)
+                            Clip.Kind.DRIVE -> Text(stringResource(R.string.video_drive), color = AppColors.Accent)
+                            Clip.Kind.STANDING -> Text(stringResource(R.string.video_standing), color = AppColors.Muted)
                         }
                     }
                 }
@@ -302,6 +303,9 @@ private fun VideoSettings(files: VideoFiles, status: EngineStatus?, modifier: Mo
             Text(stringResource(R.string.video_quota), fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.video_quota_hint), fontSize = 13.sp, color = AppColors.Muted)
             Choices(listOf(2, 5, 10, 20, 40), c.quotaGb, { "$it GB" }) { v -> change { it.copy(quotaGb = v) } }
+            // Measured: the encoder writes about a fifth more than it is asked for.
+            val hours = c.quotaGb * 8_000.0 / ((if (c.fine) 8.0 else 4.0) * 1.22) / 3_600
+            Text(stringResource(R.string.video_quota_time, Fmt.minutes((hours * 3_600_000).toLong())), fontSize = 13.sp, color = AppColors.Muted)
         }
         AdbPanel()
         Panel(Modifier.fillMaxWidth()) {

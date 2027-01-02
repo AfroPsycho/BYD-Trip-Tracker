@@ -399,6 +399,8 @@
     <string name="video_tab_sentry">Sentry</string>
     <string name="video_fisheye">Fisheye</string>
     <string name="video_kept">Kept</string>
+    <string name="video_quota_time">Enough for about %1$s.</string>
+    <string name="video_standing">In P</string>
     <string name="video_drive">Drive</string>
     <string name="mark_brake">Hard braking</string>
     <string name="mark_shock">Knock</string>
@@ -408,13 +410,13 @@
     <string name="mark_shock_letter">K</string>
     <string name="marks_title">Marks</string>
     <string name="video_dashcam">Dashcam</string>
-    <string name="video_dashcam_hint">Records the four cameras while driving. Stops one minute after P.</string>
+    <string name="video_dashcam_hint">Records the four cameras from switching the car on until it is switched off, in P as well.</string>
     <string name="video_audio">Record sound too</string>
     <string name="video_audio_hint">Talk inside the car is recorded as well.</string>
     <string name="video_fine">High quality</string>
     <string name="video_fine_hint">A sharper picture that takes twice the space.</string>
     <string name="video_quota">Most space for drive videos</string>
-    <string name="video_quota_hint">When it is used up, the oldest drive video is deleted. Flagged and kept videos are not deleted and do not count.</string>
+    <string name="video_quota_hint">When it is used up, the oldest video is deleted. Flagged and kept videos are not deleted and do not count.</string>
     <string name="video_sentry">Sentry (while parked)</string>
     <string name="video_sentry_hint">Watches the surroundings while the car is off. On motion it records, beginning 15 seconds before.</string>
     <string name="video_sentry_needs_adb">Sentry needs the ADB permission above, because the head unit ends apps when the car is switched off.</string>

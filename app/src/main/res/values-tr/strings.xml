@@ -398,6 +398,8 @@
     <string name="video_tab_sentry">Sentry</string>
     <string name="video_fisheye">Balık gözü</string>
     <string name="video_kept">Saklanıyor</string>
+    <string name="video_quota_time">Bu alan yaklaşık %1$s kayda yeter.</string>
+    <string name="video_standing">P’de</string>
     <string name="video_drive">Sürüş</string>
     <string name="mark_brake">Sert fren</string>
     <string name="mark_shock">Darbe</string>
@@ -407,13 +409,13 @@
     <string name="mark_shock_letter">D</string>
     <string name="marks_title">İşaretler</string>
     <string name="video_dashcam">Dashcam</string>
-    <string name="video_dashcam_hint">Sürüşte dört kamerayı kaydeder. P’ye alındıktan 1 dakika sonra durur.</string>
+    <string name="video_dashcam_hint">Araç açılınca dört kamerayı kaydetmeye başlar, araç kapanınca durur. P’deyken de kaydeder.</string>
     <string name="video_audio">Sesi de kaydet</string>
     <string name="video_audio_hint">Araç içindeki konuşmalar da kaydedilir.</string>
     <string name="video_fine">Yüksek kalite</string>
     <string name="video_fine_hint">Daha net görüntü, iki kat yer kaplar.</string>
     <string name="video_quota">Sürüş videoları için en çok yer</string>
-    <string name="video_quota_hint">Dolunca en eski sürüş videosu silinir. Bayraklı ve saklanan videolar silinmez, kotaya sayılmaz.</string>
+    <string name="video_quota_hint">Dolunca en eski video silinir. Bayraklı ve saklanan videolar silinmez, kotaya sayılmaz.</string>
     <string name="video_sentry">Sentry (park kaydı)</string>
     <string name="video_sentry_hint">Araç kapalıyken çevreyi izler. Hareket görürse 15 saniye öncesiyle birlikte kaydeder.</string>
     <string name="video_sentry_needs_adb">Sentry için yukarıdaki ADB izni gerekir. Araç kapanınca ünite uygulamaları durdurur.</string>

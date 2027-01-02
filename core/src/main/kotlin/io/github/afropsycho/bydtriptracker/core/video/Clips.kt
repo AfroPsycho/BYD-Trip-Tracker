@@ -23,6 +23,9 @@ data class Clip(
         /** Part of a drive; the oldest goes when the room is used up. */
         DRIVE('d'),
 
+        /** The car was switched on but stood in P. Treated like a drive. */
+        STANDING('p'),
+
         /** A drive the person wants to keep. */
         KEPT('k'),
 
@@ -31,6 +34,9 @@ data class Clip(
     }
 
     enum class Reason { NONE, BUTTON, BRAKE, SHOCK, MOTION }
+
+    /** Goes when the room is used up. */
+    val passing: Boolean get() = kind == Kind.DRIVE || kind == Kind.STANDING
 
     val durationMs: Long get() = endUp - startUp
 
@@ -48,7 +54,7 @@ data class Clip(
         const val BEFORE_MS = 15_000L
         const val AFTER_MS = 15_000L
 
-        private val form = Regex("v_(\\d{1,9})_(\\d{1,15})_(\\d{1,15})_(\\d{1,15})_([dkf])_([a-z]{1,10})\\.mp4")
+        private val form = Regex("v_(\\d{1,9})_(\\d{1,15})_(\\d{1,15})_(\\d{1,15})_([dpkf])_([a-z]{1,10})\\.mp4")
 
         fun parse(name: String): Clip? {
             val g = form.matchEntire(name)?.groupValues ?: return null
@@ -62,9 +68,9 @@ data class Clip(
 }
 
 object VideoQuota {
-    /** The files to delete, oldest first, so that drives take no more than [limit]. Flagged and kept ones do not count. */
+    /** The files to delete, oldest first, so that drives and standing take no more than [limit]. Flagged and kept ones do not count. */
     fun toDelete(files: List<Pair<Clip, Long>>, limit: Long): List<Clip> {
-        val drives = files.filter { it.first.kind == Clip.Kind.DRIVE }.sortedWith(compareBy({ it.first.startMs }, { it.first.boot }, { it.first.startUp }))
+        val drives = files.filter { it.first.passing }.sortedWith(compareBy({ it.first.startMs }, { it.first.boot }, { it.first.startUp }))
         var used = drives.sumOf { it.second }
         val out = ArrayList<Clip>()
         for ((c, size) in drives) {

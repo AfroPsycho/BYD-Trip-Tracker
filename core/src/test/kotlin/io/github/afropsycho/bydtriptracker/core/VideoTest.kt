@@ -333,6 +333,15 @@ class VideoTest {
     }
 
     @Test
+    fun standingIsListedApartAndCountsTowardsTheQuota() {
+        val all = listOf(clip(0, 60_000, Clip.Kind.STANDING), clip(60_000, 120_000, Clip.Kind.STANDING), clip(120_000, 180_000))
+        assertEquals(all[0], Clip.parse(all[0].name))
+        // Newest first: the drive, then the time in P before it.
+        assertEquals(listOf(1, 2), VideoGroup.of(all).map { it.clips.size })
+        assertEquals(all.take(2), VideoQuota.toDelete(all.map { it to 5_000L }, 5_000))
+    }
+
+    @Test
     fun lensBendsOutwardsAndEvenly() {
         assertEquals(0.0, Lens.source(0.0, 0.0).first, 1e-9)
         var last = 0.0

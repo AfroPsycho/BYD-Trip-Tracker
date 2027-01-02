@@ -244,10 +244,10 @@ class WebServer(private val files: VideoFiles, private val config: () -> EngineC
 
     private fun page(tr: Boolean): ByteArray {
         val words = if (tr) {
-            JSONObject().put("live", "Canlı").put("stop", "Canlıyı kapat").put("sentry", "Sentry").put("flagged", "Bayraklı").put("drives", "Sürüşler").put("kept", "Saklanan").put("none", "Kayıt yok.")
+            JSONObject().put("live", "Canlı").put("stop", "Canlıyı kapat").put("sentry", "Sentry").put("flagged", "Bayraklı").put("drives", "Sürüşler").put("standing", "Araç açık, P'de").put("kept", "Saklanan").put("none", "Kayıt yok.")
                 .put("down", "İndir").put("SHOCK", "Darbe").put("MOTION", "Hareket").put("BRAKE", "Sert fren").put("BUTTON", "Düğme").put("NONE", "").put("min", "dk").put("sec", "sn")
         } else {
-            JSONObject().put("live", "Live").put("stop", "Stop live").put("sentry", "Sentry").put("flagged", "Flagged").put("drives", "Drives").put("kept", "Kept").put("none", "Nothing recorded.")
+            JSONObject().put("live", "Live").put("stop", "Stop live").put("sentry", "Sentry").put("flagged", "Flagged").put("drives", "Drives").put("standing", "On, in P").put("kept", "Kept").put("none", "Nothing recorded.")
                 .put("down", "Download").put("SHOCK", "Knock").put("MOTION", "Motion").put("BRAKE", "Hard braking").put("BUTTON", "Button").put("NONE", "").put("min", "min").put("sec", "s")
         }
         return (HEAD + BODY.replace("WORDS", words.toString()).replace("LANG", if (tr) "tr-TR" else "en-GB")).toByteArray()
@@ -271,7 +271,7 @@ $('v').onended=next;
 function tick(){if(!live)return;const i=new Image();i.onload=()=>{$('li').src=i.src;$('li').hidden=false;setTimeout(tick,900)};i.onerror=()=>setTimeout(tick,1500);i.src='/live.jpg?'+Date.now()}
 $('lb').textContent=W.live;$('lb').onclick=()=>{live=!live;$('lb').textContent=live?W.stop:W.live;if(!live)$('li').hidden=true;tick()};
 fetch('/list').then(r=>r.json()).then(d=>{$('st').textContent=d.mode+(d.volts?' · '+d.volts.toFixed(1)+' V':'');const l=$('l');if(!d.groups.length)l.append(el('p',W.none));
-for(const[k,t]of[['s',W.sentry],['f',W.flagged],['k',W.kept],['d',W.drives]]){const g=d.groups.filter(x=>x.kind==k);if(!g.length)continue;l.append(el('h2',t));
+for(const[k,t]of[['s',W.sentry],['f',W.flagged],['k',W.kept],['d',W.drives],['p',W.standing]]){const g=d.groups.filter(x=>x.kind==k);if(!g.length)continue;l.append(el('h2',t));
 for(const x of g){const r=el('div');r.className='r';r.append(el('span',new Date(x.at).toLocaleString('LANG')+' · '+dur(x.ms)+(W[x.reason]?' · '+W[x.reason]:'')));
 const s=el('span'),b=el('button','▶');b.onclick=()=>play(x.files);s.append(b);if(x.files.length==1){const a=el('a',W.down);a.className='b';a.href='/v/'+x.files[0]+'?d';s.append(' ',a)}
 else{const a=el('button',W.down);a.onclick=()=>x.files.forEach((n,i)=>setTimeout(()=>{const y=el('a');y.href='/v/'+n+'?d';y.click()},i*1200));s.append(' ',a)}r.append(s);l.append(r)}}});

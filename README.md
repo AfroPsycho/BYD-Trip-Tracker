@@ -25,7 +25,7 @@ BYD multimedya ünitesi (DiLink 3, Android 10) için yolculuk kaydedici. Haritad
 - **Duraklar:** en fazla 10 duraklı rota; sürerken durak ekleme, silme, sıralama ve atlama. Multimedya kapanıp açılırsa kalan rotaya devam etmeyi önerir.
 - **Telegram:** kendi botunuza Google Maps linki, konum ya da kayıtlı yer adı gönderin; araçta "Başlat / İptal et" penceresi açılır. Kayıtlı yerler araçta ve botta aynıdır. Bkz. [bot/](bot/README.md).
 - **Çevrimdışı:** il, tüm Türkiye ya da ekrandaki alan indirilir; harita, arama ve yol tarifi internetsiz çalışır.
-- **Dashcam:** dört kamera, bir dakikalık dosyalar, varsayılan 5 GB kota. Sert fren, darbe ya da düğmeyle bayraklı klip. Yolculuk detayında video ile harita aynı imleçle yan yana izlenir.
+- **Dashcam:** araç açılınca başlar, kapanınca durur; dört kamera, bir dakikalık dosyalar, varsayılan 5 GB kota. Sert fren, darbe ya da düğmeyle bayraklı klip. Yolculuk detayında video ile harita aynı imleçle yan yana izlenir.
 - **Sentry:** araç kapalıyken harekette 15 saniye öncesiyle kayıt (darbe algılanamaz, aracın algılayıcısı kapalıyken susuyor), 12 V ve batarya koruması, süre sınırı. ADB izni gerekir.
 - **Uzaktan:** parolalı web arayüzü (aynı ağda) ve Telegram komutları (/durum, /konum, /bayraklar, /yolculuk, /sarj, /sentry).
 - **Araç ekranı:** 12 V geçmişi, lastik basıncı, şarj gücü, aracın ve uygulamanın tüketim ortalamaları. Araç neyi veriyorsa o görünür.
@@ -86,7 +86,7 @@ A trip recorder for BYD head units (DiLink 3, Android 10). It records where you 
 - **Stops:** routes with up to 10 stops; add, remove, reorder or skip them on the way. After the head unit was off, the app offers to carry on.
 - **Telegram:** send a Google Maps link, a location or the name of a saved place to your own bot, and the car asks "Start / Cancel". Saved places are the same in the car and in the bot. See [bot/](bot/README.md).
 - **Offline:** download a province, all of Turkey or the area on screen; map, search and routes then work without internet.
-- **Dashcam:** four cameras, files of one minute, 5 GB by default. Flagged clips on hard braking, a knock or the button. A trip shows video and map side by side with one cursor.
+- **Dashcam:** from switching the car on until it is switched off; four cameras, files of one minute, 5 GB by default. Flagged clips on hard braking, a knock or the button. A trip shows video and map side by side with one cursor.
 - **Sentry:** with the car off, motion is recorded from 15 seconds before (knocks cannot be noticed, the car's sensor is silent then); protects the 12 V and the main battery and has a time limit. Needs the ADB permission.
 - **From afar:** a web page with a password (same network) and Telegram commands.
 - **Car screen:** 12 V history, tyre pressure, charging power, the car's and the app's consumption side by side. Shows whatever the car tells.

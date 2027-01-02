@@ -190,7 +190,7 @@ class VideoFiles(val root: File) {
     fun keep(list: List<Clip>, keep: Boolean) {
         for (c in list) {
             val to = when {
-                keep && c.kind == Clip.Kind.DRIVE -> c.copy(kind = Clip.Kind.KEPT)
+                keep && c.passing -> c.copy(kind = Clip.Kind.KEPT)
                 !keep && c.kind == Clip.Kind.KEPT -> c.copy(kind = Clip.Kind.DRIVE)
                 else -> continue
             }

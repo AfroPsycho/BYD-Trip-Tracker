@@ -75,6 +75,10 @@ class Engine(
     // Driving.
     private var lastDriveUp = -1L
     private var gearKnown = false
+    private var lastOnUp = -1L
+
+    /** On the move, or standing in P for less than a minute. */
+    private fun driving(up: Long) = lastDriveUp >= 0 && up - lastDriveUp < (if (gearKnown) AFTER_P_MS else AFTER_STILL_MS)
 
     // Parked.
     private var offSinceUp = -1L
@@ -301,6 +305,7 @@ class Engine(
         val n = car.now()
         if (n?.gear != null) gearKnown = true
         if (n != null && (n.gear != null && n.gear != Gear.P || n.gear == null && (n.speedKmh ?: 0.0) > 1)) lastDriveUp = up
+        if (n?.on == true) lastOnUp = up else if (n?.on == false) lastOnUp = -1
         offSinceUp = if (n?.off != true) -1 else if (offSinceUp < 0) up else offSinceUp
         if (n?.on == true) {
             sentryOver = false
@@ -337,7 +342,9 @@ class Engine(
         }
         // Switched off in P: the file is closed before the head unit goes to sleep.
         val over = n?.on == false && (n.gear == null || n.gear == Gear.P)
-        if (c.dashcam && !parkedOff && !over && lastDriveUp >= 0 && up - lastDriveUp < (if (gearKnown) AFTER_P_MS else AFTER_STILL_MS)) return EngineMode.DRIVE
+        // From switching on to switching off, whatever the gear. Should the car not say whether it is on, movement decides.
+        val on = lastOnUp >= 0 && up - lastOnUp < ON_LOST_MS
+        if (c.dashcam && !parkedOff && !over && (on || driving(up))) return EngineMode.DRIVE
         if (c.test) return EngineMode.TEST
         return if (files.looking()) EngineMode.LOOK else EngineMode.IDLE
     }
@@ -422,6 +429,7 @@ class Engine(
             if (e.error.isNotEmpty()) log(e.error)
             g.setEncoder(e.surface, e.width, e.height)
         }
+        footage?.driving = driving(up)
         encoder?.error?.takeIf { it.startsWith("encoder") }?.let { throw IOException(it) }
         val asked = files.takeFlag()
         if (asked != null) footage?.flag(asked)
@@ -473,7 +481,7 @@ class Engine(
     private val room = Any()
     private fun makeRoom(c: EngineConfig) = synchronized(room) {
         val all = files.clips().map { it to files.file(it).length() }
-        val drives = all.filter { it.first.kind == Clip.Kind.DRIVE }.sumOf { it.second }
+        val drives = all.filter { it.first.passing }.sumOf { it.second }
         // When the storage itself runs out, drives get less than their share.
         val short = (LEAST_FREE * 2 - files.root.usableSpace).coerceAtLeast(0)
         val old = VideoQuota.toDelete(all, minOf(c.quotaGb * GB, (drives - short).coerceAtLeast(0)))
@@ -485,7 +493,7 @@ class Engine(
 
     private fun measure(c: EngineConfig) {
         val all = files.clips()
-        usedBytes = all.filter { it.kind == Clip.Kind.DRIVE }.sumOf { files.file(it).length() }
+        usedBytes = all.filter { it.passing }.sumOf { files.file(it).length() }
         flagged = all.count { it.kind == Clip.Kind.FLAGGED }
         freeBytes = files.root.usableSpace
         if (usedBytes > c.quotaGb * GB) makeRoom(c)
@@ -545,6 +553,7 @@ class Engine(
         private const val NOTE_JOLT = 0.08
         private const val SENTRY_SHARE = 0.6
         private const val OFF_MS = 30_000L
+        private const val ON_LOST_MS = 30_000L
         private const val AFTER_P_MS = 60_000L
         private const val AFTER_STILL_MS = 300_000L
 
