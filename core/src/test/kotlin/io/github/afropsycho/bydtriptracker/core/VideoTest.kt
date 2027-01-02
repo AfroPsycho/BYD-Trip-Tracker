@@ -7,6 +7,7 @@ import io.github.afropsycho.bydtriptracker.core.adb.AdbClient
 import io.github.afropsycho.bydtriptracker.core.adb.NotAllowed
 import io.github.afropsycho.bydtriptracker.core.video.BrakeDetector
 import io.github.afropsycho.bydtriptracker.core.video.Clip
+import io.github.afropsycho.bydtriptracker.core.video.Lens
 import io.github.afropsycho.bydtriptracker.core.video.MotionDetector
 import io.github.afropsycho.bydtriptracker.core.video.PowerGuard
 import io.github.afropsycho.bydtriptracker.core.video.Sensitivity
@@ -316,5 +317,34 @@ class VideoTest {
             fail()
         } catch (_: java.io.IOException) {
         }
+    }
+
+    @Test
+    fun coversShowWhatHappened() {
+        fun clip(ms: Long, k: Clip.Kind, r: Clip.Reason) = Clip(1, 1_000, 1_000 + ms, 0, k, r)
+        assertEquals(15_000, clip(90_000, Clip.Kind.FLAGGED, Clip.Reason.MOTION).coverMs)
+        // Flagged 4 s after the engine had begun.
+        assertEquals(4_000, clip(19_000, Clip.Kind.FLAGGED, Clip.Reason.MOTION).coverMs)
+        assertEquals(0, clip(9_000, Clip.Kind.FLAGGED, Clip.Reason.BRAKE).coverMs)
+        assertEquals(1_000, clip(2_000, Clip.Kind.DRIVE, Clip.Reason.NONE).coverMs)
+        assertTrue(clip(90_000, Clip.Kind.FLAGGED, Clip.Reason.MOTION).sentry)
+        assertFalse(clip(90_000, Clip.Kind.FLAGGED, Clip.Reason.BRAKE).sentry)
+        assertFalse(clip(60_000, Clip.Kind.DRIVE, Clip.Reason.NONE).sentry)
+    }
+
+    @Test
+    fun lensBendsOutwardsAndEvenly() {
+        assertEquals(0.0, Lens.source(0.0, 0.0, Lens.SPAN_ONE).first, 1e-9)
+        var last = 0.0
+        for (i in 1..20) {
+            val (x, y) = Lens.source(i / 20.0, 0.0, Lens.SPAN_ONE)
+            assertEquals(0.0, y, 1e-9)
+            assertTrue(x > last)
+            last = x
+            val (mx, _) = Lens.source(-i / 20.0, 0.0, Lens.SPAN_ONE)
+            assertEquals(-x, mx, 1e-9)
+        }
+        // The flat picture is filled up to its sides.
+        assertTrue(last <= 1.0)
     }
 }
