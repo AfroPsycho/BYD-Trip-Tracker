@@ -56,16 +56,16 @@ object ClusterMap {
         hide()
         if (d == null) return false
         // Which kind of window the display takes depends on how BYD made it, so the second is there for when the first is refused.
-        for (type in intArrayOf(WindowManager.LayoutParams.TYPE_PRESENTATION, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)) {
+        for (type in listOf(null, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)) {
             try {
                 val w = MapPresentation(LocaleHelper.wrap(c.applicationContext), d)
                 window = w
-                w.window?.setType(type)
+                if (type != null) w.window?.setType(type)
                 w.show()
-                Log.i(TAG, "map on display ${d.displayId}, flags ${d.flags}, window type $type")
+                Log.i(TAG, "map on display ${d.displayId}, flags ${d.flags}, window type ${type ?: "its own"}")
                 return true
             } catch (e: RuntimeException) {
-                Log.w(TAG, "no window of type $type on the cluster", e)
+                Log.w(TAG, "no window of type ${type ?: "its own"} on the cluster", e)
                 hide()
             }
         }
