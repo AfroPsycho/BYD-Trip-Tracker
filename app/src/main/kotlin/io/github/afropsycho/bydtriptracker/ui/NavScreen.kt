@@ -5,6 +5,7 @@ package io.github.afropsycho.bydtriptracker.ui
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -238,9 +239,15 @@ private fun SideBySide(panel: @Composable ColumnScope.() -> Unit, map: @Composab
 
 private val WIDE = 700.dp
 
-/** Opens the small map and leaves the app for what is below it, or asks for the permission it needs. */
+/** Opens the small map over the home screen, or asks for the permission it needs. */
 internal fun floatMap(context: Context) {
-    if (FloatingMap.open(context)) (context as? Activity)?.moveTaskToBack(true) else askForOverlay(context)
+    if (!FloatingMap.open(context)) return askForOverlay(context)
+    try {
+        // Not only this screen to the back: below it may be the other one of the app, where the small map hides.
+        context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: RuntimeException) {
+        (context as? Activity)?.moveTaskToBack(true)
+    }
 }
 
 @Composable
