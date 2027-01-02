@@ -132,7 +132,7 @@
     <string name="set_price_kwh">Home, TL / kWh</string>
     <string name="set_price_litre">TL per litre</string>
     <string name="set_recording">Recording and merging</string>
-    <string name="set_still_minutes">If the gear can\'t be read: end after standing (min 5 minutes)</string>
+    <string name="set_still_minutes">End after standing (min, 5+)</string>
     <string name="set_merge_hours">Suggest merging within (hours)</string>
     <string name="set_merge_metres">…and within (metres)</string>
     <string name="set_map">Map</string>
@@ -333,7 +333,7 @@
     <!-- Automatic merging -->
     <string name="auto_merged">Merged with the previous drive automatically</string>
     <string name="set_auto_merge">Auto-merge: stop up to (min)</string>
-    <string name="set_auto_merge_hint">If you drive on after P without switching the car off, the drive joins the previous one by itself when the stop was no longer than this. 0 turns it off.</string>
+    <string name="set_auto_merge_hint">The time for ending while standing only counts when the gear cannot be read. If you drive on after P without switching the car off, the drive joins the previous one by itself when the stop was no longer than this. 0 turns it off.</string>
     <string name="map_full">Full screen</string>
     <string name="map_small">Smaller</string>
     <string name="nav_link_empty">No place was found in this link. You can type the name of the place or its coordinates.</string>

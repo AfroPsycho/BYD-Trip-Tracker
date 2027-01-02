@@ -131,7 +131,7 @@
     <string name="set_price_kwh">Ev TL / kWh</string>
     <string name="set_price_litre">TL / litre</string>
     <string name="set_recording">Kayıt ve birleştirme</string>
-    <string name="set_still_minutes">Vites okunamazsa: durunca bitir (en az 5 dk)</string>
+    <string name="set_still_minutes">Duruşta bitir (dk, en az 5)</string>
     <string name="set_merge_hours">Birleştirmeyi öner: süre (saat)</string>
     <string name="set_merge_metres">…ve uzaklık (metre)</string>
     <string name="set_map">Harita</string>
@@ -332,7 +332,7 @@
     <!-- Automatic merging -->
     <string name="auto_merged">Önceki sürüşle otomatik birleştirildi</string>
     <string name="set_auto_merge">Otomatik birleştir: mola (dk)</string>
-    <string name="set_auto_merge_hint">Arabayı söndürmeden P\'den sonra yola devam ederseniz, mola bu süreyi geçmediyse iki sürüş kendiliğinden birleşir. 0 yazarsanız kapanır.</string>
+    <string name="set_auto_merge_hint">Duruşta bitirme süresi yalnızca vites okunamazsa kullanılır. Arabayı söndürmeden P\'den sonra yola devam ederseniz, mola bu süreyi geçmediyse iki sürüş kendiliğinden birleşir. 0 yazarsanız kapanır.</string>
     <string name="map_full">Tam ekran</string>
     <string name="map_small">Küçült</string>
     <string name="nav_link_empty">Bu linkte konum bulunamadı. Yerin adını ya da enlem ve boylamını yazabilirsiniz.</string>
