@@ -65,10 +65,8 @@ object MusicVolume {
         recover(c)
         main.removeCallbacks(raise)
         if (before >= 0 && now() != mine) forget()
-        if (before < 0) {
-            if (!audio!!.isMusicActive) return@quietly
-            before = now()
-        }
+        // Done without music too: the car's own radio does not show up as music.
+        if (before < 0) before = now()
         val low = (before * SHARE).roundToInt().coerceAtLeast(1)
         if (low >= before) return@quietly forget()
         set(low)
